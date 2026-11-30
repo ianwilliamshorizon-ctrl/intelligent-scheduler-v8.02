@@ -277,7 +277,13 @@ export const ManagementVehiclesTab: React.FC<ManagementVehiclesTabProps> = ({
                     continue;
                 }
 
-                const id = String(row.id || crypto.randomUUID()).trim();
+                const rawId = String(row.id || '').trim();
+                const idCollidesWithDifferentVehicle = rawId && (
+                    /^veh_\d+$/i.test(rawId) ||
+                    vehicles.some(existing => existing.id === rawId && normalizeVRM(existing.registration) !== normalizedReg) ||
+                    importedVehicles.some(imported => imported.id === rawId && normalizeVRM(imported.registration) !== normalizedReg)
+                );
+                const id = (!rawId || idCollidesWithDifferentVehicle ? crypto.randomUUID() : rawId).replace(/\//g, '_');
                 let resolvedCustomerId = String(row.customerId || '').trim();
                 if (!resolvedCustomerId) {
                     const rowEmail = normalizeEmail(row.customerEmail);

@@ -281,6 +281,18 @@
 
     function round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
     function normalizeReg(reg) { return (reg || '').replace(/\s+/g, '').toUpperCase(); }
+    const PLACEHOLDER_REGS = new Set(['TBC', 'TOBECONFIRMED', 'UNKNOWN', 'NA', 'NONE', 'NULL']);
+    function cleanRegKey(reg) {
+      const stripped = (reg || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+      return !stripped || PLACEHOLDER_REGS.has(stripped) ? '' : stripped;
+    }
+    function extractVinFromText(text) {
+      if (!text) return '';
+      const m = text.match(/\bVIN[:\s#-]*((?:[A-Z0-9][\s-]*){16}[A-Z0-9])(?![A-Z0-9])/i);
+      if (!m) return '';
+      const collapsed = m[1].replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+      return collapsed.length === 17 ? collapsed : '';
+    }
     function escapeCsvCell(val) {
       const s = val === null || val === undefined ? '' : String(val);
       return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -301,7 +313,9 @@
       for (const v of (Array.isArray(data.brooks_vehicles) ? data.brooks_vehicles : [])) {
         const reg = normalizeReg(v.registration);
         if (reg) vehiclesByReg.set(reg, v.id);
-        const vin = (v.vin || '').trim().toUpperCase();
+        const strippedReg = (v.registration || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        if (strippedReg) vehiclesByReg.set(strippedReg, v.id);
+        const vin = (v.vin || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
         if (vin) vehiclesByVin.set(vin, v.id);
       }
       return { customersByKey, vehiclesByReg, vehiclesByVin };
@@ -448,8 +462,13 @@
       for (const row of records) {
         const rowNum = row.__rowNumber;
         const code = pick(row, ['Customer', 'Account Code', 'Account No', 'Code', 'id']);
-        const category = pick(row, ['Category', 'category']) || defaultCategory;
-        const isBusiness = category.trim() === 'Business';
+        const rawCategory = pick(row, ['Category', 'category']).trim();
+        const isBusiness = rawCategory.toLowerCase() === 'business' || rawCategory.toLowerCase() === 'trade';
+        const category = !rawCategory
+          ? (defaultCategory || 'Retail')
+          : rawCategory.toLowerCase() === 'business'
+            ? 'Trade'
+            : rawCategory;
         const rawName = pick(row, ['Name', 'Customer Name', 'Full Name', 'Contact Name']);
         const explicitCompany = pick(row, ['Company', 'Company Name', 'companyName', 'Business Name']);
         let forename = pick(row, ['Forename', 'First Name', 'first_name', 'forename']);
@@ -530,8 +549,9 @@
       for (let idx = 0; idx < records.length; idx++) {
         const row = records[idx];
         const rowNum = row.__rowNumber;
-        const reg = normalizeReg(pick(row, ['Vehicle', 'Registration', 'Reg', 'VRM', 'Plate', 'registration']));
-        const vin = pick(row, ['VIN', 'Chassis', 'Chassis Number', 'vin']).toUpperCase();
+        const reg = cleanRegKey(pick(row, ['Vehicle', 'Registration', 'Reg', 'Reg No', 'Vehicle Reg', 'Vehicle Registration', 'Registration No', 'VRM', 'Plate', 'registration']));
+        const rawVin = pick(row, ['VIN', 'Chassis', 'Chassis Number', 'vin']).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        const vin = rawVin === 'NULL' ? '' : rawVin;
 
         if (!reg && vin.length < 6) {
           rejected.push({ rowNumber: rowNum, key: '', reason: 'Missing Registration (VRM) and valid VIN' });
@@ -563,7 +583,7 @@
         }
 
         items.push({
-          id: `veh_${idx + 1}`,
+          id: `veh_${dedupeKey}`,
           customerId: matchedCustomerId || legacyCust || custName || '',
           registration: reg,
           make: make || '',
@@ -611,29 +631,46 @@
         const custName = pick(row, ['Customer Name', 'Owner', 'customerName']);
         const matchedCustomerId = customersByKey.get(legacyCust.toUpperCase()) || customersByKey.get(custName.toUpperCase()) || null;
 
-        const regNorm = normalizeReg(pick(row, ['Vehicle', 'Registration', 'Reg', 'VRM', 'vehicleRegistration']));
-        const rawVin = pick(row, ['VIN', 'vin']).toUpperCase();
-        const vinNorm = rawVin === 'NULL' ? '' : rawVin;
-        const matchedVehicleId = (regNorm && vehiclesByReg.get(regNorm)) || (vinNorm && vehiclesByVin.get(vinNorm)) || null;
+        const rawVehField = pick(row, ['Vehicle', 'Registration', 'Reg', 'VRM', 'vehicleRegistration']);
+        const regNorm = cleanRegKey(rawVehField);
+        const rawDetails = pick(row, ['Description', 'Job Details', 'Work Required', 'Details']);
+        const rawVin = pick(row, ['VIN', 'vin']).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        const vinNorm = (rawVin === 'NULL' ? '' : rawVin) || extractVinFromText(rawDetails);
+        const matchedVehicleId = (regNorm && (vehiclesByReg.get(regNorm) || vehiclesByVin.get(regNorm))) || (vinNorm && vehiclesByVin.get(vinNorm)) || null;
 
         if (backupJson && (!matchedCustomerId || !matchedVehicleId)) {
           unmatched.push({
             rowNumber: rowNum,
             key: id,
-            reason: `${!matchedCustomerId ? 'Unmatched Customer (' + legacyCust + ')' : ''}${!matchedCustomerId && !matchedVehicleId ? '; ' : ''}${!matchedVehicleId ? 'Unmatched Vehicle (' + regNorm + ')' : ''}`
+            reason: `${!matchedCustomerId ? 'Unmatched Customer (' + legacyCust + ')' : ''}${!matchedCustomerId && !matchedVehicleId ? '; ' : ''}${!matchedVehicleId ? 'Unmatched Vehicle (' + (regNorm || vinNorm || rawVehField) + ')' : ''}`
           });
         }
 
         const scheduledDate = parseUkDateToIso(pick(row, ['Scheduled Date', 'Job Date', 'Booking Date', 'Date', 'Invoice Date', 'scheduledDate'])) || '';
         const createdAt = parseUkDateToIso(pick(row, ['Created Date', 'createdAt'])) || scheduledDate;
-        const description = pick(row, ['Description', 'Job Details', 'Work Required', 'Details']).replace(/\s+/g, ' ').trim() || `Legacy Job #${rawJobNo}`;
+        const description = rawDetails.replace(/\s+/g, ' ').trim() || `Legacy Job #${rawJobNo}`;
         const explicitNotes = pick(row, ['Notes', 'Comments', 'notes']).replace(/\s+/g, ' ').trim();
         const mechanic = pick(row, ['Mechanic', 'mechanic']);
         const jobTotalRaw = pick(row, ['Job Total', 'jobTotal']);
+        const rawMobile = pick(row, ['Mobile', 'mobile']);
+        const rawTel = pick(row, ['Telephone', 'telephone', 'Phone']);
+        const rawMake = pick(row, ['Make', 'make']);
+        const rawModel = pick(row, ['Model', 'model']);
         const extraMeta = [];
         if (mechanic) extraMeta.push(`Legacy Mechanic: ${mechanic}`);
         if (jobTotalRaw && Number(jobTotalRaw) > 0) extraMeta.push(`Legacy Job Total: £${Number(jobTotalRaw).toFixed(2)}`);
-        const notes = explicitNotes || extraMeta.join(' | ');
+        if (!matchedCustomerId) {
+          const custLabel = [legacyCustName, legacyCust ? `(${legacyCust})` : ''].filter(Boolean).join(' ');
+          if (custLabel) extraMeta.push(`Legacy Customer: ${custLabel}`);
+          if (rawMobile) extraMeta.push(`Mobile: ${rawMobile}`);
+          if (rawTel) extraMeta.push(`Tel: ${rawTel}`);
+        }
+        if (!matchedVehicleId) {
+          const vehLabel = [regNorm || rawVehField, rawMake, rawModel].filter(Boolean).join(' ');
+          if (vehLabel) extraMeta.push(`Legacy Vehicle: ${vehLabel}`);
+          if (vinNorm) extraMeta.push(`VIN: ${vinNorm}`);
+        }
+        const notes = [explicitNotes, ...extraMeta].filter(Boolean).join(' | ');
         const invoiceId = pick(row, ['Invoice No', 'Invoice Number', 'invoiceId']);
         const estHrsRaw = pick(row, ['Estimated Hours', 'Hours', 'Est Hours', 'estimatedHours']);
         const mileageRaw = pick(row, ['Mileage', 'mileage']);

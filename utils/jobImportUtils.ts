@@ -148,7 +148,9 @@ const buildLookupMaps = (customers: Customer[], vehicles: Vehicle[]) => {
         if (v.id) vehiclesById.set(String(v.id).trim().toUpperCase(), v.id);
         const reg = normalizeVRM(v.registration || '');
         if (reg) vehiclesByReg.set(reg, v.id);
-        const vin = (v.vin || '').trim().toUpperCase();
+        const strippedReg = (v.registration || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        if (strippedReg) vehiclesByReg.set(strippedReg, v.id);
+        const vin = (v.vin || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
         if (vin) vehiclesByVin.set(vin, v.id);
     }
     return { customersByKey, vehiclesByReg, vehiclesByVin, vehiclesById };
@@ -194,17 +196,30 @@ export const parseAndPrepareJobImport = async (
             : { id: rawCodeOrId.trim() || rawName?.trim() || 'UNKNOWN_CUSTOMER', matched: false };
     };
 
+    const PLACEHOLDER_REGS = new Set(['TBC', 'TOBECONFIRMED', 'UNKNOWN', 'NA', 'NONE', 'NULL']);
+    const cleanRegKey = (raw: string): string => {
+        const stripped = (raw || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        return !stripped || PLACEHOLDER_REGS.has(stripped) ? '' : stripped;
+    };
+    const extractVinFromText = (text: string): string => {
+        if (!text) return '';
+        const m = text.match(/\bVIN[:\s#-]*((?:[A-Z0-9][\s-]*){16}[A-Z0-9])(?![A-Z0-9])/i);
+        if (!m) return '';
+        const collapsed = m[1].replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        return collapsed.length === 17 ? collapsed : '';
+    };
+
     const resolveVehicleId = (rawRegOrId: string, rawVin?: string): { id: string; matched: boolean; reg: string } => {
         const idKey = (rawRegOrId || '').trim().toUpperCase();
-        const regKey = normalizeVRM(rawRegOrId || '');
-        const vinKey = (rawVin || '').trim().toUpperCase();
+        const cleanedReg = cleanRegKey(rawRegOrId || '');
+        const vinKey = (rawVin || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
         const found =
             (idKey && vehiclesById.get(idKey)) ||
-            (regKey && vehiclesByReg.get(regKey)) ||
+            (cleanedReg && (vehiclesByReg.get(cleanedReg) || vehiclesByVin.get(cleanedReg))) ||
             (vinKey && vehiclesByVin.get(vinKey));
         return found
-            ? { id: found, matched: true, reg: regKey }
-            : { id: regKey || vinKey || 'UNKNOWN_VEHICLE', matched: false, reg: regKey };
+            ? { id: found, matched: true, reg: cleanedReg }
+            : { id: cleanedReg || vinKey || 'UNKNOWN_VEHICLE', matched: false, reg: cleanedReg };
     };
 
     const imported: Job[] = [];
@@ -332,21 +347,38 @@ export const parseAndPrepareJobImport = async (
         const rawCustName = pick(row, ['customerName', 'Customer Name', 'Owner']);
         const cust = resolveCustomerId(rawCust, rawCustName);
 
+        const rawDetails = pick(row, ['description', 'Job Details', 'Work Required', 'Details']);
+        const description = rawDetails || `Imported Job #${id}`;
+
         const rawVeh = pick(row, ['vehicleId', 'vehicleRegistration', 'Vehicle', 'Registration', 'Reg', 'VRM']);
-        const rawVinRaw = pick(row, ['VIN', 'vin']);
-        const rawVin = rawVinRaw.toUpperCase() === 'NULL' ? '' : rawVinRaw;
+        const rawVinRaw = pick(row, ['VIN', 'vin']).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        const rawVin = (rawVinRaw === 'NULL' ? '' : rawVinRaw) || extractVinFromText(rawDetails);
         const veh = resolveVehicleId(rawVeh, rawVin);
 
         if (!cust.matched || !veh.matched) unmatchedLinksCount++;
 
-        const description = pick(row, ['description', 'Job Details', 'Work Required', 'Details']) || `Imported Job #${id}`;
         const explicitNotes = pick(row, ['notes', 'Notes', 'Comments']);
         const mechanic = pick(row, ['Mechanic', 'mechanic']);
         const jobTotalRaw = pick(row, ['Job Total', 'jobTotal']);
+        const rawMobile = pick(row, ['Mobile', 'mobile']);
+        const rawTel = pick(row, ['Telephone', 'telephone', 'Phone']);
+        const rawMake = pick(row, ['Make', 'make']);
+        const rawModel = pick(row, ['Model', 'model']);
         const extraMeta: string[] = [];
         if (mechanic) extraMeta.push(`Legacy Mechanic: ${mechanic}`);
         if (jobTotalRaw && Number(jobTotalRaw) > 0) extraMeta.push(`Legacy Job Total: £${Number(jobTotalRaw).toFixed(2)}`);
-        const notes = explicitNotes || (extraMeta.length ? extraMeta.join(' | ') : '');
+        if (!cust.matched) {
+            const custLabel = [rawCustName, rawCust ? `(${rawCust})` : ''].filter(Boolean).join(' ');
+            if (custLabel) extraMeta.push(`Legacy Customer: ${custLabel}`);
+            if (rawMobile) extraMeta.push(`Mobile: ${rawMobile}`);
+            if (rawTel) extraMeta.push(`Tel: ${rawTel}`);
+        }
+        if (!veh.matched) {
+            const vehLabel = [veh.reg || rawVeh, rawMake, rawModel].filter(Boolean).join(' ');
+            if (vehLabel) extraMeta.push(`Legacy Vehicle: ${vehLabel}`);
+            if (rawVin) extraMeta.push(`VIN: ${rawVin}`);
+        }
+        const notes = [explicitNotes, ...extraMeta].filter(Boolean).join(' | ');
         const ourJobNo = pick(row, ['Our Job No']);
         const associatedJobId = ourJobNo && ourJobNo !== id ? ourJobNo : '';
         const scheduledDate = parseDateToIso(pick(row, ['scheduledDate', 'Job Date', 'Booking Date', 'Date', 'Invoice Date'])) || undefined;
