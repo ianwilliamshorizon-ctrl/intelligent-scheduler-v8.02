@@ -45,6 +45,63 @@ const DirectorsDashboard: React.FC = () => {
         [visibleEntities]
     );
 
+    const { allEntityIdSet, entityByShortCode } = useMemo(() => {
+        const idSet = new Set<string>();
+        const shortMap = new Map<string, string>();
+        (businessEntities || []).forEach(ent => {
+            if (ent.id) idSet.add(ent.id);
+            const code = String(ent.shortCode || '').trim().slice(0, 3).toUpperCase();
+            if (code) shortMap.set(code, ent.id);
+        });
+        return { allEntityIdSet: idSet, entityByShortCode: shortMap };
+    }, [businessEntities]);
+
+    const resolveItemEntityId = useCallback((item: { entityId?: string; id?: string; estimateNumber?: string }): string | undefined => {
+        const rawEnt = String(item.entityId || '').trim();
+        if (rawEnt) {
+            if (allEntityIdSet.has(rawEnt)) return rawEnt;
+            const entPrefix = rawEnt.slice(0, 3).toUpperCase();
+            if (entityByShortCode.has(entPrefix)) return entityByShortCode.get(entPrefix);
+        }
+        const idPrefix = String(item.id || item.estimateNumber || '').trim().slice(0, 3).toUpperCase();
+        if (idPrefix && entityByShortCode.has(idPrefix)) {
+            return entityByShortCode.get(idPrefix);
+        }
+        return rawEnt || undefined;
+    }, [allEntityIdSet, entityByShortCode]);
+
+    const resolvedInvoices = useMemo(
+        () => (invoices || []).map(inv => {
+            const entityId = resolveItemEntityId(inv);
+            return entityId && entityId !== inv.entityId ? { ...inv, entityId } : inv;
+        }),
+        [invoices, resolveItemEntityId]
+    );
+
+    const resolvedJobs = useMemo(
+        () => (jobs || []).map(job => {
+            const entityId = resolveItemEntityId(job);
+            return entityId && entityId !== job.entityId ? { ...job, entityId } : job;
+        }),
+        [jobs, resolveItemEntityId]
+    );
+
+    const resolvedEstimates = useMemo(
+        () => (estimates || []).map(est => {
+            const entityId = resolveItemEntityId(est);
+            return entityId && entityId !== est.entityId ? { ...est, entityId } : est;
+        }),
+        [estimates, resolveItemEntityId]
+    );
+
+    const resolvedPOs = useMemo(
+        () => (purchaseOrders || []).map(po => {
+            const entityId = resolveItemEntityId(po);
+            return entityId && entityId !== po.entityId ? { ...po, entityId } : po;
+        }),
+        [purchaseOrders, resolveItemEntityId]
+    );
+
     const isEntityIncluded = useCallback((entityId?: string) => {
         if (selectedEntityId !== 'all') return entityId === selectedEntityId;
         if (!entityId) return visibleEntities.length > 0;
@@ -109,20 +166,30 @@ const DirectorsDashboard: React.FC = () => {
             });
         });
 
+        const getInvoiceAmounts = (inv: any) => {
+            if (inv.lineItems && inv.lineItems.length > 0) {
+                let rev = 0;
+                let cost = 0;
+                inv.lineItems.forEach((li: any) => {
+                    rev += (li.unitPrice || 0) * (li.quantity || 0);
+                    cost += (li.unitCost || 0) * (li.quantity || 0);
+                });
+                return { rev, cost };
+            }
+            return { rev: Number(inv.totalNet || 0), cost: 0 };
+        };
+
         // 2. Process Invoices into breakdown buckets
-        (invoices || []).forEach(inv => {
+        resolvedInvoices.forEach(inv => {
             const date = getSafeDate(inv);
             if (!date) return;
             const monthKey = format(date, 'yyyy-MM');
             const key = `${inv.entityId}_${monthKey}`;
             if (breakdownBuckets.has(key)) {
                 const b = breakdownBuckets.get(key);
-                (inv.lineItems || []).forEach((li: any) => {
-                    const rev = (li.unitPrice || 0) * (li.quantity || 0);
-                    const cost = (li.unitCost || 0) * (li.quantity || 0);
-                    b.revenue += rev;
-                    b.costOfSales += cost;
-                });
+                const { rev, cost } = getInvoiceAmounts(inv);
+                b.revenue += rev;
+                b.costOfSales += cost;
                 b.grossProfit = b.revenue - b.costOfSales;
             }
         });
@@ -144,7 +211,7 @@ const DirectorsDashboard: React.FC = () => {
         });
 
         // 4. Process Jobs for count
-        (jobs || []).forEach(job => {
+        resolvedJobs.forEach(job => {
             const date = getSafeDate(job);
             if (!date) return;
             const monthKey = format(date, 'yyyy-MM');
@@ -179,10 +246,10 @@ const DirectorsDashboard: React.FC = () => {
 
         // --- Keep Existing Chart/Kpi Aggregation (Totaled for the selected view) ---
         const buckets = createMonthlyBuckets();
-        const filteredInvoices = (invoices || []).filter(i => isEntityIncluded(i.entityId));
-        const filteredJobs = (jobs || []).filter(j => isEntityIncluded(j.entityId));
+        const filteredInvoices = resolvedInvoices.filter(i => isEntityIncluded(i.entityId));
+        const filteredJobs = resolvedJobs.filter(j => isEntityIncluded(j.entityId));
         const filteredBaselines = (financialBaselines || []).filter(b => isEntityIncluded(b.entityId));
-        const filteredEstimates = (estimates || []).filter(e => isEntityIncluded(e.entityId));
+        const filteredEstimates = resolvedEstimates.filter(e => isEntityIncluded(e.entityId));
 
         // (Original aggregation logic remains for the Chart and Top KPIs)
         filteredInvoices.forEach(inv => {
@@ -192,13 +259,10 @@ const DirectorsDashboard: React.FC = () => {
             if (buckets.has(monthKey)) {
                 const b = buckets.get(monthKey)!;
                 b.invoicesCount++;
-                (inv.lineItems || []).forEach((li: any) => {
-                    const rev = (li.unitPrice || 0) * (li.quantity || 0);
-                    const cost = (li.unitCost || 0) * (li.quantity || 0);
-                    b.revenue += rev;
-                    b.costOfSales += cost;
-                    b.grossProfit += (rev - cost);
-                });
+                const { rev, cost } = getInvoiceAmounts(inv);
+                b.revenue += rev;
+                b.costOfSales += cost;
+                b.grossProfit += (rev - cost);
             }
         });
 
@@ -257,7 +321,7 @@ const DirectorsDashboard: React.FC = () => {
         }), { revenue: 0, grossProfit: 0, netProfit: 0, jobs: 0 });
 
         return { chartData, totals, tableData };
-    }, [jobs, estimates, invoices, financialBaselines, selectedEntityId, selectedYear, visibleEntities, isEntityIncluded]);
+    }, [resolvedJobs, resolvedEstimates, resolvedInvoices, financialBaselines, selectedEntityId, selectedYear, visibleEntities, isEntityIncluded]);
 
     if (!isDataLoaded) {
         return (
@@ -377,10 +441,10 @@ const DirectorsDashboard: React.FC = () => {
 
             {activeTab === 'monthly-kpis' ? (
                 <MonthlyKpiTab
-                    jobs={jobs.filter(j => isEntityIncluded(j.entityId))}
-                    estimates={estimates.filter(e => isEntityIncluded(e.entityId))}
-                    invoices={invoices.filter(i => isEntityIncluded(i.entityId))}
-                    purchaseOrders={purchaseOrders.filter(p => isEntityIncluded(p.entityId))}
+                    jobs={resolvedJobs.filter(j => isEntityIncluded(j.entityId))}
+                    estimates={resolvedEstimates.filter(e => isEntityIncluded(e.entityId))}
+                    invoices={resolvedInvoices.filter(i => isEntityIncluded(i.entityId))}
+                    purchaseOrders={resolvedPOs.filter(p => isEntityIncluded(p.entityId))}
                     selectedEntityId={selectedEntityId}
                     selectedYear={selectedYear}
                     businessEntities={visibleEntities}
