@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useData } from '../core/state/DataContext';
 import { useApp } from '../core/state/AppContext';
 import { SimpleLineChart, SimpleBarChart } from './directors-dashboard-sub/charts';
@@ -7,7 +7,9 @@ import BaselineCostsEditor from './directors-dashboard-sub/BaselineCostsEditor';
 import MonthlyKpiTab from './directors-dashboard-sub/MonthlyKpiTab';
 import { subMonths, format, startOfMonth, parse, isValid } from 'date-fns';
 import { Job, Estimate, Invoice, FinancialBaseline, PurchaseOrder } from '../types';
-import { TrendingUp, TrendingDown, DollarSign, PieChart, BarChart3, Activity, Loader2, CalendarDays, LayoutDashboard } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, PieChart, BarChart3, Activity, Loader2, CalendarDays, LayoutDashboard, Eye, EyeOff } from 'lucide-react';
+
+const HIDDEN_ENTITIES_STORAGE_KEY = 'brooks_directors_hidden_entities';
 
 const DirectorsDashboard: React.FC = () => {
     const { jobs = [], estimates = [], invoices = [], purchaseOrders = [], financialBaselines = [], saveRecord, isDataLoaded } = useData();
@@ -15,6 +17,50 @@ const DirectorsDashboard: React.FC = () => {
     const [selectedEntityId, setSelectedEntityId] = useState<string>('all');
     const [selectedYear, setSelectedYear] = useState<string>(format(new Date(), 'yyyy'));
     const [activeTab, setActiveTab] = useState<'overview' | 'monthly-kpis'>('overview');
+    const [hiddenEntityIds, setHiddenEntityIds] = useState<string[]>(() => {
+        try {
+            const raw = localStorage.getItem(HIDDEN_ENTITIES_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    });
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(HIDDEN_ENTITIES_STORAGE_KEY, JSON.stringify(hiddenEntityIds));
+        } catch {
+            // Ignore storage quota errors
+        }
+    }, [hiddenEntityIds]);
+
+    const visibleEntities = useMemo(
+        () => (businessEntities || []).filter(e => !hiddenEntityIds.includes(e.id)),
+        [businessEntities, hiddenEntityIds]
+    );
+
+    const visibleEntityIdSet = useMemo(
+        () => new Set(visibleEntities.map(e => e.id)),
+        [visibleEntities]
+    );
+
+    const isEntityIncluded = useCallback((entityId?: string) => {
+        if (selectedEntityId !== 'all') return entityId === selectedEntityId;
+        if (!entityId) return visibleEntities.length > 0;
+        return visibleEntityIdSet.has(entityId);
+    }, [selectedEntityId, visibleEntityIdSet, visibleEntities.length]);
+
+    const toggleEntityVisibility = (entityId: string) => {
+        setHiddenEntityIds(prev => {
+            const isCurrentlyHidden = prev.includes(entityId);
+            const next = isCurrentlyHidden ? prev.filter(id => id !== entityId) : [...prev, entityId];
+            if (!isCurrentlyHidden && selectedEntityId === entityId) {
+                setSelectedEntityId('all');
+            }
+            return next;
+        });
+    };
 
     const getSafeDate = (item: any): Date | null => {
         const dateString = item.issueDate || item.createdAt || item.orderDate || item.scheduledDate;
@@ -46,7 +92,7 @@ const DirectorsDashboard: React.FC = () => {
 
         // 1. Setup local breakdown data for the Monthly Strategic Table
         const breakdownBuckets = new Map();
-        const activeEntities = selectedEntityId === 'all' ? (businessEntities || []) : (businessEntities || []).filter(e => e.id === selectedEntityId);
+        const activeEntities = selectedEntityId === 'all' ? visibleEntities : visibleEntities.filter(e => e.id === selectedEntityId);
 
         activeEntities.forEach(ent => {
             monthKeys.forEach(m => {
@@ -133,10 +179,10 @@ const DirectorsDashboard: React.FC = () => {
 
         // --- Keep Existing Chart/Kpi Aggregation (Totaled for the selected view) ---
         const buckets = createMonthlyBuckets();
-        const filteredInvoices = (invoices || []).filter(i => selectedEntityId === 'all' || i.entityId === selectedEntityId);
-        const filteredJobs = (jobs || []).filter(j => selectedEntityId === 'all' || j.entityId === selectedEntityId);
-        const filteredBaselines = (financialBaselines || []).filter(b => selectedEntityId === 'all' || b.entityId === selectedEntityId);
-        const filteredEstimates = (estimates || []).filter(e => selectedEntityId === 'all' || e.entityId === selectedEntityId);
+        const filteredInvoices = (invoices || []).filter(i => isEntityIncluded(i.entityId));
+        const filteredJobs = (jobs || []).filter(j => isEntityIncluded(j.entityId));
+        const filteredBaselines = (financialBaselines || []).filter(b => isEntityIncluded(b.entityId));
+        const filteredEstimates = (estimates || []).filter(e => isEntityIncluded(e.entityId));
 
         // (Original aggregation logic remains for the Chart and Top KPIs)
         filteredInvoices.forEach(inv => {
@@ -211,7 +257,7 @@ const DirectorsDashboard: React.FC = () => {
         }), { revenue: 0, grossProfit: 0, netProfit: 0, jobs: 0 });
 
         return { chartData, totals, tableData };
-    }, [jobs, estimates, invoices, financialBaselines, selectedEntityId, selectedYear, businessEntities]);
+    }, [jobs, estimates, invoices, financialBaselines, selectedEntityId, selectedYear, visibleEntities, isEntityIncluded]);
 
     if (!isDataLoaded) {
         return (
@@ -242,8 +288,8 @@ const DirectorsDashboard: React.FC = () => {
                         onChange={e => setSelectedEntityId(e.target.value)}
                         className="px-4 py-2 bg-transparent font-bold text-gray-700 outline-none cursor-pointer"
                     >
-                        <option value="all">All Entities</option>
-                        {(businessEntities || []).map(entity => (
+                        <option value="all">{hiddenEntityIds.length > 0 ? 'All Active Entities' : 'All Entities'}</option>
+                        {visibleEntities.map(entity => (
                             <option key={entity.id} value={entity.id}>{entity.name}</option>
                         ))}
                     </select>
@@ -259,6 +305,44 @@ const DirectorsDashboard: React.FC = () => {
                     </select>
                 </div>
             </div>
+
+            {/* Business Entity Visibility Switches */}
+            {(businessEntities || []).length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 bg-white px-4 py-3 rounded-2xl shadow-sm border border-gray-100">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 mr-2">
+                        Entities
+                    </span>
+                    {(businessEntities || []).map(entity => {
+                        const isVisible = !hiddenEntityIds.includes(entity.id);
+                        return (
+                            <button
+                                key={entity.id}
+                                type="button"
+                                onClick={() => toggleEntityVisibility(entity.id)}
+                                aria-pressed={isVisible}
+                                title={isVisible ? `Hide ${entity.name}` : `Show ${entity.name}`}
+                                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                                    isVisible
+                                        ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                                        : 'bg-gray-50 text-gray-400 border-gray-200 line-through hover:bg-gray-100 hover:text-gray-600'
+                                }`}
+                            >
+                                {isVisible ? <Eye size={13} /> : <EyeOff size={13} />}
+                                <span>{entity.name}</span>
+                            </button>
+                        );
+                    })}
+                    {hiddenEntityIds.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => setHiddenEntityIds([])}
+                            className="ml-auto text-xs font-bold text-indigo-600 hover:text-indigo-800 px-2 py-1 cursor-pointer"
+                        >
+                            Show All ({businessEntities.length})
+                        </button>
+                    )}
+                </div>
+            )}
 
             {/* Dashboard Navigation Tabs */}
             <div className="flex items-center gap-2 border-b border-gray-200/80 pb-px">
@@ -293,13 +377,13 @@ const DirectorsDashboard: React.FC = () => {
 
             {activeTab === 'monthly-kpis' ? (
                 <MonthlyKpiTab
-                    jobs={jobs}
-                    estimates={estimates}
-                    invoices={invoices}
-                    purchaseOrders={purchaseOrders}
+                    jobs={jobs.filter(j => isEntityIncluded(j.entityId))}
+                    estimates={estimates.filter(e => isEntityIncluded(e.entityId))}
+                    invoices={invoices.filter(i => isEntityIncluded(i.entityId))}
+                    purchaseOrders={purchaseOrders.filter(p => isEntityIncluded(p.entityId))}
                     selectedEntityId={selectedEntityId}
                     selectedYear={selectedYear}
-                    businessEntities={businessEntities}
+                    businessEntities={visibleEntities}
                 />
             ) : (
                 <>
@@ -428,8 +512,8 @@ const DirectorsDashboard: React.FC = () => {
             {/* Baseline Costs Management */}
             <BaselineCostsEditor 
                 entityId={selectedEntityId}
-                entities={businessEntities}
-                baselines={financialBaselines}
+                entities={visibleEntities}
+                baselines={financialBaselines.filter(b => isEntityIncluded(b.entityId))}
                 onSave={(b) => saveRecord('financialBaselines', b)}
             />
 
