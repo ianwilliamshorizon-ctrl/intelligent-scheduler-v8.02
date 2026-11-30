@@ -161,7 +161,7 @@ const DirectorsDashboard: React.FC = () => {
                     costOfSales: 0,
                     grossProfit: 0,
                     baselineCosts: 0,
-                    jobs: 0
+                    invoices: 0
                 });
             });
         });
@@ -188,6 +188,7 @@ const DirectorsDashboard: React.FC = () => {
             if (breakdownBuckets.has(key)) {
                 const b = breakdownBuckets.get(key);
                 const { rev, cost } = getInvoiceAmounts(inv);
+                b.invoices++;
                 b.revenue += rev;
                 b.costOfSales += cost;
                 b.grossProfit = b.revenue - b.costOfSales;
@@ -210,18 +211,7 @@ const DirectorsDashboard: React.FC = () => {
             }
         });
 
-        // 4. Process Jobs for count
-        resolvedJobs.forEach(job => {
-            const date = getSafeDate(job);
-            if (!date) return;
-            const monthKey = format(date, 'yyyy-MM');
-            const key = `${job.entityId}_${monthKey}`;
-            if (breakdownBuckets.has(key)) {
-                breakdownBuckets.get(key).jobs++;
-            }
-        });
-
-        // 5. Finalize Table Rows
+        // 4. Finalize Table Rows
         const tableData = Array.from(breakdownBuckets.values())
             .filter(b => {
                 // Defensive check for invalid months or missing entity data
@@ -309,7 +299,7 @@ const DirectorsDashboard: React.FC = () => {
                 'Jobs': b.count,
                 'Estimates': b.estimatesCount,
                 'Invoices': b.invoicesCount,
-                'Avg Job Revenue': b.count > 0 ? Math.round(b.revenue / b.count) : 0
+                'Avg Invoice Revenue': b.invoicesCount > 0 ? Math.round(b.revenue / b.invoicesCount) : 0
             };
         });
 
@@ -317,8 +307,8 @@ const DirectorsDashboard: React.FC = () => {
             revenue: acc.revenue + curr.Revenue,
             grossProfit: acc.grossProfit + curr['Gross Profit'],
             netProfit: acc.netProfit + curr['Net Profit'],
-            jobs: acc.jobs + curr.Jobs
-        }), { revenue: 0, grossProfit: 0, netProfit: 0, jobs: 0 });
+            invoices: acc.invoices + curr.Invoices
+        }), { revenue: 0, grossProfit: 0, netProfit: 0, invoices: 0 });
 
         return { chartData, totals, tableData };
     }, [resolvedJobs, resolvedEstimates, resolvedInvoices, financialBaselines, selectedEntityId, selectedYear, visibleEntities, isEntityIncluded]);
@@ -489,9 +479,11 @@ const DirectorsDashboard: React.FC = () => {
                     <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform">
                         <BarChart3 size={80} className="text-amber-600" />
                     </div>
-                    <p className="text-[11px] font-black text-amber-600 uppercase tracking-widest mb-1">Jobs Completed</p>
-                    <h3 className="text-3xl font-black text-gray-900">{processedData.totals.jobs}</h3>
-                    <p className="mt-4 text-xs font-bold text-gray-500">Efficiency: 94% Avg</p>
+                    <p className="text-[11px] font-black text-amber-600 uppercase tracking-widest mb-1">Total Invoices</p>
+                    <h3 className="text-3xl font-black text-gray-900">{processedData.totals.invoices.toLocaleString()}</h3>
+                    <p className="mt-4 text-xs font-bold text-gray-500">
+                        Avg: £{processedData.totals.invoices > 0 ? Math.round(processedData.totals.revenue / processedData.totals.invoices).toLocaleString() : 0} / invoice
+                    </p>
                 </div>
             </div>
 
@@ -516,8 +508,8 @@ const DirectorsDashboard: React.FC = () => {
                         title="Operational Throughput"
                         data={processedData.chartData}
                         lines={[
-                            { key: 'Jobs', color: '#6366f1', name: 'Jobs', yAxisId: 'left' },
-                            { key: 'Avg Job Revenue', color: '#f59e0b', name: 'Avg. Revenue (£)', yAxisId: 'right' }
+                            { key: 'Invoices', color: '#6366f1', name: 'Invoices', yAxisId: 'left' },
+                            { key: 'Avg Invoice Revenue', color: '#f59e0b', name: 'Avg. Invoice (£)', yAxisId: 'right' }
                         ]}
                     />
                 </div>
@@ -542,7 +534,7 @@ const DirectorsDashboard: React.FC = () => {
                                 <th className="px-6 py-4">Overheads</th>
                                 <th className="px-6 py-4">Net Profit</th>
                                 <th className="px-6 py-4">Margin</th>
-                                <th className="px-6 py-4">Jobs</th>
+                                <th className="px-6 py-4">Invoices</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-50">
@@ -565,7 +557,7 @@ const DirectorsDashboard: React.FC = () => {
                                     <td className="px-6 py-4 text-xs font-bold text-gray-500">
                                         {row.revenue > 0 ? Math.round((row.netProfit / row.revenue) * 100) : 0}%
                                     </td>
-                                    <td className="px-6 py-4 text-xs font-bold text-gray-500">{row.jobs}</td>
+                                    <td className="px-6 py-4 text-xs font-bold text-gray-500">{row.invoices}</td>
                                 </tr>
                             ))}
                         </tbody>
