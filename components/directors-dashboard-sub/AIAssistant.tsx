@@ -1,8 +1,8 @@
 import { cloudSpeechSynthesis, CloudSpeechSynthesisUtterance } from '../../core/utils/cloudSpeech';
 import React, { useState, useEffect, useRef } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
-import { useData } from '../../core/state/DataContext';
 import { useApp } from '../../core/state/AppContext';
+import { BusinessEntity } from '../../types';
 import { generateContent } from '../../core/services/geminiService';
 import { findBestVoice, prepareTextForSpeech } from '../../core/utils/speechUtils';
 
@@ -10,11 +10,14 @@ interface AIAssistantProps {
     financialData?: {
         totals: any;
         chartData: any[];
+        tableData?: any[];
     };
+    activeEntities?: BusinessEntity[];
+    selectedYear?: string;
 }
 
-const AIAssistant: React.FC<AIAssistantProps> = ({ financialData }) => {
-    const { preferredVoiceName } = useApp();
+const AIAssistant: React.FC<AIAssistantProps> = ({ financialData, activeEntities, selectedYear }) => {
+    const { preferredVoiceName, businessEntities } = useApp();
     const activeUtterance = useRef<SpeechSynthesisUtterance | CloudSpeechSynthesisUtterance | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [prompt, setPrompt] = useState('');
@@ -67,7 +70,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ financialData }) => {
         }, 100);
     };
 
-    const { businessEntities } = useData();
+    const entitiesList = activeEntities ?? businessEntities ?? [];
 
     const formatMessage = (text: string) => {
         return text.split('\n').map((line, i) => {
@@ -91,24 +94,60 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ financialData }) => {
         setIsLoading(true);
         setResult('');
 
-        // OPTIMIZATION: Use the dashboard's pre-calculated strategic data
+        // Aggregate per-entity totals from tableData so the AI can compare margins & overheads
+        const entityTotalsMap = new Map<string, { entityName: string; revenue: number; costOfSales: number; grossProfit: number; overheads: number; netProfit: number; invoices: number }>();
+        (financialData?.tableData || []).forEach((row: any) => {
+            const key = row.entityId || row.entityName || 'unknown';
+            const existing = entityTotalsMap.get(key) || {
+                entityName: row.entityName || key,
+                revenue: 0,
+                costOfSales: 0,
+                grossProfit: 0,
+                overheads: 0,
+                netProfit: 0,
+                invoices: 0
+            };
+            existing.revenue += Number(row.revenue || 0);
+            existing.costOfSales += Number(row.costOfSales || 0);
+            existing.grossProfit += Number(row.grossProfit || 0);
+            existing.overheads += Number(row.baselineCosts || 0);
+            existing.netProfit += Number(row.netProfit || 0);
+            existing.invoices += Number(row.invoices || 0);
+            entityTotalsMap.set(key, existing);
+        });
+
+        const entityPerformance = Array.from(entityTotalsMap.values()).map(e => ({
+            ...e,
+            grossMarginPct: e.revenue > 0 ? Math.round((e.grossProfit / e.revenue) * 1000) / 10 : 0,
+            netMarginPct: e.revenue > 0 ? Math.round((e.netProfit / e.revenue) * 1000) / 10 : 0,
+            avgInvoiceValue: e.invoices > 0 ? Math.round(e.revenue / e.invoices) : 0
+        }));
+
         const summaryData = {
+            year: selectedYear,
             currentOverview: financialData?.totals || {},
-            strategicTrends: (financialData?.chartData || []).slice(-3), // Last 3 months context
+            monthlyTrends: (financialData?.chartData || []).filter(m => m.Revenue > 0 || m.Invoices > 0 || m['Baseline Costs'] > 0),
+            entityPerformance,
             businessScale: {
-                entities: (businessEntities || []).map(e => ({ name: e.name, capacity: e.dailyCapacityHours }))
+                entities: entitiesList.map(e => ({
+                    name: e.name,
+                    shortCode: e.shortCode,
+                    laborRate: e.laborRate,
+                    laborCostRate: e.laborCostRate,
+                    dailyCapacityHours: e.dailyCapacityHours
+                }))
             }
         };
 
         const toneInstruction = "Use a smooth, charismatic, and velvety tone. You are exceptionally polished and professional, with a warm, engaging, and slightly charming personality. Think of yourself as a high-end strategic advisor who is both brilliant and very approachable.";
         const modeInstruction = responseMode === 'summary' 
-            ? "Keep the response extremely brief and concise—just a quick summary of the most important point."
-            : "Provide a detailed, data-driven insight with context and helpful observations.";
+            ? "Keep the response extremely brief and concise—just a quick summary of the most important point and 1-2 actionable takeaways."
+            : "Provide a detailed, data-driven insight with entity comparisons, margin analysis, and concrete recommendations to improve revenue and profit.";
 
         const fullPrompt = `You are the Brookspeed Strategic Dashboard Assistant. 
         ${toneInstruction}
         
-        Analyze the following financial summary and trends for the director.
+        Analyze the following financial summary, entity breakdown, and monthly trends for the director (currency is GBP £).
         ${modeInstruction}
         
         Strategic Context:
@@ -159,9 +198,10 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ financialData }) => {
             </div>
             
             <div className="flex flex-wrap gap-2 mb-4">
-                <button onClick={() => handlePredisposedAction('Show me the total revenue for last month')} className="px-3 py-1 bg-indigo-50 text-indigo-700 text-sm rounded-full hover:bg-indigo-100 transition-colors border border-indigo-100">Total Revenue Last Month</button>
-                <button onClick={() => handlePredisposedAction('Which business entity has the most jobs?')} className="px-3 py-1 bg-indigo-50 text-indigo-700 text-sm rounded-full hover:bg-indigo-100 transition-colors border border-indigo-100">Busiest Entity</button>
-                <button onClick={() => handlePredisposedAction('What is the average job value?')} className="px-3 py-1 bg-indigo-50 text-indigo-700 text-sm rounded-full hover:bg-indigo-100 transition-colors border border-indigo-100">Average Job Value</button>
+                <button onClick={() => handlePredisposedAction('How can we improve our gross and net profit margins based on these figures?')} className="px-3 py-1 bg-indigo-50 text-indigo-700 text-sm rounded-full hover:bg-indigo-100 transition-colors border border-indigo-100">Improve Margin</button>
+                <button onClick={() => handlePredisposedAction('Where are our biggest opportunities to grow revenue and average invoice value?')} className="px-3 py-1 bg-indigo-50 text-indigo-700 text-sm rounded-full hover:bg-indigo-100 transition-colors border border-indigo-100">Grow Revenue</button>
+                <button onClick={() => handlePredisposedAction('Compare revenue, overheads, and net margins across our active business entities')} className="px-3 py-1 bg-indigo-50 text-indigo-700 text-sm rounded-full hover:bg-indigo-100 transition-colors border border-indigo-100">Compare Entities</button>
+                <button onClick={() => handlePredisposedAction('What is our average invoice value and recent monthly revenue trend?')} className="px-3 py-1 bg-indigo-50 text-indigo-700 text-sm rounded-full hover:bg-indigo-100 transition-colors border border-indigo-100">Invoice Trends</button>
             </div>
 
             <div className="flex gap-2">

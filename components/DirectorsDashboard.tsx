@@ -487,7 +487,11 @@ const DirectorsDashboard: React.FC = () => {
                 </div>
             </div>
 
-            <AIAssistant financialData={processedData} />
+            <AIAssistant
+                financialData={processedData}
+                activeEntities={visibleEntities}
+                selectedYear={selectedYear}
+            />
 
             {/* Financial Performance Section */}
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
