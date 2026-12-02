@@ -390,6 +390,11 @@ const AuthenticatedApp = () => {
                     onSendOffsite={workshopActions.handleSendOffsite}
                     onPassToSales={workshopActions.handlePassToSales}
                     onCreateInvoice={(job) => handleGenerateInvoice(job.id)}
+                    onOpenBookingAssistant={(dateStr?: string) => {
+                        setters.setBookingAssistantInitialMode('receptionist');
+                        setters.setBookingAssistantInitialDate(dateStr || null);
+                        setters.setIsBookingAssistantOpen(true);
+                    }}
                 />;
             case 'workflow':
                 const workflowJobs = (jobs || []).filter(j => selectedEntityId === 'all' || j.entityId === selectedEntityId);

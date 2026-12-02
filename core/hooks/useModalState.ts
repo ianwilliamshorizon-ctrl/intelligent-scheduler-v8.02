@@ -47,6 +47,7 @@ export interface ModalState {
     linkEstimateModal: { isOpen: boolean; inquiry: T.Inquiry | null };
     isBookingAssistantOpen: boolean;
     bookingAssistantInitialMode: 'receptionist' | 'online';
+    bookingAssistantInitialDate: string | null;
 }
 
 export interface ModalSetters {
@@ -95,6 +96,7 @@ export interface ModalSetters {
     setLinkEstimateModal: React.Dispatch<React.SetStateAction<{ isOpen: boolean; inquiry: T.Inquiry | null }>>;
     setIsBookingAssistantOpen: React.Dispatch<React.SetStateAction<boolean>>;
     setBookingAssistantInitialMode: React.Dispatch<React.SetStateAction<'receptionist' | 'online'>>;
+    setBookingAssistantInitialDate: React.Dispatch<React.SetStateAction<string | null>>;
 }
 
 const useModalState = (): [ModalState, ModalSetters] => {
@@ -143,6 +145,7 @@ const useModalState = (): [ModalState, ModalSetters] => {
     const [linkEstimateModal, setLinkEstimateModal] = useState<{ isOpen: boolean; inquiry: T.Inquiry | null }>({ isOpen: false, inquiry: null });
     const [isBookingAssistantOpen, setIsBookingAssistantOpen] = useState(false);
     const [bookingAssistantInitialMode, setBookingAssistantInitialMode] = useState<'receptionist' | 'online'>('receptionist');
+    const [bookingAssistantInitialDate, setBookingAssistantInitialDate] = useState<string | null>(null);
 
     const state = { 
         isEditJobModalOpen, selectedJobId, editJobInitialTab, partModal, isSmartCreateOpen, smartCreateMode, smartCreateDefaultDate, smartCreateInitialPrompt, smartCreateInquiryId,
@@ -152,7 +155,7 @@ const useModalState = (): [ModalState, ModalSetters] => {
         manageSaleVehicleModal, prospectModal, estimateFormModal, estimateViewModal, scheduleJobFromEstimateModal,
         scheduleEmailModal, inquiryModal, isAssistantOpen, assistantContextJobId, checkInJob, checkOutJob,
         exportModal, customerModal, vehicleModal, vehicleHistoryReportModal, linkEstimateModal,
-        isBookingAssistantOpen, bookingAssistantInitialMode
+        isBookingAssistantOpen, bookingAssistantInitialMode, bookingAssistantInitialDate
     };
 
     const setters = { 
@@ -164,7 +167,7 @@ const useModalState = (): [ModalState, ModalSetters] => {
         setEstimateFormModal, setEstimateViewModal, setScheduleJobFromEstimateModal, setScheduleEmailModal,
         setInquiryModal, setIsAssistantOpen, setAssistantContextJobId, setCheckInJob, setCheckOutJob, 
         setExportModal, setCustomerModal, setVehicleModal, setVehicleHistoryReportModal, setLinkEstimateModal,
-        setIsBookingAssistantOpen, setBookingAssistantInitialMode
+        setIsBookingAssistantOpen, setBookingAssistantInitialMode, setBookingAssistantInitialDate
     };
 
     return [state, setters];

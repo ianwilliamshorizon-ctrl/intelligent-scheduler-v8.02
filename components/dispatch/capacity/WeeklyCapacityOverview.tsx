@@ -401,7 +401,7 @@ export const WeeklyCapacityOverview: React.FC<WeeklyCapacityOverviewProps> = ({
                                                 <button
                                                     onClick={() => onBookJobForDate?.(day.date)}
                                                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.96] text-white rounded-xl text-xs font-black shadow-xs hover:shadow-sm transition-all cursor-pointer whitespace-nowrap"
-                                                    title={`Book job directly for ${day.dayName} (${day.formattedDate})`}
+                                                    title={`Open Booking Assistant for ${day.dayName} (${day.formattedDate})`}
                                                 >
                                                     <Plus size={13} strokeWidth={3} />
                                                     <span>Book Day</span>

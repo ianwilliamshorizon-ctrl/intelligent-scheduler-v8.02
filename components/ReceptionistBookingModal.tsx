@@ -35,6 +35,7 @@ export interface ReceptionistBookingModalProps {
     isOpen: boolean;
     onClose: () => void;
     initialMode?: 'receptionist' | 'online';
+    initialDate?: string | null;
     onJobCreate?: (jobData: Job, estimateData?: Estimate) => void;
     onVehicleAndJobCreate?: (customer: Customer, vehicle: Vehicle, jobData: Job, estimateData?: Estimate) => void;
     onEstimateCreate?: (estimateData: Estimate) => void;
@@ -121,6 +122,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
     isOpen,
     onClose,
     initialMode = 'receptionist',
+    initialDate = null,
     onJobCreate,
     onVehicleAndJobCreate,
     onEstimateCreate,
@@ -211,11 +213,19 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
 
     // Step 4: Scheduler & Capacity State
     const [bookingDate, setBookingDate] = useState<string>(() => {
+        if (initialDate) return initialDate;
         const d = new Date();
         d.setDate(d.getDate() + 1);
         return formatDate(d);
     });
-    const [calendarDisplayMonth, setCalendarDisplayMonth] = useState<Date>(() => dateStringToDate(getTodayISOString()));
+    const [calendarDisplayMonth, setCalendarDisplayMonth] = useState<Date>(() => dateStringToDate(initialDate || getTodayISOString()));
+
+    useEffect(() => {
+        if (isOpen && initialDate) {
+            setBookingDate(initialDate);
+            setCalendarDisplayMonth(dateStringToDate(initialDate));
+        }
+    }, [isOpen, initialDate]);
     const [allowOverbooking, setAllowOverbooking] = useState(false);
     const [clientRequirement, setClientRequirement] = useState('');
     const [bookingNotes, setBookingNotes] = useState('');

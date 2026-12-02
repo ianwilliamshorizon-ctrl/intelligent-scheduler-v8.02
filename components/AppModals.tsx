@@ -1611,8 +1611,9 @@ const AppModals: React.FC<AppModalsProps> = ({ modals, setters, actions, commonP
                 <ModalSuspense>
                     <ReceptionistBookingModal
                         isOpen={modals.isBookingAssistantOpen}
-                        onClose={() => setters.setIsBookingAssistantOpen(false)}
+                        onClose={() => { setters.setIsBookingAssistantOpen(false); setters.setBookingAssistantInitialDate(null); }}
                         initialMode={modals.bookingAssistantInitialMode || 'receptionist'}
+                        initialDate={modals.bookingAssistantInitialDate}
                         onJobCreate={async (jobData, estimateData) => {
                             await handleSaveItem(data.setJobs, { ...jobData, createdByUserId: currentUser.id }, 'brooks_jobs');
                             if (estimateData) {

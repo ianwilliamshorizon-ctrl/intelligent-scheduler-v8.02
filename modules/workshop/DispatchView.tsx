@@ -43,6 +43,7 @@ interface DispatchViewProps {
     onOpenAssistant: (jobId: string) => void;
     onUnscheduleSegment: (jobId: string, segmentId: string) => void;
     onSendOffsite: (jobId: string, segmentId: string) => void;
+    onOpenBookingAssistant?: (dateStr?: string) => void;
     onPassToSales: (jobId: string) => void;
     onStartWork: (jobId: string, segmentId: string) => void;
     setEditJobInitialTab?: (tab: string | null) => void;
@@ -64,6 +65,7 @@ const DispatchView: React.FC<DispatchViewProps> = ({
     onOpenAssistant,
     onUnscheduleSegment,
     onSendOffsite,
+    onOpenBookingAssistant,
     onPassToSales,
     onStartWork,
     setEditJobInitialTab,
@@ -361,7 +363,7 @@ const DispatchView: React.FC<DispatchViewProps> = ({
                         setCurrentDate(date);
                         setViewMode('daily-breakdown');
                     }}
-                    onBookJobForDate={handleBookJobForDate}
+                    onBookJobForDate={(dateStr) => onOpenBookingAssistant ? onOpenBookingAssistant(dateStr) : handleBookJobForDate(dateStr)}
                     onGoToSpareSearch={() => setViewMode('spare-search')}
                     onGoToWarnings={() => setViewMode('warnings')}
                     warningsCount={activeWarnings.length}
@@ -385,7 +387,7 @@ const DispatchView: React.FC<DispatchViewProps> = ({
                         setCurrentDate(date);
                         setViewMode('daily-breakdown');
                     }}
-                    onBookJobForDate={handleBookJobForDate}
+                    onBookJobForDate={(dateStr) => onOpenBookingAssistant ? onOpenBookingAssistant(dateStr) : handleBookJobForDate(dateStr)}
                     onGoToSpareSearch={() => setViewMode('spare-search')}
                     onGoToWarnings={() => setViewMode('warnings')}
                     warningsCount={activeWarnings.length}
@@ -398,7 +400,7 @@ const DispatchView: React.FC<DispatchViewProps> = ({
                     currentDate={currentDate}
                     setCurrentDate={setCurrentDate}
                     onBackToWeekly={() => setViewMode('capacity-weekly')}
-                    onBookJobForDate={handleBookJobForDate}
+                    onBookJobForDate={(dateStr) => onOpenBookingAssistant ? onOpenBookingAssistant(dateStr) : handleBookJobForDate(dateStr)}
                     jobs={jobs}
                     lifts={lifts}
                     engineers={entityEngineers}
@@ -463,7 +465,7 @@ const DispatchView: React.FC<DispatchViewProps> = ({
                         setCurrentDate(date);
                         setViewMode('daily-breakdown');
                     }}
-                    onBookJobForDate={handleBookJobForDate}
+                    onBookJobForDate={(dateStr) => onOpenBookingAssistant ? onOpenBookingAssistant(dateStr) : handleBookJobForDate(dateStr)}
                     onScheduleJobIntoSlot={(job, slot) => {
                         setCurrentDate(slot.date);
                         const firstUnallocatedSeg = (job.segments || []).find(s => s.status === 'Unallocated') || (job.segments && job.segments[0]);
