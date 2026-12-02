@@ -29,13 +29,28 @@ const LiftFormModal: React.FC<LiftFormModalProps> = ({ isOpen, onClose, onSave, 
         setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
     };
 
+    const STANDARD_TYPES = ['General', 'MOT', 'Trimming'];
+    const isCustomType = Boolean(formData.type && !STANDARD_TYPES.includes(formData.type));
+
+    const handleTypeSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+        const val = e.target.value;
+        if (val === '__custom__') {
+            setFormData(prev => ({ ...prev, type: isCustomType ? prev.type : '' }));
+        } else {
+            setFormData(prev => ({ ...prev, type: val }));
+        }
+    };
+
     const handleSave = () => {
         if (!formData.name || !formData.entityId) return;
+        const trimmedType = (formData.type || '').trim() || 'General';
+        const trimmedDescription = (formData.description || '').trim();
         onSave({
             id: formData.id || `lift_${Date.now()}`,
             name: formData.name,
             entityId: formData.entityId,
-            type: formData.type || 'General',
+            type: trimmedType,
+            ...(trimmedDescription ? { description: trimmedDescription } : {}),
             color: formData.color || 'blue'
         } as Lift);
     };
@@ -79,14 +94,25 @@ const LiftFormModal: React.FC<LiftFormModalProps> = ({ isOpen, onClose, onSave, 
                         <label className="block text-sm font-medium text-gray-700">Type</label>
                         <select 
                             name="type" 
-                            value={formData.type || 'General'} 
-                            onChange={handleChange} 
+                            value={isCustomType || formData.type === '' ? '__custom__' : (formData.type || 'General')} 
+                            onChange={handleTypeSelectChange} 
                             className="w-full p-2 border rounded bg-white"
                         >
                             <option value="General">General Repair</option>
                             <option value="MOT">MOT Bay</option>
                             <option value="Trimming">Trimming Bay</option>
+                            <option value="__custom__">Custom...</option>
                         </select>
+                        {(isCustomType || formData.type === '') && (
+                            <input
+                                name="type"
+                                value={formData.type || ''}
+                                onChange={handleChange}
+                                className="w-full p-2 border rounded mt-2 text-sm"
+                                placeholder="e.g. Major works, Long term allocated"
+                                autoFocus
+                            />
+                        )}
                     </div>
 
                     <div>
@@ -103,6 +129,17 @@ const LiftFormModal: React.FC<LiftFormModalProps> = ({ isOpen, onClose, onSave, 
                             <div className={`w-8 h-8 rounded border bg-${formData.color}-500 flex-shrink-0`}></div>
                         </div>
                     </div>
+                </div>
+
+                <div>
+                    <label className="block text-sm font-medium text-gray-700">Description / Allocation Note (Optional)</label>
+                    <input
+                        name="description"
+                        value={formData.description || ''}
+                        onChange={handleChange}
+                        className="w-full p-2 border rounded"
+                        placeholder="e.g. Major works, long term allocated, engine builds..."
+                    />
                 </div>
             </div>
         </FormModal>

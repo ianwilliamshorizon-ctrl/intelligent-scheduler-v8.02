@@ -210,7 +210,14 @@ export const TimelineView: React.FC<TimelineViewProps> = (props) => {
                         const allocatedSegments = allocatedSegmentsByLift.get(lift.id);
                         return (
                             <div key={lift.id} className="min-w-[140px] flex-1 border-r flex flex-col">
-                                <h4 className={`flex items-center justify-center text-center font-bold p-2 border-b sticky top-0 z-10 h-16 ${liftColorClasses[lift.color || 'gray']}`}>{lift.name}</h4>
+                                <div className={`flex flex-col items-center justify-center text-center p-2 border-b sticky top-0 z-10 h-16 ${liftColorClasses[lift.color || 'gray']}`}>
+                                    <h4 className="font-bold leading-tight">{lift.name}</h4>
+                                    {lift.description && (
+                                        <span className="text-[10px] font-medium opacity-75 truncate max-w-full" title={lift.description}>
+                                            {lift.description}
+                                        </span>
+                                    )}
+                                </div>
                                 <div 
                                     className="flex-grow relative flex flex-col"
                                     onDragOver={(e) => {

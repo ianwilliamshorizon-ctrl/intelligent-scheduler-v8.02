@@ -56,8 +56,14 @@ export const ManagementLiftsTab: React.FC<ManagementLiftsTabProps> = ({ searchTe
                                     .sort((a, b) => a.name.localeCompare(b.name))
                                     .map(lift => (
                                     <tr key={lift.id} className="hover:bg-gray-50">
-                                        <td className="p-3 pl-6 font-medium text-gray-800 flex items-center gap-2">
-                                            <ArrowUpCircle size={16} className="text-gray-400"/> {lift.name}
+                                        <td className="p-3 pl-6 font-medium text-gray-800">
+                                            <div className="flex items-center gap-2">
+                                                <ArrowUpCircle size={16} className="text-gray-400 shrink-0"/>
+                                                <span>{lift.name}</span>
+                                            </div>
+                                            {lift.description && (
+                                                <div className="text-xs text-gray-500 pl-6 mt-0.5">{lift.description}</div>
+                                            )}
                                         </td>
                                         <td className="p-3 text-gray-600">{entityName}</td>
                                         <td className="p-3">

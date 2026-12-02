@@ -366,6 +366,7 @@ export interface Lift {
     color?: string;
     entityId: string;
     type?: string;
+    description?: string;
 }
 
 export interface Purchase {

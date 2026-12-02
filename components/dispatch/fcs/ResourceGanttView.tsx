@@ -1444,6 +1444,11 @@ export const ResourceGanttView: React.FC<ResourceGanttViewProps> = ({
                                         <span className="font-black text-xs text-slate-900 truncate">{row.ramp.name}</span>
                                         <span className="text-[9px] font-black text-slate-600 uppercase bg-slate-200 px-1.5 py-0.5 rounded">Ramp</span>
                                     </div>
+                                    {row.ramp.description && (
+                                        <span className="text-[10px] text-indigo-600 font-semibold block mt-0.5 truncate" title={row.ramp.description}>
+                                            {row.ramp.description}
+                                        </span>
+                                    )}
                                     <span className="text-[10px] text-slate-500 font-semibold block mt-0.5">
                                         {row.blocks.length} job(s) scheduled
                                     </span>
