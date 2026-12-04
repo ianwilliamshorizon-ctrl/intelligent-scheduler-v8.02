@@ -191,6 +191,7 @@ interface PrintableServicePackageCatalogModalProps {
     businessEntities: BusinessEntity[];
     selectedEntityId: string;
     initialSearchTerm?: string;
+    defaultMode?: 'pdf' | 'csv';
 }
 
 export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePackageCatalogModalProps> = ({
@@ -199,7 +200,8 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
     packages,
     businessEntities,
     selectedEntityId,
-    initialSearchTerm = ''
+    initialSearchTerm = '',
+    defaultMode = 'pdf'
 }) => {
     const printComponentRef = useRef<HTMLDivElement>(null);
 
@@ -330,7 +332,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                         </div>
                         <div>
                             <h2 className="text-lg font-bold tracking-tight text-white flex items-center gap-2">
-                                Service Packages Publication
+                                {defaultMode === 'csv' ? 'Filter & Export Service Packages (CSV)' : 'Service Packages Publication'}
                                 <span className="bg-rose-600 text-white text-xs font-semibold px-2.5 py-0.5 rounded-full">
                                     {filteredPackages.length} {filteredPackages.length === 1 ? 'Package' : 'Packages'}
                                 </span>
@@ -351,7 +353,11 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                             type="button"
                             onClick={handleExportCsv}
                             disabled={filteredPackages.length === 0}
-                            className="bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+                            className={`${
+                                defaultMode === 'csv'
+                                    ? 'bg-emerald-600 hover:bg-emerald-700'
+                                    : 'bg-slate-700 hover:bg-slate-600'
+                            } disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer`}
                             title="Export filtered packages to CSV"
                         >
                             <Download size={16} />
@@ -361,7 +367,11 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                             type="button"
                             onClick={handlePrint}
                             disabled={filteredPackages.length === 0}
-                            className="bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+                            className={`${
+                                defaultMode === 'pdf'
+                                    ? 'bg-rose-600 hover:bg-rose-700'
+                                    : 'bg-slate-700 hover:bg-slate-600'
+                            } disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer`}
                             title="Print or Save as PDF"
                         >
                             <Printer size={16} />

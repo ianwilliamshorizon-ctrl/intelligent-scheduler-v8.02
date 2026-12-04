@@ -2,11 +2,10 @@ import React, { useState, useMemo } from 'react';
 import { useData } from '../../../core/state/DataContext';
 import { ServicePackage, BusinessEntity } from '../../../types';
 import { PlusCircle, Copy, Trash2, ArrowUpDown, Filter, X, UploadCloud, Download, FileText } from 'lucide-react';
-import { exportServicePackagesToCsv } from '../../../utils/servicePackageImportUtils';
 import { formatCurrency } from '../../../utils/formatUtils';
 import ServicePackageFormModal from '../../ServicePackageFormModal';
 import { ImportServicePackagesModal } from '../ImportServicePackagesModal';
-import { PrintableServicePackageCatalogModal, ModelMultiSelect, matchesPackageMakeOrModel } from '../PrintableServicePackageCatalogModal';
+import { PrintableServicePackageCatalogModal } from '../PrintableServicePackageCatalogModal';
 import { useManagementTable } from '../hooks/useManagementTable';
 import { useApp } from '../../../core/state/AppContext';
 import { AlertCircle, Zap, Percent, PoundSterling, Check } from 'lucide-react';
@@ -32,14 +31,13 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     const [isCatalogModalOpen, setIsCatalogModalOpen] = useState(false);
+    const [catalogModalMode, setCatalogModalMode] = useState<'pdf' | 'csv'>('pdf');
 
     // Sort and Filter States
     const [sortField, setSortField] = useState<SortField>('name');
     const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
     const [entityFilter, setEntityFilter] = useState<string>('all');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
-    const [selectedModels, setSelectedModels] = useState<string[]>([]);
-    const [includeGenericWorks, setIncludeGenericWorks] = useState<boolean>(true);
 
     // Bulk Update State
     const [isBulkPanelOpen, setIsBulkPanelOpen] = useState(false);
@@ -47,16 +45,6 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
     const [bulkAdjustment, setBulkAdjustment] = useState<number>(0);
     const [adjustmentType, setAdjustmentType] = useState<'percentage' | 'fixed'>('percentage');
     const [isUpdating, setIsUpdating] = useState(false);
-
-    const availableModels = useMemo(() => {
-        const set = new Set<string>();
-        (servicePackages || []).forEach(p => {
-            if (entityFilter !== 'all' && p.entityId !== entityFilter) return;
-            const model = (p.applicableModel || '').trim();
-            if (model) set.add(model);
-        });
-        return Array.from(set).sort((a, b) => a.localeCompare(b));
-    }, [servicePackages, entityFilter]);
 
     const filteredAndSortedPackages = useMemo(() => {
         let results = (servicePackages || []).filter(p =>
@@ -73,10 +61,6 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
             results = results.filter(p => p.isActive === false);
         }
 
-        if (selectedModels.length > 0) {
-            results = results.filter(p => matchesPackageMakeOrModel(p.applicableModel, selectedModels, includeGenericWorks));
-        }
-
         return results.sort((a, b) => {
             let valA = a[sortField] || '';
             let valB = b[sortField] || '';
@@ -88,7 +72,7 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
             if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
             return 0;
         });
-    }, [servicePackages, searchTerm, entityFilter, statusFilter, selectedModels, includeGenericWorks, sortField, sortOrder]);
+    }, [servicePackages, searchTerm, entityFilter, statusFilter, sortField, sortOrder]);
 
     const handleClone = (pkg: ServicePackage) => {
         const newPackage = JSON.parse(JSON.stringify(pkg));
@@ -177,19 +161,6 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
         }
     };
 
-    const handleExportCsv = () => {
-        if (!filteredAndSortedPackages || filteredAndSortedPackages.length === 0) {
-            onShowStatus('No service packages available to export.', 'error');
-            return;
-        }
-        const parts = ['service_packages'];
-        if (entityFilter !== 'all') parts.push(businessEntities.find(e => e.id === entityFilter)?.shortCode || 'entity');
-        if (selectedModels.length > 0) parts.push(selectedModels.map(m => m.toLowerCase().replace(/[^a-z0-9]+/g, '_')).slice(0, 3).join('_'));
-        const filename = `${parts.join('_')}.csv`;
-        exportServicePackagesToCsv(filteredAndSortedPackages, businessEntities, filename);
-        onShowStatus(`Exported ${filteredAndSortedPackages.length} service packages to CSV.`, 'success');
-    };
-
     return (
         <div className="p-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 bg-gray-50 p-4 rounded-xl border border-gray-100 shadow-sm relative overflow-hidden">
@@ -222,25 +193,6 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                         </select>
                     </div>
 
-                    <ModelMultiSelect
-                        availableModels={availableModels}
-                        selectedModels={selectedModels}
-                        onChange={setSelectedModels}
-                        theme="light"
-                    />
-
-                    {selectedModels.length > 0 && (
-                        <label className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-lg border shadow-sm text-xs font-medium text-gray-700 cursor-pointer select-none">
-                            <input
-                                type="checkbox"
-                                checked={includeGenericWorks}
-                                onChange={(e) => setIncludeGenericWorks(e.target.checked)}
-                                className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                            />
-                            <span>Include Generic Works (MOT, Brake Fluid)</span>
-                        </label>
-                    )}
-
                     <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border shadow-sm">
                         <ArrowUpDown size={16} className="text-gray-400" />
                         <span className="text-sm font-medium text-gray-700">Sort by:</span>
@@ -258,9 +210,9 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                         </button>
                     </div>
 
-                    {(entityFilter !== 'all' || statusFilter !== 'all' || selectedModels.length > 0) && (
+                    {(entityFilter !== 'all' || statusFilter !== 'all') && (
                         <button
-                            onClick={() => { setEntityFilter('all'); setStatusFilter('all'); setSelectedModels([]); }}
+                            onClick={() => { setEntityFilter('all'); setStatusFilter('all'); }}
                             className="text-xs text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1"
                         >
                             <X size={12} /> Clear Filter
@@ -277,15 +229,16 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                         <UploadCloud size={17} /> Import Packages
                     </button>
                     <button
-                        onClick={handleExportCsv}
+                        type="button"
+                        onClick={() => { setCatalogModalMode('csv'); setIsCatalogModalOpen(true); }}
                         className="bg-slate-700 hover:bg-slate-800 text-white px-3.5 py-2 rounded-lg shadow-sm flex items-center gap-2 transition-all font-semibold text-sm active:scale-95 cursor-pointer"
-                        title="Export filtered service packages to neatly formatted CSV"
+                        title="Filter by Make, Models, Tier & Generic Works before exporting CSV"
                     >
                         <Download size={17} /> Export CSV
                     </button>
                     <button
                         type="button"
-                        onClick={() => setIsCatalogModalOpen(true)}
+                        onClick={() => { setCatalogModalMode('pdf'); setIsCatalogModalOpen(true); }}
                         className="bg-rose-700 hover:bg-rose-800 text-white px-3.5 py-2 rounded-lg shadow-sm flex items-center gap-2 transition-all font-semibold text-sm active:scale-95 cursor-pointer"
                         title="Open live publication catalogue and print or save as PDF"
                     >
@@ -495,6 +448,7 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                     businessEntities={businessEntities}
                     selectedEntityId={entityFilter}
                     initialSearchTerm={searchTerm}
+                    defaultMode={catalogModalMode}
                 />
             )}
         </div>
