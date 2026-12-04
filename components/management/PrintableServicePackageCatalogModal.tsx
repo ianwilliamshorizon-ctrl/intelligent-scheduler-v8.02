@@ -1,8 +1,9 @@
 import React, { useRef, useMemo, useState, useEffect } from 'react';
 import { useReactToPrint } from 'react-to-print';
-import { Printer, X, FileText, Building2, Wrench, Package as PackageIcon, ShieldCheck, Filter, Search, RotateCcw } from 'lucide-react';
+import { Printer, X, FileText, Building2, Wrench, Package as PackageIcon, ShieldCheck, Filter, Search, RotateCcw, Download } from 'lucide-react';
 import { ServicePackage, BusinessEntity } from '../../types';
 import { formatCurrency } from '../../utils/formatUtils';
+import { exportServicePackagesToCsv } from '../../utils/servicePackageImportUtils';
 
 export type PackageTierFilter = 'all' | 'bronze' | 'silver' | 'gold' | 'platinum' | 'standard';
 
@@ -12,7 +13,25 @@ export interface CatalogFilterCriteria {
     make: string;
     model: string;
     keyword: string;
+    includeGeneric?: boolean;
 }
+
+export const isGenericApplicability = (val?: string): boolean => {
+    const v = (val || '').trim().toLowerCase();
+    return !v || v === 'all' || v === 'any' || v === 'generic' || v === 'universal';
+};
+
+export const matchesPackageMakeOrModel = (
+    pkgVal: string | undefined,
+    filterVal: string,
+    includeGeneric: boolean = true
+): boolean => {
+    if (filterVal === 'all') return true;
+    if (includeGeneric && isGenericApplicability(pkgVal)) return true;
+    const v = (pkgVal || '').trim().toLowerCase();
+    const target = filterVal.trim().toLowerCase();
+    return v === target || v.includes(target);
+};
 
 export const detectPackageTier = (pkg: ServicePackage): Exclude<PackageTierFilter, 'all'> => {
     const text = `${pkg.name || ''} ${pkg.description || ''}`.toLowerCase();
@@ -28,12 +47,13 @@ export const filterServicePackagesForCatalog = (
     criteria: CatalogFilterCriteria
 ): ServicePackage[] => {
     const kw = criteria.keyword.trim().toLowerCase();
+    const includeGeneric = criteria.includeGeneric !== false;
     return (packages || []).filter(pkg => {
         if (pkg.isActive === false) return false;
         if (criteria.entityId !== 'all' && pkg.entityId !== criteria.entityId) return false;
         if (criteria.tier !== 'all' && detectPackageTier(pkg) !== criteria.tier) return false;
-        if (criteria.make !== 'all' && (pkg.applicableMake || '').trim().toLowerCase() !== criteria.make.toLowerCase()) return false;
-        if (criteria.model !== 'all' && (pkg.applicableModel || '').trim().toLowerCase() !== criteria.model.toLowerCase()) return false;
+        if (!matchesPackageMakeOrModel(pkg.applicableMake, criteria.make, includeGeneric)) return false;
+        if (!matchesPackageMakeOrModel(pkg.applicableModel, criteria.model, includeGeneric)) return false;
         if (kw) {
             const haystack = `${pkg.name || ''} ${pkg.description || ''} ${pkg.applicableMake || ''} ${pkg.applicableModel || ''} ${pkg.applicableVariant || ''}`.toLowerCase();
             if (!haystack.includes(kw)) return false;
@@ -67,6 +87,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
     const [filterMake, setFilterMake] = useState<string>('all');
     const [filterModel, setFilterModel] = useState<string>('all');
     const [filterKeyword, setFilterKeyword] = useState<string>(initialSearchTerm);
+    const [includeGenericWorks, setIncludeGenericWorks] = useState<boolean>(true);
 
     useEffect(() => {
         if (isOpen) {
@@ -103,10 +124,11 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
             tier: filterTier,
             make: filterMake,
             model: filterModel,
-            keyword: filterKeyword
+            keyword: filterKeyword,
+            includeGeneric: includeGenericWorks
         });
         return [...filtered].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    }, [packages, filterEntityId, filterTier, filterMake, filterModel, filterKeyword]);
+    }, [packages, filterEntityId, filterTier, filterMake, filterModel, filterKeyword, includeGenericWorks]);
 
     const activeEntityName = useMemo(() => {
         if (filterEntityId === 'all') return 'All Entities (Brookspeed Group)';
@@ -119,9 +141,10 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
         if (filterTier !== 'all') parts.push(`${filterTier.charAt(0).toUpperCase() + filterTier.slice(1)} Tier`);
         if (filterMake !== 'all') parts.push(filterMake);
         if (filterModel !== 'all') parts.push(filterModel);
+        if ((filterMake !== 'all' || filterModel !== 'all') && includeGenericWorks) parts.push('+ Generic Works');
         if (filterKeyword.trim()) parts.push(`"${filterKeyword.trim()}"`);
         return parts.length > 0 ? parts.join(' • ') : 'All Packages';
-    }, [filterTier, filterMake, filterModel, filterKeyword]);
+    }, [filterTier, filterMake, filterModel, filterKeyword, includeGenericWorks]);
 
     const hasActiveFilters = filterEntityId !== 'all' || filterTier !== 'all' || filterMake !== 'all' || filterModel !== 'all' || filterKeyword.trim() !== '';
 
@@ -155,6 +178,16 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
     const totalLineItems = useMemo(() => {
         return filteredPackages.reduce((sum, p) => sum + (p.costItems?.length || 0), 0);
     }, [filteredPackages]);
+
+    const handleExportCsv = () => {
+        if (filteredPackages.length === 0) return;
+        const parts = ['service_packages'];
+        if (filterEntityId !== 'all') parts.push(businessEntities.find(e => e.id === filterEntityId)?.shortCode || filterEntityId);
+        if (filterMake !== 'all') parts.push(filterMake.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+        if (filterModel !== 'all') parts.push(filterModel.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+        if (filterTier !== 'all') parts.push(filterTier);
+        exportServicePackagesToCsv(filteredPackages, businessEntities, `${parts.join('_')}.csv`);
+    };
 
     const handlePrint = useReactToPrint({
         contentRef: printComponentRef,
@@ -192,6 +225,16 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                     </div>
 
                     <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={handleExportCsv}
+                            disabled={filteredPackages.length === 0}
+                            className="bg-slate-700 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 text-white px-3.5 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+                            title="Export filtered packages to CSV"
+                        >
+                            <Download size={16} />
+                            <span>Export CSV</span>
+                        </button>
                         <button
                             type="button"
                             onClick={handlePrint}
@@ -278,6 +321,18 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                                 className="w-full bg-slate-900 border border-slate-600 text-white placeholder-slate-400 text-xs rounded-lg pl-8 pr-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-rose-500"
                             />
                         </div>
+
+                        {(filterMake !== 'all' || filterModel !== 'all') && (
+                            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-600 text-xs font-semibold text-slate-200 cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
+                                    checked={includeGenericWorks}
+                                    onChange={(e) => setIncludeGenericWorks(e.target.checked)}
+                                    className="rounded border-slate-500 text-rose-500 focus:ring-rose-500"
+                                />
+                                <span>Include Generic Works (MOT, Brake Fluid, etc.)</span>
+                            </label>
+                        )}
 
                         {hasActiveFilters && (
                             <button

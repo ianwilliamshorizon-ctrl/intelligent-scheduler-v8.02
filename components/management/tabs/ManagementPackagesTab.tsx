@@ -6,7 +6,7 @@ import { exportServicePackagesToCsv } from '../../../utils/servicePackageImportU
 import { formatCurrency } from '../../../utils/formatUtils';
 import ServicePackageFormModal from '../../ServicePackageFormModal';
 import { ImportServicePackagesModal } from '../ImportServicePackagesModal';
-import { PrintableServicePackageCatalogModal } from '../PrintableServicePackageCatalogModal';
+import { PrintableServicePackageCatalogModal, matchesPackageMakeOrModel } from '../PrintableServicePackageCatalogModal';
 import { useManagementTable } from '../hooks/useManagementTable';
 import { useApp } from '../../../core/state/AppContext';
 import { AlertCircle, Zap, Percent, PoundSterling, Check } from 'lucide-react';
@@ -38,6 +38,8 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
     const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
     const [entityFilter, setEntityFilter] = useState<string>('all');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+    const [modelFilter, setModelFilter] = useState<string>('all');
+    const [includeGenericWorks, setIncludeGenericWorks] = useState<boolean>(true);
     
     // Bulk Update State
     const [isBulkPanelOpen, setIsBulkPanelOpen] = useState(false);
@@ -45,6 +47,16 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
     const [bulkAdjustment, setBulkAdjustment] = useState<number>(0);
     const [adjustmentType, setAdjustmentType] = useState<'percentage' | 'fixed'>('percentage');
     const [isUpdating, setIsUpdating] = useState(false);
+
+    const availableModels = useMemo(() => {
+        const set = new Set<string>();
+        (servicePackages || []).forEach(p => {
+            if (entityFilter !== 'all' && p.entityId !== entityFilter) return;
+            const model = (p.applicableModel || '').trim();
+            if (model) set.add(model);
+        });
+        return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }, [servicePackages, entityFilter]);
 
     const filteredAndSortedPackages = useMemo(() => {
         let results = (servicePackages || []).filter(p => 
@@ -61,6 +73,10 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
             results = results.filter(p => p.isActive === false);
         }
 
+        if (modelFilter !== 'all') {
+            results = results.filter(p => matchesPackageMakeOrModel(p.applicableModel, modelFilter, includeGenericWorks));
+        }
+
         return results.sort((a, b) => {
             let valA = a[sortField] || '';
             let valB = b[sortField] || '';
@@ -72,7 +88,7 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
             if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
             return 0;
         });
-    }, [servicePackages, searchTerm, entityFilter, statusFilter, sortField, sortOrder]);
+    }, [servicePackages, searchTerm, entityFilter, statusFilter, modelFilter, includeGenericWorks, sortField, sortOrder]);
 
     const handleClone = (pkg: ServicePackage) => {
         const newPackage = JSON.parse(JSON.stringify(pkg));
@@ -166,9 +182,10 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
             onShowStatus('No service packages available to export.', 'error');
             return;
         }
-        const filename = entityFilter !== 'all' 
-            ? `service_packages_${businessEntities.find(e => e.id === entityFilter)?.shortCode || 'entity'}.csv`
-            : 'service_packages_export.csv';
+        const parts = ['service_packages'];
+        if (entityFilter !== 'all') parts.push(businessEntities.find(e => e.id === entityFilter)?.shortCode || 'entity');
+        if (modelFilter !== 'all') parts.push(modelFilter.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+        const filename = `${parts.join('_')}.csv`;
         exportServicePackagesToCsv(filteredAndSortedPackages, businessEntities, filename);
         onShowStatus(`Exported ${filteredAndSortedPackages.length} service packages to CSV.`, 'success');
     };
@@ -206,6 +223,33 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                     </div>
 
                     <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border shadow-sm">
+                        <span className="text-sm font-medium text-gray-700">Model:</span>
+                        <select
+                            value={modelFilter}
+                            onChange={(e) => setModelFilter(e.target.value)}
+                            className="text-sm border-none bg-transparent focus:ring-0 outline-none pr-6 cursor-pointer max-w-[160px]"
+                            aria-label="Filter by Vehicle Model"
+                        >
+                            <option value="all">All Models</option>
+                            {availableModels.map(model => (
+                                <option key={model} value={model}>{model}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    {modelFilter !== 'all' && (
+                        <label className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-lg border shadow-sm text-xs font-medium text-gray-700 cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={includeGenericWorks}
+                                onChange={(e) => setIncludeGenericWorks(e.target.checked)}
+                                className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                            />
+                            <span>Include Generic Works (MOT, Brake Fluid)</span>
+                        </label>
+                    )}
+
+                    <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border shadow-sm">
                         <ArrowUpDown size={16} className="text-gray-400" />
                         <span className="text-sm font-medium text-gray-700">Sort by:</span>
                         <button 
@@ -222,9 +266,9 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                         </button>
                     </div>
 
-                    {entityFilter !== 'all' && (
+                    {(entityFilter !== 'all' || statusFilter !== 'all' || modelFilter !== 'all') && (
                         <button 
-                            onClick={() => setEntityFilter('all')}
+                            onClick={() => { setEntityFilter('all'); setStatusFilter('all'); setModelFilter('all'); }}
                             className="text-xs text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1"
                         >
                             <X size={12} /> Clear Filter
