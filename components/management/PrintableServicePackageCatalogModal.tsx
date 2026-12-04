@@ -18,7 +18,17 @@ export interface CatalogFilterCriteria {
 
 export const isGenericApplicability = (val?: string): boolean => {
     const v = (val || '').trim().toLowerCase();
-    return !v || v === 'all' || v === 'any' || v === 'generic' || v === 'universal';
+    return (
+        !v ||
+        v === 'all' ||
+        v.startsWith('all ') ||
+        v === 'any' ||
+        v.startsWith('any ') ||
+        v === 'generic' ||
+        v === 'universal' ||
+        v === 'n/a' ||
+        v === '-'
+    );
 };
 
 export const matchesPackageMakeOrModel = (
@@ -226,7 +236,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
         (packages || []).forEach(p => {
             if (filterEntityId !== 'all' && p.entityId !== filterEntityId) return;
             const make = (p.applicableMake || '').trim();
-            if (make) set.add(make);
+            if (make && !isGenericApplicability(make)) set.add(make);
         });
         return Array.from(set).sort((a, b) => a.localeCompare(b));
     }, [packages, filterEntityId]);
@@ -237,7 +247,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
             if (filterEntityId !== 'all' && p.entityId !== filterEntityId) return;
             if (filterMake !== 'all' && (p.applicableMake || '').trim().toLowerCase() !== filterMake.toLowerCase()) return;
             const model = (p.applicableModel || '').trim();
-            if (model) set.add(model);
+            if (model && !isGenericApplicability(model)) set.add(model);
         });
         return Array.from(set).sort((a, b) => a.localeCompare(b));
     }, [packages, filterEntityId, filterMake]);
