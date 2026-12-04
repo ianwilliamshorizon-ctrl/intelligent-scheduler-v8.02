@@ -320,7 +320,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
         if (filterMake !== 'all') parts.push(filterMake.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
         if (filterModels.length > 0) parts.push(filterModels.map(m => m.toLowerCase().replace(/[^a-z0-9]+/g, '_')).slice(0, 3).join('_'));
         if (filterTier !== 'all') parts.push(filterTier);
-        exportServicePackagesToCsv(filteredPackages, businessEntities, `${parts.join('_')}.csv`);
+        exportServicePackagesToCsv(filteredPackages, businessEntities, `${parts.join('_')}.csv`, packages);
     };
 
     const handlePrint = useReactToPrint({

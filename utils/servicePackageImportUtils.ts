@@ -927,9 +927,25 @@ export const downloadServicePackageExcelTemplate = async (businessEntities: Busi
  */
 export const buildServicePackageExportRows = (
     packages: ServicePackage[],
-    businessEntities: BusinessEntity[] = []
+    businessEntities: BusinessEntity[] = [],
+    allPackages?: ServicePackage[]
 ): string[][] => {
     const entityMap = new Map((businessEntities || []).map(e => [e.id, e.name || 'Universal']));
+
+    const sortByEntityAndName = (list: ServicePackage[]) =>
+        [...(list || [])].sort((a, b) => {
+            const entA = (a.entityId ? entityMap.get(a.entityId) : null) || 'Universal';
+            const entB = (b.entityId ? entityMap.get(b.entityId) : null) || 'Universal';
+            if (entA !== entB) return entA.localeCompare(entB);
+            return (a.name || '').localeCompare(b.name || '');
+        });
+
+    const globalNumberById = new Map<string, number>();
+    if (allPackages && allPackages.length > 0) {
+        sortByEntityAndName(allPackages).forEach((p, idx) => {
+            if (p.id) globalNumberById.set(p.id, idx + 1);
+        });
+    }
 
     const headers = [
         "Package #",
@@ -956,12 +972,7 @@ export const buildServicePackageExportRows = (
 
     const rows: string[][] = [headers];
 
-    const sortedPackages = [...(packages || [])].sort((a, b) => {
-        const entA = (a.entityId ? entityMap.get(a.entityId) : null) || 'Universal';
-        const entB = (b.entityId ? entityMap.get(b.entityId) : null) || 'Universal';
-        if (entA !== entB) return entA.localeCompare(entB);
-        return (a.name || '').localeCompare(b.name || '');
-    });
+    const sortedPackages = sortByEntityAndName(packages || []);
 
     sortedPackages.forEach((pkg, pkgIdx) => {
         const entityName = (pkg.entityId ? entityMap.get(pkg.entityId) : null) || 'Brookspeed Porsche & Performance';
@@ -980,7 +991,8 @@ export const buildServicePackageExportRows = (
             .filter(i => i.isLabor || i.type === 'labor')
             .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
 
-        const pkgCode = `PKG-${String(pkgIdx + 1).padStart(3, '0')}`;
+        const pkgNumber = (pkg.id && globalNumberById.get(pkg.id)) || (pkgIdx + 1);
+        const pkgCode = `PKG-${String(pkgNumber).padStart(3, '0')}`;
         const statusLabel = pkg.isActive === false ? 'Inactive' : 'Active';
 
         costItems.forEach((item, idx) => {
@@ -1025,9 +1037,10 @@ export const buildServicePackageExportRows = (
 export const exportServicePackagesToCsv = (
     packages: ServicePackage[],
     businessEntities: BusinessEntity[] = [],
-    filename: string = 'service_packages_export.csv'
+    filename: string = 'service_packages_export.csv',
+    allPackages?: ServicePackage[]
 ) => {
-    const rows = buildServicePackageExportRows(packages, businessEntities);
+    const rows = buildServicePackageExportRows(packages, businessEntities, allPackages);
 
     const csvContent = rows.map(r => r.map(val => `"${String(val).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
