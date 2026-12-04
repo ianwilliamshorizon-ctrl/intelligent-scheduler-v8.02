@@ -1,6 +1,6 @@
 import React, { useRef, useMemo, useState, useEffect } from 'react';
 import { useReactToPrint } from 'react-to-print';
-import { Printer, X, FileText, Building2, Wrench, Package as PackageIcon, ShieldCheck, Filter, Search, RotateCcw, Download } from 'lucide-react';
+import { Printer, X, FileText, Building2, Wrench, Package as PackageIcon, ShieldCheck, Filter, Search, RotateCcw, Download, ChevronDown, Check } from 'lucide-react';
 import { ServicePackage, BusinessEntity } from '../../types';
 import { formatCurrency } from '../../utils/formatUtils';
 import { exportServicePackagesToCsv } from '../../utils/servicePackageImportUtils';
@@ -11,7 +11,7 @@ export interface CatalogFilterCriteria {
     entityId: string;
     tier: PackageTierFilter;
     make: string;
-    model: string;
+    model: string | string[];
     keyword: string;
     includeGeneric?: boolean;
 }
@@ -23,14 +23,136 @@ export const isGenericApplicability = (val?: string): boolean => {
 
 export const matchesPackageMakeOrModel = (
     pkgVal: string | undefined,
-    filterVal: string,
+    filterVal: string | string[],
     includeGeneric: boolean = true
 ): boolean => {
+    if (Array.isArray(filterVal)) {
+        if (filterVal.length === 0 || filterVal.includes('all')) return true;
+        if (includeGeneric && isGenericApplicability(pkgVal)) return true;
+        const v = (pkgVal || '').trim().toLowerCase();
+        return filterVal.some(f => {
+            const target = f.trim().toLowerCase();
+            return target !== '' && (v === target || v.includes(target));
+        });
+    }
     if (filterVal === 'all') return true;
     if (includeGeneric && isGenericApplicability(pkgVal)) return true;
     const v = (pkgVal || '').trim().toLowerCase();
     const target = filterVal.trim().toLowerCase();
     return v === target || v.includes(target);
+};
+
+interface ModelMultiSelectProps {
+    availableModels: string[];
+    selectedModels: string[];
+    onChange: (models: string[]) => void;
+    theme?: 'dark' | 'light';
+}
+
+export const ModelMultiSelect: React.FC<ModelMultiSelectProps> = ({
+    availableModels,
+    selectedModels,
+    onChange,
+    theme = 'dark'
+}) => {
+    const [open, setOpen] = useState(false);
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!open) return;
+        const handleClickOutside = (e: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [open]);
+
+    const toggleModel = (model: string) => {
+        onChange(
+            selectedModels.includes(model)
+                ? selectedModels.filter(m => m !== model)
+                : [...selectedModels, model]
+        );
+    };
+
+    const buttonLabel =
+        selectedModels.length === 0
+            ? 'All Models'
+            : selectedModels.length === 1
+                ? selectedModels[0]
+                : `${selectedModels.length} Models (${selectedModels.slice(0, 2).join(', ')}${selectedModels.length > 2 ? '…' : ''})`;
+
+    const isDark = theme === 'dark';
+
+    return (
+        <div ref={containerRef} className="relative">
+            <button
+                type="button"
+                onClick={() => setOpen(o => !o)}
+                className={`inline-flex items-center justify-between gap-2 text-xs font-semibold rounded-lg px-2.5 py-1.5 cursor-pointer transition max-w-[240px] ${isDark
+                        ? 'bg-slate-900 border border-slate-600 text-white hover:border-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-500'
+                        : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 shadow-sm text-sm'
+                    }`}
+                aria-label="Filter by Vehicle Models"
+                aria-expanded={open}
+            >
+                <span className="truncate">{buttonLabel}</span>
+                <ChevronDown size={14} className="shrink-0 opacity-70" />
+            </button>
+
+            {open && (
+                <div
+                    className={`absolute left-0 mt-1.5 w-64 rounded-xl shadow-xl border z-50 overflow-hidden ${isDark ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-gray-200 text-gray-800'
+                        }`}
+                >
+                    <div className={`px-3 py-2 border-b flex items-center justify-between text-[11px] font-bold uppercase tracking-wider ${isDark ? 'border-slate-700 text-slate-400' : 'border-gray-100 text-gray-500'
+                        }`}>
+                        <span>Select Models ({selectedModels.length})</span>
+                        {selectedModels.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => onChange([])}
+                                className={`text-[11px] font-semibold normal-case cursor-pointer ${isDark ? 'text-rose-400 hover:text-rose-300' : 'text-indigo-600 hover:text-indigo-800'
+                                    }`}
+                            >
+                                Clear
+                            </button>
+                        )}
+                    </div>
+                    <div className="max-h-60 overflow-y-auto py-1">
+                        {availableModels.length === 0 ? (
+                            <div className="px-3 py-2 text-xs opacity-60">No models found</div>
+                        ) : (
+                            availableModels.map(model => {
+                                const checked = selectedModels.includes(model);
+                                return (
+                                    <button
+                                        key={model}
+                                        type="button"
+                                        onClick={() => toggleModel(model)}
+                                        className={`w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 cursor-pointer transition ${isDark
+                                                ? checked ? 'bg-rose-600/20 text-white' : 'hover:bg-slate-800 text-slate-200'
+                                                : checked ? 'bg-indigo-50 text-indigo-800 font-semibold' : 'hover:bg-gray-50 text-gray-700'
+                                            }`}
+                                    >
+                                        <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked
+                                                ? isDark ? 'bg-rose-600 border-rose-500 text-white' : 'bg-indigo-600 border-indigo-600 text-white'
+                                                : isDark ? 'border-slate-600' : 'border-gray-300'
+                                            }`}>
+                                            {checked && <Check size={11} strokeWidth={3} />}
+                                        </span>
+                                        <span className="truncate">{model}</span>
+                                    </button>
+                                );
+                            })
+                        )}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
 };
 
 export const detectPackageTier = (pkg: ServicePackage): Exclude<PackageTierFilter, 'all'> => {
@@ -85,7 +207,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
     const [filterEntityId, setFilterEntityId] = useState<string>(selectedEntityId || 'all');
     const [filterTier, setFilterTier] = useState<PackageTierFilter>('all');
     const [filterMake, setFilterMake] = useState<string>('all');
-    const [filterModel, setFilterModel] = useState<string>('all');
+    const [filterModels, setFilterModels] = useState<string[]>([]);
     const [filterKeyword, setFilterKeyword] = useState<string>(initialSearchTerm);
     const [includeGenericWorks, setIncludeGenericWorks] = useState<boolean>(true);
 
@@ -123,12 +245,12 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
             entityId: filterEntityId,
             tier: filterTier,
             make: filterMake,
-            model: filterModel,
+            model: filterModels,
             keyword: filterKeyword,
             includeGeneric: includeGenericWorks
         });
         return [...filtered].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    }, [packages, filterEntityId, filterTier, filterMake, filterModel, filterKeyword, includeGenericWorks]);
+    }, [packages, filterEntityId, filterTier, filterMake, filterModels, filterKeyword, includeGenericWorks]);
 
     const activeEntityName = useMemo(() => {
         if (filterEntityId === 'all') return 'All Entities (Brookspeed Group)';
@@ -140,19 +262,19 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
         const parts: string[] = [];
         if (filterTier !== 'all') parts.push(`${filterTier.charAt(0).toUpperCase() + filterTier.slice(1)} Tier`);
         if (filterMake !== 'all') parts.push(filterMake);
-        if (filterModel !== 'all') parts.push(filterModel);
-        if ((filterMake !== 'all' || filterModel !== 'all') && includeGenericWorks) parts.push('+ Generic Works');
+        if (filterModels.length > 0) parts.push(filterModels.join(', '));
+        if ((filterMake !== 'all' || filterModels.length > 0) && includeGenericWorks) parts.push('+ Generic Works');
         if (filterKeyword.trim()) parts.push(`"${filterKeyword.trim()}"`);
         return parts.length > 0 ? parts.join(' • ') : 'All Packages';
-    }, [filterTier, filterMake, filterModel, filterKeyword, includeGenericWorks]);
+    }, [filterTier, filterMake, filterModels, filterKeyword, includeGenericWorks]);
 
-    const hasActiveFilters = filterEntityId !== 'all' || filterTier !== 'all' || filterMake !== 'all' || filterModel !== 'all' || filterKeyword.trim() !== '';
+    const hasActiveFilters = filterEntityId !== 'all' || filterTier !== 'all' || filterMake !== 'all' || filterModels.length > 0 || filterKeyword.trim() !== '';
 
     const handleResetFilters = () => {
         setFilterEntityId('all');
         setFilterTier('all');
         setFilterMake('all');
-        setFilterModel('all');
+        setFilterModels([]);
         setFilterKeyword('');
     };
 
@@ -184,7 +306,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
         const parts = ['service_packages'];
         if (filterEntityId !== 'all') parts.push(businessEntities.find(e => e.id === filterEntityId)?.shortCode || filterEntityId);
         if (filterMake !== 'all') parts.push(filterMake.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
-        if (filterModel !== 'all') parts.push(filterModel.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+        if (filterModels.length > 0) parts.push(filterModels.map(m => m.toLowerCase().replace(/[^a-z0-9]+/g, '_')).slice(0, 3).join('_'));
         if (filterTier !== 'all') parts.push(filterTier);
         exportServicePackagesToCsv(filteredPackages, businessEntities, `${parts.join('_')}.csv`);
     };
@@ -199,7 +321,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
     return (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex justify-center p-2 sm:p-4 md:p-6 animate-fade-in">
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl flex flex-col max-h-[96vh] overflow-hidden border border-gray-200">
-                
+
                 {/* Modal Header Toolbar (Non-printable) */}
                 <div className="p-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 shadow-md">
                     <div className="flex items-center gap-3">
@@ -270,7 +392,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                             onChange={(e) => {
                                 setFilterEntityId(e.target.value);
                                 setFilterMake('all');
-                                setFilterModel('all');
+                                setFilterModels([]);
                             }}
                             className="bg-slate-900 border border-slate-600 text-white text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-rose-500"
                             aria-label="Filter by Business Entity"
@@ -286,7 +408,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                             value={filterMake}
                             onChange={(e) => {
                                 setFilterMake(e.target.value);
-                                setFilterModel('all');
+                                setFilterModels([]);
                             }}
                             className="bg-slate-900 border border-slate-600 text-white text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-rose-500"
                             aria-label="Filter by Vehicle Make"
@@ -297,18 +419,13 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                             ))}
                         </select>
 
-                        {/* Model Selector */}
-                        <select
-                            value={filterModel}
-                            onChange={(e) => setFilterModel(e.target.value)}
-                            className="bg-slate-900 border border-slate-600 text-white text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-rose-500 max-w-[180px]"
-                            aria-label="Filter by Vehicle Model"
-                        >
-                            <option value="all">All Models</option>
-                            {availableModels.map(model => (
-                                <option key={model} value={model}>{model}</option>
-                            ))}
-                        </select>
+                        {/* Model Multi-Selector */}
+                        <ModelMultiSelect
+                            availableModels={availableModels}
+                            selectedModels={filterModels}
+                            onChange={setFilterModels}
+                            theme="dark"
+                        />
 
                         {/* Keyword Search */}
                         <div className="relative flex-1 min-w-[180px] max-w-xs">
@@ -322,7 +439,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                             />
                         </div>
 
-                        {(filterMake !== 'all' || filterModel !== 'all') && (
+                        {(filterMake !== 'all' || filterModels.length > 0) && (
                             <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-600 text-xs font-semibold text-slate-200 cursor-pointer select-none">
                                 <input
                                     type="checkbox"
@@ -361,11 +478,10 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                                 key={key}
                                 type="button"
                                 onClick={() => setFilterTier(key)}
-                                className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
-                                    filterTier === key
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${filterTier === key
                                         ? 'bg-rose-600 text-white shadow-xs'
                                         : 'bg-slate-900/70 text-slate-300 hover:bg-slate-700 border border-slate-700'
-                                }`}
+                                    }`}
                             >
                                 {label}
                             </button>
@@ -375,8 +491,8 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
 
                 {/* Scrollable Printable Document Container */}
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 bg-slate-100 flex justify-center">
-                    
-                    <div 
+
+                    <div
                         ref={printComponentRef}
                         className="bg-white w-full max-w-[210mm] min-h-[297mm] p-8 md:p-12 shadow-md rounded-xl text-slate-900 printable-catalog"
                         style={{ fontFamily: 'Inter, system-ui, -apple-system, sans-serif' }}
@@ -426,9 +542,9 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                                     </p>
                                 </div>
                                 <div className="text-right flex flex-col items-end">
-                                    <img 
-                                        src="/logo.png" 
-                                        alt="Brookspeed Logo" 
+                                    <img
+                                        src="/logo.png"
+                                        alt="Brookspeed Logo"
                                         className="h-12 w-auto object-contain mb-1"
                                         onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }}
                                     />
@@ -473,7 +589,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                             <div className="space-y-10">
                                 {Object.entries(groupedPackages).map(([entKey, group]) => {
                                     const entName = group.entity?.name || (entKey === 'ent_unassigned' ? 'Universal / Unassigned' : entKey);
-                                    
+
                                     return (
                                         <div key={entKey} className="space-y-6">
                                             {/* Entity Section Header Banner */}
@@ -501,7 +617,7 @@ export const PrintableServicePackageCatalogModal: React.FC<PrintableServicePacka
                                                     const partLines = lines.filter(l => !l.isLabor);
 
                                                     return (
-                                                        <div 
+                                                        <div
                                                             key={pkg.id || idx}
                                                             className="avoid-page-break border border-slate-200 rounded-xl overflow-hidden bg-white shadow-xs"
                                                         >
