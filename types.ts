@@ -1231,6 +1231,8 @@ export interface Reminder {
     status: ReminderStatus;
     dueDate?: string;
     eventName?: string;
+    emailSubject?: string;
+    customHtmlBody?: string;
     createdAt?: string;
     actionedAt?: string;
 }

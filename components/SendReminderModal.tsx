@@ -3,6 +3,7 @@ import { Reminder, Customer, Vehicle, BusinessEntity } from '../types';
 import { generateReminderMessage } from '../utils/templateUtils';
 import { X, Send, Mail, MessageSquare, ExternalLink } from 'lucide-react';
 import NotificationsHubCard, { generateNotificationsHubEmailHtml } from './comms/NotificationsHubCard';
+import { personalizeFlyerHtml } from './CreateMarketingReminderModal';
 import { sendOutboundEmail } from '../core/services/emailService';
 import { logOutboundCorrespondence } from '../core/services/commsCorrespondenceService';
 
@@ -43,9 +44,9 @@ const SendReminderModal: React.FC<SendReminderModalProps> = ({
         if (isOpen) {
             const message = generateReminderMessage(reminder, customer, vehicle, currentMethod, entity);
             setRecipient(message.recipient);
-            setSubject(message.subject);
+            setSubject(reminder.emailSubject || message.subject);
             setBody(message.body);
-            if (currentMethod === 'Email' && (reminder.type === 'MOT' || reminder.type === 'Tax') && vehicle) {
+            if (currentMethod === 'Email' && (((reminder.type === 'MOT' || reminder.type === 'Tax') && vehicle) || reminder.customHtmlBody)) {
                 setViewMode('card');
             } else {
                 setViewMode('text');
@@ -58,9 +59,12 @@ const SendReminderModal: React.FC<SendReminderModalProps> = ({
     const handleSend = async () => {
         try {
             if (currentMethod === 'Email' && recipient) {
-                const htmlBody = viewMode === 'card' && vehicle
-                    ? generateNotificationsHubEmailHtml(vehicle, customer, 60)
-                    : body.replace(/\n/g, '<br/>');
+                const customerDisplayName = customer.forename || customer.companyName || 'Valued Customer';
+                const htmlBody = viewMode === 'card' && reminder.customHtmlBody
+                    ? personalizeFlyerHtml(reminder.customHtmlBody, customerDisplayName)
+                    : viewMode === 'card' && vehicle
+                        ? generateNotificationsHubEmailHtml(vehicle, customer, 60)
+                        : body.replace(/\n/g, '<br/>');
 
                 await sendOutboundEmail({
                     to: recipient,
@@ -91,6 +95,7 @@ const SendReminderModal: React.FC<SendReminderModalProps> = ({
     };
 
     const isMotOrTaxEmail = currentMethod === 'Email' && (reminder.type === 'MOT' || reminder.type === 'Tax') && !!vehicle;
+    const isMarketingFlyerEmail = currentMethod === 'Email' && !!reminder.customHtmlBody;
 
     return (
         <div className="fixed inset-0 bg-gray-900 bg-opacity-70 z-[70] flex justify-center items-center p-4">
@@ -193,7 +198,19 @@ const SendReminderModal: React.FC<SendReminderModalProps> = ({
                         </div>
                     )}
 
-                    {viewMode === 'card' && isMotOrTaxEmail && vehicle ? (
+                    {viewMode === 'card' && isMarketingFlyerEmail && reminder.customHtmlBody ? (
+                        <div className="mt-2 pt-2 border-t">
+                            <div
+                                className="max-h-[480px] overflow-y-auto p-2 bg-gray-100 rounded-xl"
+                                dangerouslySetInnerHTML={{
+                                    __html: personalizeFlyerHtml(
+                                        reminder.customHtmlBody,
+                                        customer.forename || customer.companyName || 'Valued Customer'
+                                    )
+                                }}
+                            />
+                        </div>
+                    ) : viewMode === 'card' && isMotOrTaxEmail && vehicle ? (
                         <div className="mt-2 pt-2 border-t">
                             <div className="max-h-[480px] overflow-y-auto p-2 bg-gray-100 rounded-xl">
                                 <NotificationsHubCard

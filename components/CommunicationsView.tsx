@@ -6,7 +6,7 @@ import { Reminder, ReminderStatus, Customer, Vehicle, BusinessEntity, ReminderTy
 import { Search, History, Bell, Check, X as XIcon, Mail, MessageSquare, Send, Trash2, PlusCircle, Wand2, Filter, Clock, ExternalLink, Sparkles, Calendar, Edit, Edit3, Eye, Zap } from 'lucide-react';
 import { getCustomerDisplayName } from '../core/utils/customerUtils';
 import SendReminderModal from './SendReminderModal';
-import CreateMarketingReminderModal from './CreateMarketingReminderModal';
+import CreateMarketingReminderModal, { MarketingCampaignCreative, personalizeFlyerHtml } from './CreateMarketingReminderModal';
 import GenerateRemindersModal from './GenerateRemindersModal';
 import RollingCommsModal from './RollingCommsModal';
 import NotificationsHubCard, { generateNotificationsHubEmailHtml } from './comms/NotificationsHubCard';
@@ -134,7 +134,7 @@ const CommunicationsView: React.FC = () => {
         setSendModalData({ isOpen: false, reminder: null, customer: null, vehicle: null, method: null, entity: null });
     };
     
-    const handleCreateMarketingReminders = async (eventName: string, eventDate: string) => {
+    const handleCreateMarketingReminders = async (eventName: string, eventDate: string, creative?: MarketingCampaignCreative) => {
         const consentingCustomers = customers.filter(c => c.marketingConsent);
         const newReminders: Reminder[] = consentingCustomers.map(customer => ({
             id: crypto.randomUUID(),
@@ -144,6 +144,8 @@ const CommunicationsView: React.FC = () => {
             status: 'Pending',
             createdAt: new Date().toISOString(),
             eventName: eventName,
+            ...(creative?.emailSubject ? { emailSubject: creative.emailSubject } : {}),
+            ...(creative?.htmlBody ? { customHtmlBody: creative.htmlBody } : {}),
         }));
 
         setReminders(prev => [...prev, ...newReminders]);
@@ -297,23 +299,27 @@ const CommunicationsView: React.FC = () => {
                         : 'https://intelligent-scheduling-v801.web.app';
                     const bookingUrl = `${origin}/?view=mot&vrm=${encodeURIComponent(vehicle?.registration || '')}&vehicleId=${vehicle?.id || ''}&customerId=${customer.id}`;
                     
-                    const html = vehicle 
-                        ? generateNotificationsHubEmailHtml(vehicle, customer, 60, bookingUrl)
-                        : `<p>Reminder: ${reminder.type} is due on ${reminder.dueDate || 'soon'}.</p>`;
+                    const customerDisplayName = customer.forename || customer.companyName || 'Valued Customer';
+                    const html = reminder.customHtmlBody
+                        ? personalizeFlyerHtml(reminder.customHtmlBody, customerDisplayName)
+                        : vehicle
+                            ? generateNotificationsHubEmailHtml(vehicle, customer, 60, bookingUrl)
+                            : `<p>Reminder: ${reminder.eventName || reminder.type} is due on ${reminder.dueDate || 'soon'}.</p>`;
+                    const subject = reminder.emailSubject || `${reminder.eventName || reminder.type} Reminder - ${vehicle?.registration || 'Brookspeed'}`;
 
                     await sendOutboundEmail({
                         to: customer.email,
                         fromName: 'Brookspeed',
                         fromEmail: 'info@brookspeed.com',
-                        subject: `${reminder.type} Reminder - ${vehicle?.registration || 'Brookspeed'}`,
+                        subject,
                         body: html
                     });
 
                     await logOutboundCorrespondence(
                         customer,
                         vehicle || null,
-                        `${reminder.type} Reminder - ${vehicle?.registration || 'Brookspeed'}`,
-                        `[Auto-Send] Outbound Email reminder sent from info@brookspeed.com for ${reminder.type}.`,
+                        subject,
+                        `[Auto-Send] Outbound Email reminder sent from info@brookspeed.com for ${reminder.eventName || reminder.type}.`,
                         'Email',
                         entity,
                         customer.email
@@ -385,23 +391,27 @@ const CommunicationsView: React.FC = () => {
                         ? window.location.origin 
                         : 'https://intelligent-scheduling-v801.web.app';
                     const bookingUrl = `${origin}/?view=mot&vrm=${encodeURIComponent(vehicle?.registration || '')}&vehicleId=${vehicle?.id || ''}&customerId=${customer.id}`;
-                    const html = vehicle 
-                        ? generateNotificationsHubEmailHtml(vehicle, customer, 60, bookingUrl)
-                        : `<p>Reminder for ${vehicle?.registration || 'your vehicle'}: ${reminder.type} is due on ${reminder.dueDate}.</p>`;
+                    const customerDisplayName = customer.forename || customer.companyName || 'Valued Customer';
+                    const html = reminder.customHtmlBody
+                        ? personalizeFlyerHtml(reminder.customHtmlBody, customerDisplayName)
+                        : vehicle
+                            ? generateNotificationsHubEmailHtml(vehicle, customer, 60, bookingUrl)
+                            : `<p>Reminder for ${vehicle?.registration || 'your vehicle'}: ${reminder.eventName || reminder.type} is due on ${reminder.dueDate}.</p>`;
+                    const subject = reminder.emailSubject || `${reminder.eventName || reminder.type} Reminder - ${vehicle?.registration || 'Brookspeed'}`;
 
                     await sendOutboundEmail({
                         to: customer.email,
                         fromName: 'Brookspeed',
                         fromEmail: 'info@brookspeed.com',
-                        subject: `${reminder.type} Reminder - ${vehicle?.registration || 'Brookspeed'}`,
+                        subject,
                         body: html
                     });
 
                     await logOutboundCorrespondence(
                         customer,
                         vehicle,
-                        `${reminder.type} Reminder - ${vehicle?.registration || 'Brookspeed'}`,
-                        `[Bulk Send] Sent outbound email from info@brookspeed.com for ${reminder.type}`,
+                        subject,
+                        `[Bulk Send] Sent outbound email from info@brookspeed.com for ${reminder.eventName || reminder.type}`,
                         'Email',
                         entity,
                         customer.email
