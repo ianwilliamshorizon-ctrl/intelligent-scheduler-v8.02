@@ -377,9 +377,9 @@ export const MonthlyKpiTab: React.FC<MonthlyKpiTabProps> = ({
                         <DollarSign size={80} className="text-emerald-600" />
                     </div>
                     <div className="flex items-center justify-between mb-1">
-                        <p className="text-[11px] font-black text-emerald-600 uppercase tracking-widest">Bookings Margin</p>
+                        <p className="text-[11px] font-black text-emerald-600 uppercase tracking-widest">Bookings Gross Margin</p>
                         <span className="text-xs font-black px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-                            {yearTotals.bookingsMarginPercent}% margin
+                            {yearTotals.bookingsMarginPercent}% gross margin
                         </span>
                     </div>
                     <h3 className="text-3xl font-black text-emerald-600">£{yearTotals.bookingsMargin.toLocaleString()}</h3>
@@ -486,8 +486,8 @@ export const MonthlyKpiTab: React.FC<MonthlyKpiTabProps> = ({
                                 <th className="px-3 py-2 text-right">Cost (£)</th>
                                 <th className="px-3 py-2 text-right">Avg Val (£)</th>
                                 {/* Margin */}
-                                <th className="px-3 py-2 text-right">Margin (£)</th>
-                                <th className="px-3 py-2 text-center">Margin %</th>
+                                <th className="px-3 py-2 text-right">Gross Margin (£)</th>
+                                <th className="px-3 py-2 text-center">Gross Margin %</th>
                                 {/* POs */}
                                 <th className="px-3 py-2 text-right">Count</th>
                                 <th className="px-3 py-2 text-right">Spend (£)</th>

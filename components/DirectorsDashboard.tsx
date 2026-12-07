@@ -460,7 +460,7 @@ const DirectorsDashboard: React.FC = () => {
                     </div>
                     <p className="text-[11px] font-black text-emerald-600 uppercase tracking-widest mb-1">Gross Profit</p>
                     <h3 className="text-3xl font-black text-gray-900">£{processedData.totals.grossProfit.toLocaleString()}</h3>
-                    <p className="mt-4 text-xs font-bold text-gray-500">Margin: {processedData.totals.revenue > 0 ? Math.round((processedData.totals.grossProfit / processedData.totals.revenue) * 100) : 0}%</p>
+                    <p className="mt-4 text-xs font-bold text-gray-500">Gross Margin: {processedData.totals.revenue > 0 ? Math.round((processedData.totals.grossProfit / processedData.totals.revenue) * 100) : 0}%</p>
                 </div>
 
                 <div className="bg-white p-6 rounded-3xl shadow-xl shadow-purple-100/20 border border-purple-50 relative overflow-hidden group">
@@ -537,7 +537,7 @@ const DirectorsDashboard: React.FC = () => {
                                 <th className="px-6 py-4">Gross Profit</th>
                                 <th className="px-6 py-4">Overheads</th>
                                 <th className="px-6 py-4">Net Profit</th>
-                                <th className="px-6 py-4">Margin</th>
+                                <th className="px-6 py-4">Net Margin</th>
                                 <th className="px-6 py-4">Invoices</th>
                             </tr>
                         </thead>

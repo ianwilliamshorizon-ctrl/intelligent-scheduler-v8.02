@@ -21,12 +21,12 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
     const [newPartDraft, setNewPartDraft] = useState<Partial<Part> | null>(null);
     const [activeLineItemId, setActiveLineItemId] = useState<string | null>(null);
 
-    useEffect(() => { 
+    useEffect(() => {
         if (isOpen) {
-            const initialData = servicePackage 
+            const initialData = servicePackage
                 ? { ...servicePackage, isActive: servicePackage.isActive !== false, costItems: servicePackage.costItems || [] }
                 : { entityId, name: '', description: '', totalPrice: 0, costItems: [], taxCodeId: standardTaxRateId, isActive: true };
-            
+
             if (!initialData.taxCodeId) {
                 initialData.taxCodeId = standardTaxRateId;
             }
@@ -44,8 +44,8 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
     const filteredParts = useMemo(() => {
         if (!searchTerm || searchTerm.length < 2) return [];
         const lower = searchTerm.toLowerCase();
-        return parts.filter(p => 
-            p.partNumber.toLowerCase().includes(lower) || 
+        return parts.filter(p =>
+            p.partNumber.toLowerCase().includes(lower) ||
             p.description.toLowerCase().includes(lower)
         ).slice(0, 10);
     }, [parts, searchTerm]);
@@ -56,22 +56,22 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
         if (type === 'number') {
             processedValue = parseFloat(value) || 0;
         }
-        setFormData(p => ({...p, [name]: processedValue}));
+        setFormData(p => ({ ...p, [name]: processedValue }));
 
         if (name === 'taxCodeId') {
-             setFormData(p => ({...p, costItems: (p.costItems || []).map(item => ({ ...item, taxCodeId: value }))}));
+            setFormData(p => ({ ...p, costItems: (p.costItems || []).map(item => ({ ...item, taxCodeId: value })) }));
         }
     };
 
-    const handleLineChange = useCallback((id: string, field: keyof EstimateLineItem, value: any) => { 
+    const handleLineChange = useCallback((id: string, field: keyof EstimateLineItem, value: any) => {
         setFormData(p => ({
-            ...p, 
-            costItems: (p.costItems||[]).map(li => 
-                li.id === id 
-                    ? {...li, [field]:['quantity', 'unitCost', 'unitPrice'].includes(field as string) ? parseFloat(value) || 0 : value } 
+            ...p,
+            costItems: (p.costItems || []).map(li =>
+                li.id === id
+                    ? { ...li, [field]: ['quantity', 'unitCost', 'unitPrice'].includes(field as string) ? parseFloat(value) || 0 : value }
                     : li
             )
-        })); 
+        }));
 
         const item = formData.costItems?.find(i => i.id === id);
         if (item && !item.isLabor && (field === 'description' || field === 'partNumber')) {
@@ -80,23 +80,23 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
             }
         }
     }, [formData.costItems, activeSearchRow]);
-    
-    const addLine = (isLabor: boolean) => { 
-        const newLine:EstimateLineItem = {
-            id:crypto.randomUUID(), 
-            description:'', 
-            quantity:1, 
-            unitPrice:0, 
-            unitCost:0, 
-            isLabor, 
-            taxCodeId:formData.taxCodeId || standardTaxRateId, 
+
+    const addLine = (isLabor: boolean) => {
+        const newLine: EstimateLineItem = {
+            id: crypto.randomUUID(),
+            description: '',
+            quantity: 1,
+            unitPrice: 0,
+            unitCost: 0,
+            isLabor,
+            taxCodeId: formData.taxCodeId || standardTaxRateId,
             fromStock: false,
             supplierId: isLabor ? undefined : defaultSupplierId
-        }; 
-        setFormData(p => ({...p, costItems: [...(p.costItems||[]), newLine]})); 
+        };
+        setFormData(p => ({ ...p, costItems: [...(p.costItems || []), newLine] }));
     };
-    
-    const removeLine = (id: string) => setFormData(p => ({...p, costItems: (p.costItems||[]).filter(li => li.id !== id)}));
+
+    const removeLine = (id: string) => setFormData(p => ({ ...p, costItems: (p.costItems || []).filter(li => li.id !== id) }));
 
     const packageTotals = useMemo(() => {
         const costItems = formData.costItems || [];
@@ -115,7 +115,8 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
             const grossFromItems = totalSaleNetFromItems + totalVatFromItems;
             const profit = totalSaleNetFromItems - totalCost;
             const margin = totalSaleNetFromItems > 0 ? (profit / totalSaleNetFromItems) * 100 : 0;
-            return { totalCost, totalSaleNet: totalSaleNetFromItems, totalVat: totalVatFromItems, calculatedGross: grossFromItems, totalProfit: profit, margin };
+            const markup = totalCost > 0 ? (profit / totalCost) * 100 : 0;
+            return { totalCost, totalSaleNet: totalSaleNetFromItems, totalVat: totalVatFromItems, calculatedGross: grossFromItems, totalProfit: profit, margin, markup };
         };
 
         const calculateFromGross = () => {
@@ -130,7 +131,8 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
                 }
                 const profit = net - totalCost;
                 const margin = net > 0 ? (profit / net) * 100 : 0;
-                return { totalCost, totalSaleNet: net, totalVat: vat, calculatedGross: grossTargetPrice, totalProfit: profit, margin };
+                const markup = totalCost > 0 ? (profit / totalCost) * 100 : 0;
+                return { totalCost, totalSaleNet: net, totalVat: vat, calculatedGross: grossTargetPrice, totalProfit: profit, margin, markup };
             }
             return calculateFromItems(); // Fallback if no gross price
         };
@@ -141,15 +143,15 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
             return calculateFromGross();
         }
     }, [formData.costItems, taxRates, formData.totalPrice, formData.taxCodeId, t99RateId]);
-            
+
     const handleSave = () => {
         const { id, name, description, entityId, costItems, applicableMake, applicableModel, applicableVariant, applicableEngineSize, totalPrice, taxCodeId: defaultTaxCodeId } = formData;
-    
+
         if (!name) return alert('Package name is required.');
-        
+
         const finalCostItems = costItems || [];
         const isMixedVat = new Set(finalCostItems.map(i => i.taxCodeId)).size > 1;
-    
+
         let finalPackageTaxCodeId = defaultTaxCodeId;
         if (isMixedVat && t99RateId) {
             finalPackageTaxCodeId = t99RateId;
@@ -158,7 +160,7 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
         }
 
         const { totalSaleNet, totalVat, totalCost, calculatedGross } = packageTotals;
-    
+
         const packageToSave: ServicePackage = {
             id: id || `pkg_${Date.now()}`.replace('.', ''),
             name: name || '',
@@ -168,7 +170,7 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
             applicableModel: applicableModel || undefined,
             applicableVariant: applicableVariant || undefined,
             applicableEngineSize: applicableEngineSize || undefined,
-            totalPrice: totalPrice || calculatedGross, 
+            totalPrice: totalPrice || calculatedGross,
             totalPriceNet: totalSaleNet,
             totalPriceVat: totalVat,
             totalCost: totalCost,
@@ -176,27 +178,29 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
             taxCodeId: finalPackageTaxCodeId || standardTaxRateId || '',
             costItems: finalCostItems,
         };
-        
+
         onSave(packageToSave);
         onClose();
     };
-    
+
     const handleSelectPart = (lineItemId: string, part: Part) => {
-        setFormData(p => ({...p, costItems: (p.costItems||[]).map(li => li.id === lineItemId ? {
-            ...li,
-            partId: part.id,
-            partNumber: part.partNumber,
-            description: part.description,
-            unitCost: part.costPrice,
-            unitPrice: part.salePrice,
-            supplierId: part.defaultSupplierId,
-            fromStock: part.stockQuantity > 0,
-            taxCodeId: part.taxCodeId || formData.taxCodeId || standardTaxRateId
-        } : li)}));
+        setFormData(p => ({
+            ...p, costItems: (p.costItems || []).map(li => li.id === lineItemId ? {
+                ...li,
+                partId: part.id,
+                partNumber: part.partNumber,
+                description: part.description,
+                unitCost: part.costPrice,
+                unitPrice: part.salePrice,
+                supplierId: part.defaultSupplierId,
+                fromStock: part.stockQuantity > 0,
+                taxCodeId: part.taxCodeId || formData.taxCodeId || standardTaxRateId
+            } : li)
+        }));
         setActiveSearchRow(null);
         setSearchTerm('');
     };
-    
+
     const handleCreateNewPart = (lineId: string) => {
         const draft: Partial<Part> = {
             partNumber: searchTerm,
@@ -217,7 +221,7 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
         try {
             const partToSave: Part = { ...newPart, id: newPart.id || `part_${Date.now()}`.replace('.', '') };
             const savedPart = await saveRecord('parts', partToSave);
-            
+
             if (activeLineItemId && savedPart) {
                 handleSelectPart(activeLineItemId, savedPart);
             }
@@ -255,27 +259,27 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
                         <label className="block text-sm font-medium text-gray-700 mb-1">Package Name</label>
                         <input name="name" value={formData.name || ''} onChange={handleChange} placeholder="e.g., Porsche 911 Minor Service" className="w-full p-2 border rounded" />
                     </div>
-                     <div className="md:col-span-2">
+                    <div className="md:col-span-2">
                         <label className="block text-sm font-medium text-gray-700 mb-1">Default Line Item Tax</label>
                         <select name="taxCodeId" value={formData.taxCodeId || ''} onChange={handleChange} className="w-full p-2 border rounded bg-white">
                             {taxRates.map(t => <option key={t.id} value={t.id}>{t.code} ({t.rate}%)</option>)}
                         </select>
                     </div>
                     <div className="md:col-span-2">
-                         <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-2 gap-2">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Package Gross Price</label>
                                 <div className="flex items-center gap-2">
                                     <input name="totalPrice" type="number" value={formData.totalPrice || ''} onChange={handleChange} className="w-full p-2 border rounded" />
-                                    <button onClick={recalculateTotalPrice} className="p-2 bg-gray-200 rounded hover:bg-gray-300" title="Recalculate from line items"><RefreshCw size={16}/></button>
+                                    <button onClick={recalculateTotalPrice} className="p-2 bg-gray-200 rounded hover:bg-gray-300" title="Recalculate from line items"><RefreshCw size={16} /></button>
                                 </div>
                             </div>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Package Net Price</label>
-                                <input 
-                                    type="text" 
-                                    readOnly 
-                                    value={formatCurrency(packageTotals.totalSaleNet)} 
+                                <input
+                                    type="text"
+                                    readOnly
+                                    value={formatCurrency(packageTotals.totalSaleNet)}
                                     className="w-full p-2 border rounded bg-gray-100 text-gray-600"
                                 />
                             </div>
@@ -284,7 +288,7 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
                 </div>
                 <div className="mt-2">
                     <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                    <textarea name="description" value={formData.description || ''} onChange={handleChange} placeholder="Optional details about the package" className="w-full p-2 border rounded" rows={2}/>
+                    <textarea name="description" value={formData.description || ''} onChange={handleChange} placeholder="Optional details about the package" className="w-full p-2 border rounded" rows={2} />
                 </div>
                 <div className="mt-3 p-3 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-between">
                     <div>
@@ -303,9 +307,9 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
                         </span>
                     </label>
                 </div>
-                
+
                 <div className="mt-4 p-4 bg-gray-50 border rounded-lg">
-                    <h4 className="font-bold text-sm text-gray-700 mb-3 flex items-center gap-2"><Filter size={16}/> Vehicle Compatibility (Hierarchical)</h4>
+                    <h4 className="font-bold text-sm text-gray-700 mb-3 flex items-center gap-2"><Filter size={16} /> Vehicle Compatibility (Hierarchical)</h4>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div>
                             <label className="block text-xs font-medium text-gray-600 mb-1">Make (Level 1)</label>
@@ -325,7 +329,7 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
                         </div>
                     </div>
                 </div>
-                
+
                 <h4 className="font-bold mb-2 mt-4">Cost & Sale Items (Parts & Labor)</h4>
                 <div className="grid grid-cols-13 gap-2 items-center text-xs font-semibold text-gray-500 px-2 pb-1 border-b">
                     <div className="col-span-2">Part Number</div>
@@ -395,9 +399,9 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
                                 </div>
                                 <div className="col-span-1">
                                     {!li.isLabor && (
-                                        <select 
-                                            value={li.supplierId || ''} 
-                                            onChange={e => handleLineChange(li.id, 'supplierId', e.target.value)} 
+                                        <select
+                                            value={li.supplierId || ''}
+                                            onChange={e => handleLineChange(li.id, 'supplierId', e.target.value)}
                                             className="w-full p-1 border rounded text-[10px] bg-white truncate"
                                         >
                                             <option value="">-</option>
@@ -407,9 +411,9 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
                                         </select>
                                     )}
                                 </div>
-                                <div className="col-span-1"><input type="number" step="0.1" value={li.quantity} onChange={e=>handleLineChange(li.id, 'quantity', e.target.value)} placeholder="Qty" className="p-1 border rounded text-sm text-right w-full"/></div>
-                                <div className="col-span-1"><input type="number" step="0.01" value={li.unitCost || ''} onChange={e=>handleLineChange(li.id, 'unitCost', e.target.value)} placeholder="Cost" className="w-full p-1 border rounded text-sm text-right"/></div>
-                                <div className="col-span-1"><input type="number" step="0.01" value={li.unitPrice || ''} onChange={e=>handleLineChange(li.id, 'unitPrice', e.target.value)} placeholder="Price" className="w-full p-1 border rounded text-sm text-right"/></div>
+                                <div className="col-span-1"><input type="number" step="0.1" value={li.quantity} onChange={e => handleLineChange(li.id, 'quantity', e.target.value)} placeholder="Qty" className="p-1 border rounded text-sm text-right w-full" /></div>
+                                <div className="col-span-1"><input type="number" step="0.01" value={li.unitCost || ''} onChange={e => handleLineChange(li.id, 'unitCost', e.target.value)} placeholder="Cost" className="w-full p-1 border rounded text-sm text-right" /></div>
+                                <div className="col-span-1"><input type="number" step="0.01" value={li.unitPrice || ''} onChange={e => handleLineChange(li.id, 'unitPrice', e.target.value)} placeholder="Price" className="w-full p-1 border rounded text-sm text-right" /></div>
                                 <div className="col-span-1">
                                     <select value={li.taxCodeId || ''} onChange={e => handleLineChange(li.id, 'taxCodeId', e.target.value)} className="w-full p-1 border rounded text-sm bg-white">
                                         {taxRates.map(t => <option key={t.id} value={t.id}>{t.code} ({t.rate}%)</option>)}
@@ -417,9 +421,9 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
                                 </div>
                                 <div className="col-span-1 flex items-center justify-center">
                                     {!li.isLabor && (
-                                        <input 
-                                            type="checkbox" 
-                                            checked={li.fromStock || false} 
+                                        <input
+                                            type="checkbox"
+                                            checked={li.fromStock || false}
                                             onChange={e => handleLineChange(li.id, 'fromStock', e.target.checked)}
                                             className="h-4 w-4 rounded"
                                             title="Is this part from existing stock?"
@@ -429,16 +433,16 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
                                 <div className="col-span-1 flex items-center justify-center">
                                     {li.isLabor ? <span className="text-xs font-semibold">LABOR</span> : <span className="text-xs font-semibold">PART</span>}
                                 </div>
-                                <button onClick={()=>removeLine(li.id)} className="col-span-1 text-red-500 justify-self-center"><Trash2 size={16}/></button>
+                                <button onClick={() => removeLine(li.id)} className="col-span-1 text-red-500 justify-self-center"><Trash2 size={16} /></button>
                             </div>
                         );
                     })}
                 </div>
                 <div className="flex gap-4">
-                    <button onClick={() => addLine(true)} className="text-indigo-600 font-semibold text-sm mt-2 flex items-center gap-1"><PlusCircle size={14}/> Add Labor</button>
-                    <button onClick={() => addLine(false)} className="text-indigo-600 font-semibold text-sm mt-2 flex items-center gap-1"><PlusCircle size={14}/> Add Part</button>
+                    <button onClick={() => addLine(true)} className="text-indigo-600 font-semibold text-sm mt-2 flex items-center gap-1"><PlusCircle size={14} /> Add Labor</button>
+                    <button onClick={() => addLine(false)} className="text-indigo-600 font-semibold text-sm mt-2 flex items-center gap-1"><PlusCircle size={14} /> Add Part</button>
                 </div>
-           
+
                 <div className="mt-6 pt-6 border-t">
                     <h4 className="font-bold mb-2">Package Financial Summary (Calculated from Line Items)</h4>
                     <div className="grid grid-cols-2 gap-x-8 text-sm bg-gray-50 p-4 rounded-lg border">
@@ -454,8 +458,12 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
                                 <span className="font-mono">{formatCurrency(packageTotals.totalProfit)}</span>
                             </div>
                             <div className="flex justify-between font-semibold">
-                                <span>Est. Margin:</span>
+                                <span>Est. Gross Margin (on Sale):</span>
                                 <span className="font-mono">{packageTotals.margin.toFixed(1)}%</span>
+                            </div>
+                            <div className="flex justify-between text-xs text-gray-600">
+                                <span>Est. Markup (on Cost):</span>
+                                <span className="font-mono">{(packageTotals.markup ?? 0).toFixed(1)}%</span>
                             </div>
                         </div>
                     </div>
@@ -463,13 +471,13 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
             </FormModal>
 
             {isPartModalOpen && (
-                <PartFormModal 
-                    isOpen={isPartModalOpen} 
-                    onClose={() => setIsPartModalOpen(false)} 
-                    onSave={handleSaveNewPart} 
-                    part={newPartDraft} 
-                    suppliers={suppliers} 
-                    taxRates={taxRates} 
+                <PartFormModal
+                    isOpen={isPartModalOpen}
+                    onClose={() => setIsPartModalOpen(false)}
+                    onSave={handleSaveNewPart}
+                    part={newPartDraft}
+                    suppliers={suppliers}
+                    taxRates={taxRates}
                 />
             )}
         </>

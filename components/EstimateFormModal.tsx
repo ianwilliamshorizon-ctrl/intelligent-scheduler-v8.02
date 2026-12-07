@@ -631,6 +631,7 @@ const EstimateFormModal: React.FC<EstimateFormModalProps> = ({
         
         const profit = discountedTotalNet - totalCost;
         const margin = discountedTotalNet > 0 ? (profit / discountedTotalNet) * 100 : 0;
+        const markup = totalCost > 0 ? (profit / totalCost) * 100 : 0;
 
         return {
             totalNet: currentTotalNet,
@@ -639,6 +640,7 @@ const EstimateFormModal: React.FC<EstimateFormModalProps> = ({
             totalCost,
             totalProfit: profit,
             profitMargin: margin,
+            markupPercent: markup,
             discountAmount: discountVal
         };
     }, [formData.lineItems, taxRates, standardTaxRateId, t99RateId, calculateDiscountAmount]);
@@ -1534,7 +1536,8 @@ const EstimateFormModal: React.FC<EstimateFormModalProps> = ({
                                  </div>
                              )}
                              <div className={`flex justify-between font-bold ${totals.totalProfit >= 0 ? 'text-green-700' : 'text-red-600'}`}><span>Total Profit:</span><span>{formatCurrency(totals.totalProfit)}</span></div>
-                            <div className="flex justify-between text-gray-600 border-b pb-2 mb-2"><span>Profit Margin:</span><span>{totals.profitMargin.toFixed(1)}%</span></div>
+                            <div className="flex justify-between text-gray-600"><span>Gross Margin (on Sale):</span><span>{totals.profitMargin.toFixed(1)}%</span></div>
+                            <div className="flex justify-between text-gray-500 text-xs border-b pb-2 mb-2"><span>Markup (on Cost):</span><span>{(totals.markupPercent ?? 0).toFixed(1)}%</span></div>
                             {totals.vatBreakdown.map(b => (<div key={b.name} className="flex justify-between text-gray-500 text-xs"><span>{b.rate === 'Mixed' ? b.name : `VAT @ ${b.rate}%`}</span><span>{formatCurrency(b.vat)}</span></div>))}
                             <div className="flex justify-between font-bold text-lg mt-2 pt-2 border-t"><span>Grand Total</span><span>{formatCurrency(totals.grandTotal)}</span></div>
                         </div>

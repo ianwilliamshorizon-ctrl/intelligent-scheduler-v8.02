@@ -431,9 +431,9 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
         return eligibleTotal * (appliedDiscount.value / 100);
     }, [appliedDiscount, formData.lineItems]);
 
-    const { totalNet, grandTotal, vatBreakdown, totalProfit, profitMargin, discountAmount } = useMemo(() => {
+    const { totalNet, grandTotal, vatBreakdown, totalProfit, profitMargin, markupPercent, discountAmount } = useMemo(() => {
         const breakdown: { [key: string]: { net: number; vat: number; rate: number; name: string; } } = {};
-        if (!formData || !formData.lineItems) return { totalNet: 0, grandTotal: 0, vatBreakdown: [], totalProfit: 0, profitMargin: 0, discountAmount: 0 };
+        if (!formData || !formData.lineItems) return { totalNet: 0, grandTotal: 0, vatBreakdown: [], totalProfit: 0, profitMargin: 0, markupPercent: 0, discountAmount: 0 };
         
         let totalCost = 0;
         let currentTotalNet = 0;
@@ -461,6 +461,7 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
         const totalVat = finalVatBreakdown.reduce((sum, b) => sum + b.vat, 0);
         const profit = netAfterDiscount - totalCost;
         const margin = netAfterDiscount > 0 ? (profit / netAfterDiscount) * 100 : 0;
+        const markup = totalCost > 0 ? (profit / totalCost) * 100 : 0;
 
         return { 
             totalNet: currentTotalNet, 
@@ -468,6 +469,7 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
             vatBreakdown: finalVatBreakdown, 
             totalProfit: profit, 
             profitMargin: margin,
+            markupPercent: markup,
             discountAmount: discountVal 
         };
     }, [formData.lineItems, taxRatesMap, standardTaxRateId, calculateDiscountAmount]);
@@ -758,8 +760,12 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                                     <span className="text-green-600 font-bold">{formatCurrency(totalProfit)}</span>
                                 </div>
                                 <div className="flex justify-between text-sm">
-                                    <span className="text-gray-600 font-medium">Margin</span>
+                                    <span className="text-gray-600 font-medium">Gross Margin (on Sale)</span>
                                     <span className="font-bold">{profitMargin.toFixed(1)}%</span>
+                                </div>
+                                <div className="flex justify-between text-xs">
+                                    <span className="text-gray-500 font-medium">Markup (on Cost)</span>
+                                    <span className="font-semibold text-gray-700">{markupPercent.toFixed(1)}%</span>
                                 </div>
                             </div>
                         </div>
