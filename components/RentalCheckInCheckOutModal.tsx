@@ -127,7 +127,7 @@ const RentalCheckInCheckOutModal: React.FC<RentalCheckInCheckOutModalProps> = ({
                         vehicleColor={vehicle.colour}
                         imageId={diagramImageId}
                         activeColorClass={`bg-[${rentalVehicle.damageMarkerColors[mode]}]`}
-                        referencePoints={mode === 'checkIn' && booking.checkOutDetails ? {
+                        referencePoints={mode === 'checkIn' && booking.checkOutDetails?.damagePoints ? {
                             points: booking.checkOutDetails.damagePoints,
                             colorClass: `bg-[${rentalVehicle.damageMarkerColors.checkOut}]`
                         } : undefined}

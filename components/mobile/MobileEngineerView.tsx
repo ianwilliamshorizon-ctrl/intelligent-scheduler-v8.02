@@ -513,9 +513,9 @@ export const MobileEngineerView: React.FC<MobileEngineerViewProps> = ({
                         </div>
                         <div className="p-4 overflow-y-auto flex-1">
                             <JobInspectionTab
-                                checklistData={activeInspectionJob.inspectionChecklist || []}
-                                tyreData={activeInspectionJob.tyreCheck || {}}
-                                damagePoints={activeInspectionJob.damagePoints || []}
+                                checklistData={activeInspectionJob?.inspectionChecklist || []}
+                                tyreData={activeInspectionJob?.tyreCheck || {}}
+                                damagePoints={activeInspectionJob?.damagePoints || []}
                                 vehicleRegistration={vehicles.find(v => v.id === activeInspectionJob.vehicleId)?.registration}
                                 vehicleModel={vehicles.find(v => v.id === activeInspectionJob.vehicleId)?.model}
                                 vehicleColor={vehicles.find(v => v.id === activeInspectionJob.vehicleId)?.colour}

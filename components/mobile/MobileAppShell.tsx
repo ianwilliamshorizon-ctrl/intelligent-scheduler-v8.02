@@ -1,20 +1,20 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { 
-    Job, Vehicle, Customer, Invoice, Estimate, Inquiry, 
-    BusinessEntity, InspectionTemplate, InspectionDiagram, User, Engineer, JobSegment 
+import {
+    Job, Vehicle, Customer, Invoice, Estimate, Inquiry,
+    BusinessEntity, InspectionTemplate, InspectionDiagram, User, Engineer, JobSegment
 } from '../../types';
-import { 
-    Wrench, CalendarDays, AlertOctagon, ClipboardCheck, BarChart3, 
-    PlayCircle, PauseCircle, CheckCircle2, Phone, Wifi, WifiOff, 
-    RefreshCw, Monitor, Search, Car, User as UserIcon, Clock, 
+import {
+    Wrench, CalendarDays, AlertOctagon, ClipboardCheck, BarChart3,
+    PlayCircle, PauseCircle, CheckCircle2, Phone, Wifi, WifiOff,
+    RefreshCw, Monitor, Search, Car, User as UserIcon, Clock,
     TrendingUp, Building2, ChevronRight, X, Camera, AlertTriangle,
     ShieldAlert, Sparkles, Check, Play, ArrowRight, Layers, Users,
     FileText, Key, Mail, Gauge
 } from 'lucide-react';
 import { formatReadableDate, formatScheduledArrivalDate, getEffectiveJobScheduledDate } from '../../core/utils/dateUtils';
 import { TIME_SEGMENTS } from '../../constants';
-import { 
-    cacheWeeklyJobs, useOfflineSyncStatus, enqueueOfflineAction 
+import {
+    cacheWeeklyJobs, useOfflineSyncStatus, enqueueOfflineAction
 } from '../../core/services/offlineSyncService';
 import FastTrackFindingModal from '../jobs/FastTrackFindingModal';
 import { JobInspectionTab } from '../jobs/tabs/JobInspectionTab';
@@ -115,7 +115,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
             const count = jobs.filter(j => {
                 const jDate = j.scheduledDate ? j.scheduledDate.split('T')[0] : '';
                 if (selectedEntityId && selectedEntityId !== 'all' && j.entityId !== selectedEntityId) return false;
-                
+
                 const matchesEngineer = isDirectorOrAdmin
                     ? (selectedEngineerFilter === 'all' || (j.segments && j.segments.some(s => s.engineerId === selectedEngineerFilter)))
                     : (j.segments && j.segments.some(s => s.engineerId === currentUser.engineerId || s.engineerId === currentUser.id));
@@ -139,26 +139,26 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
     // Live Cockpit Vehicle Collections by Stage for the Active Business Entity
     const cockpitVehicles = useMemo(() => {
         const onRamps = entityJobs.filter(j => j.status === 'In Progress');
-        const allOnSite = entityJobs.filter(j => 
-            j.vehicleStatus === 'On Site' || 
-            j.status === 'In Progress' || 
-            j.status === 'Booked In' || 
+        const allOnSite = entityJobs.filter(j =>
+            j.vehicleStatus === 'On Site' ||
+            j.status === 'In Progress' ||
+            j.status === 'Booked In' ||
             (j.status === 'Complete' && j.vehicleStatus !== 'Collected' && j.vehicleStatus !== 'Awaiting Arrival')
         );
-        const checkedIn = entityJobs.filter(j => 
-            (j.vehicleStatus === 'On Site' || j.status === 'Booked In') && 
+        const checkedIn = entityJobs.filter(j =>
+            (j.vehicleStatus === 'On Site' || j.status === 'Booked In') &&
             (j.status === 'Booked In' || j.status === 'Allocated' || j.status === 'Unallocated')
         );
         const inWorkshop = entityJobs.filter(j => j.status === 'In Progress');
-        const awaitingParts = entityJobs.filter(j => 
-            j.status === 'Awaiting Parts' || 
-            j.status === 'Paused' || 
-            j.partsStatus === 'Awaiting Order' || 
+        const awaitingParts = entityJobs.filter(j =>
+            j.status === 'Awaiting Parts' ||
+            j.status === 'Paused' ||
+            j.partsStatus === 'Awaiting Order' ||
             j.partsStatus === 'Ordered'
         );
         const complete = entityJobs.filter(j => j.status === 'Complete' || j.status === 'Pending QC');
-        const readyInvoice = entityJobs.filter(j => 
-            (j.status === 'Complete' || j.status === 'Pending QC') && 
+        const readyInvoice = entityJobs.filter(j =>
+            (j.status === 'Complete' || j.status === 'Pending QC') &&
             !j.invoiceId
         );
         const invoiced = entityJobs.filter(j => j.status === 'Invoiced' || Boolean(j.invoiceId));
@@ -288,8 +288,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         const firstSeg = job.segments?.[0];
         setAllotTechId(firstSeg?.engineerId || '');
         setAllotRamp(firstSeg?.allocatedLift || '');
-        const defaultDate = job.scheduledDate 
-            ? job.scheduledDate.split('T')[0] 
+        const defaultDate = job.scheduledDate
+            ? job.scheduledDate.split('T')[0]
             : (firstSeg?.date || new Date().toISOString().split('T')[0]);
         setAllotDate(defaultDate);
         setAllotHours(job.estimatedHours || firstSeg?.allocatedHours || 1);
@@ -300,15 +300,15 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         if (!selectedAssessmentJob) return;
         setIsSavingAllocation(true);
         try {
-            const existingSegs: JobSegment[] = selectedAssessmentJob.segments && selectedAssessmentJob.segments.length > 0 
-                ? [...selectedAssessmentJob.segments] 
+            const existingSegs: JobSegment[] = selectedAssessmentJob.segments && selectedAssessmentJob.segments.length > 0
+                ? [...selectedAssessmentJob.segments]
                 : [{
                     id: `seg_${Date.now()}`,
                     status: (allotTechId || allotRamp.trim() ? 'Allocated' : 'Unallocated'),
                     date: allotDate || undefined,
                     allocatedHours: Number(allotHours) || 1
                 }];
-            
+
             existingSegs[0] = {
                 ...existingSegs[0],
                 engineerId: allotTechId || undefined,
@@ -451,13 +451,12 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                     )}
                 </div>
                 {j.vehicleStatus && (
-                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border shrink-0 ${
-                        j.vehicleStatus === 'On Site'
+                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border shrink-0 ${j.vehicleStatus === 'On Site'
                             ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60'
                             : j.vehicleStatus === 'Awaiting Arrival'
-                            ? 'bg-sky-950/70 text-sky-300 border-sky-800/60'
-                            : 'bg-slate-800 text-slate-400 border-slate-700'
-                    }`}>
+                                ? 'bg-sky-950/70 text-sky-300 border-sky-800/60'
+                                : 'bg-slate-800 text-slate-400 border-slate-700'
+                        }`}>
                         {j.vehicleStatus}
                     </span>
                 )}
@@ -493,11 +492,10 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
 
                     {/* Offline / Online Pill & Desktop Switcher */}
                     <div className="flex items-center gap-1.5">
-                        <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
-                            isOnline
+                        <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${isOnline
                                 ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                                 : 'bg-amber-500/15 text-amber-300 border-amber-500/40 animate-pulse'
-                        }`}>
+                            }`}>
                             <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}`} />
                             <span>{isOnline ? 'Online' : 'Offline'}</span>
                             {pendingCount > 0 && (
@@ -540,11 +538,10 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                             <button
                                 type="button"
                                 onClick={() => onSelectEntity('all')}
-                                className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap transition border cursor-pointer shrink-0 ${
-                                    selectedEntityId === 'all' || !selectedEntityId
+                                className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap transition border cursor-pointer shrink-0 ${selectedEntityId === 'all' || !selectedEntityId
                                         ? 'bg-gradient-to-r from-amber-500 to-indigo-600 text-white border-amber-400/60 shadow-xs'
                                         : 'bg-slate-800/80 text-slate-300 hover:text-white border-slate-700/80'
-                                }`}
+                                    }`}
                             >
                                 All Entities
                             </button>
@@ -555,11 +552,10 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                         key={e.id}
                                         type="button"
                                         onClick={() => onSelectEntity(e.id)}
-                                        className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap transition border cursor-pointer shrink-0 flex items-center gap-1 ${
-                                            isSelected
+                                        className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap transition border cursor-pointer shrink-0 flex items-center gap-1 ${isSelected
                                                 ? 'bg-indigo-600 text-white border-indigo-400 shadow-xs'
                                                 : 'bg-slate-800/80 text-slate-300 hover:text-white border-slate-700/80'
-                                        }`}
+                                            }`}
                                     >
                                         <span>{e.name}</span>
                                     </button>
@@ -597,11 +593,10 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                     <button
                                         key={d.dateStr}
                                         onClick={() => setSelectedDate(d.dateStr)}
-                                        className={`flex flex-col items-center justify-center min-w-[54px] py-1.5 px-1 rounded-xl transition-all relative border active:scale-95 cursor-pointer ${
-                                            isSelected
+                                        className={`flex flex-col items-center justify-center min-w-[54px] py-1.5 px-1 rounded-xl transition-all relative border active:scale-95 cursor-pointer ${isSelected
                                                 ? 'bg-indigo-600 text-white border-indigo-400 shadow-md shadow-indigo-600/30'
                                                 : 'bg-slate-900/90 text-slate-400 hover:text-slate-200 border-slate-800'
-                                        }`}
+                                            }`}
                                     >
                                         <span className="text-[10px] font-bold tracking-tight uppercase opacity-85">
                                             {d.dayName}
@@ -610,9 +605,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                             {d.dayNum}
                                         </span>
                                         {d.count > 0 && (
-                                            <span className={`absolute -top-1 -right-1 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center shadow-xs ${
-                                                isSelected ? 'bg-amber-400 text-slate-950' : 'bg-indigo-600 text-white'
-                                            }`}>
+                                            <span className={`absolute -top-1 -right-1 w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center shadow-xs ${isSelected ? 'bg-amber-400 text-slate-950' : 'bg-indigo-600 text-white'
+                                                }`}>
                                                 {d.count}
                                             </span>
                                         )}
@@ -633,11 +627,10 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                 <button
                                     type="button"
                                     onClick={() => setSelectedEngineerFilter('all')}
-                                    className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition border cursor-pointer ${
-                                        selectedEngineerFilter === 'all'
+                                    className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition border cursor-pointer ${selectedEngineerFilter === 'all'
                                             ? 'bg-indigo-600 text-white border-indigo-400 shadow-xs'
                                             : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
-                                    }`}
+                                        }`}
                                 >
                                     All Technicians
                                 </button>
@@ -652,17 +645,15 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                             key={eng.id}
                                             type="button"
                                             onClick={() => setSelectedEngineerFilter(eng.id)}
-                                            className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition border flex items-center gap-1.5 cursor-pointer ${
-                                                selectedEngineerFilter === eng.id
+                                            className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition border flex items-center gap-1.5 cursor-pointer ${selectedEngineerFilter === eng.id
                                                     ? 'bg-indigo-600 text-white border-indigo-400 shadow-xs'
                                                     : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
-                                            }`}
+                                                }`}
                                         >
                                             <span>{eng.name}</span>
                                             {engJobCount > 0 && (
-                                                <span className={`w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center ${
-                                                    selectedEngineerFilter === eng.id ? 'bg-white text-indigo-700' : 'bg-slate-800 text-slate-300'
-                                                }`}>
+                                                <span className={`w-4 h-4 rounded-full text-[9px] font-black flex items-center justify-center ${selectedEngineerFilter === eng.id ? 'bg-white text-indigo-700' : 'bg-slate-800 text-slate-300'
+                                                    }`}>
                                                     {engJobCount}
                                                 </span>
                                             )}
@@ -686,7 +677,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                 className="w-full bg-slate-900/80 border border-slate-800 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                             />
                             {searchFilter && (
-                                <button 
+                                <button
                                     onClick={() => setSearchFilter('')}
                                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
                                 >
@@ -697,7 +688,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
 
                         {/* Active In-Progress Quick Banner (if any) */}
                         {inProgressJob && (
-                            <div 
+                            <div
                                 onClick={() => setActiveTab('cockpit')}
                                 className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 border border-indigo-500/50 rounded-2xl p-3 shadow-lg shadow-indigo-950/40 flex items-center justify-between cursor-pointer active:scale-[0.99] transition"
                             >
@@ -742,16 +733,15 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                 const lift = job.segments?.[0]?.allocatedLift;
 
                                 return (
-                                    <div 
+                                    <div
                                         key={job.id}
                                         onClick={() => openJobAssessment(job)}
-                                        className={`rounded-2xl p-3.5 transition-all shadow-md relative overflow-hidden border cursor-pointer hover:border-indigo-400/80 active:scale-[0.99] group ${
-                                            isInProgress
+                                        className={`rounded-2xl p-3.5 transition-all shadow-md relative overflow-hidden border cursor-pointer hover:border-indigo-400/80 active:scale-[0.99] group ${isInProgress
                                                 ? 'bg-slate-900/90 border-indigo-500/70 shadow-indigo-950/50 ring-1 ring-indigo-500/30'
                                                 : isCompleted
-                                                ? 'bg-slate-900/50 border-emerald-900/40 opacity-90'
-                                                : 'bg-slate-900/70 border-slate-800/90'
-                                        }`}
+                                                    ? 'bg-slate-900/50 border-emerald-900/40 opacity-90'
+                                                    : 'bg-slate-900/70 border-slate-800/90'
+                                            }`}
                                     >
                                         {/* Header: VRM, Model, Status */}
                                         <div className="flex items-start justify-between gap-2.5">
@@ -788,15 +778,14 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                                 <span className="text-[10px] text-indigo-400 font-semibold group-hover:text-indigo-300 flex items-center gap-0.5">
                                                     Assess &rarr;
                                                 </span>
-                                                <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0 ${
-                                                    isInProgress
+                                                <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0 ${isInProgress
                                                         ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40 animate-pulse'
                                                         : isCompleted
-                                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                                                        : isPaused
-                                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                                                        : 'bg-slate-800 text-slate-300 border-slate-700'
-                                                }`}>
+                                                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                                            : isPaused
+                                                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                                                : 'bg-slate-800 text-slate-300 border-slate-700'
+                                                    }`}>
                                                     {job.status}
                                                 </span>
                                             </div>
@@ -816,7 +805,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                                 <UserIcon size={12} className="text-slate-500 shrink-0" />
                                                 <span className="truncate">{customer ? `${customer.forename} ${customer.surname}` : 'Customer'}</span>
                                                 {customer?.phone && (
-                                                    <a 
+                                                    <a
                                                         href={`tel:${customer.phone}`}
                                                         onClick={(e) => e.stopPropagation()}
                                                         className="p-1 rounded-md bg-slate-800 hover:bg-slate-750 text-indigo-400 ml-1 inline-flex items-center"
@@ -827,13 +816,12 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                                 )}
                                             </div>
 
-                                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
-                                                job.partsStatus === 'Fully Received'
+                                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${job.partsStatus === 'Fully Received'
                                                     ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/50'
                                                     : job.partsStatus === 'Awaiting Order'
-                                                    ? 'bg-rose-950/60 text-rose-300 border-rose-800/50'
-                                                    : 'bg-slate-800 text-slate-400 border-slate-700'
-                                            }`}>
+                                                        ? 'bg-rose-950/60 text-rose-300 border-rose-800/50'
+                                                        : 'bg-slate-800 text-slate-400 border-slate-700'
+                                                }`}>
                                                 {job.partsStatus || 'No Parts'}
                                             </span>
                                         </div>
@@ -1025,17 +1013,15 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                         key={filterItem.key}
                                         type="button"
                                         onClick={() => setCockpitFilter(filterItem.key as any)}
-                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border flex items-center gap-1.5 cursor-pointer shrink-0 active:scale-95 ${
-                                            isSelected
+                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition border flex items-center gap-1.5 cursor-pointer shrink-0 active:scale-95 ${isSelected
                                                 ? 'bg-indigo-600 text-white border-indigo-400 shadow-md shadow-indigo-600/30'
                                                 : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
-                                        }`}
+                                            }`}
                                     >
                                         <IconComponent size={13} className={isSelected ? 'text-white' : 'text-slate-400'} />
                                         <span>{filterItem.label}</span>
-                                        <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                                            isSelected ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300'
-                                        }`}>
+                                        <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300'
+                                            }`}>
                                             {filterItem.count}
                                         </span>
                                     </button>
@@ -1055,7 +1041,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                             className="w-full bg-slate-900/80 border border-slate-800 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                         />
                         {cockpitSearch && (
-                            <button 
+                            <button
                                 onClick={() => setCockpitSearch('')}
                                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 cursor-pointer"
                             >
@@ -1099,20 +1085,19 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                 const isLocationOnSite = locationLabel === 'On Site' || isInProgress;
 
                                 return (
-                                    <div 
-                                        key={job.id} 
+                                    <div
+                                        key={job.id}
                                         onClick={() => openJobAssessment(job)}
-                                        className={`rounded-2xl p-3.5 border transition-all shadow-md space-y-2.5 relative overflow-hidden cursor-pointer hover:border-indigo-400/80 active:scale-[0.99] group ${
-                                            isInProgress
+                                        className={`rounded-2xl p-3.5 border transition-all shadow-md space-y-2.5 relative overflow-hidden cursor-pointer hover:border-indigo-400/80 active:scale-[0.99] group ${isInProgress
                                                 ? 'bg-gradient-to-br from-indigo-950/60 via-slate-900 to-slate-900 border-indigo-500/70 shadow-indigo-950/50'
                                                 : isReadyToInvoice
-                                                ? 'bg-gradient-to-br from-purple-950/40 via-slate-900 to-slate-900 border-purple-500/40'
-                                                : isCompleted
-                                                ? 'bg-slate-900/80 border-emerald-800/40'
-                                                : isPaused
-                                                ? 'bg-slate-900/80 border-amber-800/40'
-                                                : 'bg-slate-900/70 border-slate-800/90'
-                                        }`}
+                                                    ? 'bg-gradient-to-br from-purple-950/40 via-slate-900 to-slate-900 border-purple-500/40'
+                                                    : isCompleted
+                                                        ? 'bg-slate-900/80 border-emerald-800/40'
+                                                        : isPaused
+                                                            ? 'bg-slate-900/80 border-amber-800/40'
+                                                            : 'bg-slate-900/70 border-slate-800/90'
+                                            }`}
                                     >
                                         {/* Row 1: VRM, Model, Ramp Lift & Stage Badges */}
                                         <div className="flex items-start justify-between gap-2">
@@ -1138,34 +1123,32 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                                     Assess &rarr;
                                                 </span>
                                                 {/* Physical Location Badge */}
-                                                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${
-                                                    isLocationOnSite
+                                                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${isLocationOnSite
                                                         ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60'
                                                         : locationLabel === 'Awaiting Arrival'
-                                                        ? 'bg-sky-950/70 text-sky-300 border-sky-800/60'
-                                                        : locationLabel === 'Awaiting Collection'
-                                                        ? 'bg-purple-950/70 text-purple-300 border-purple-800/60'
-                                                        : 'bg-slate-800 text-slate-400 border-slate-700'
-                                                }`}>
+                                                            ? 'bg-sky-950/70 text-sky-300 border-sky-800/60'
+                                                            : locationLabel === 'Awaiting Collection'
+                                                                ? 'bg-purple-950/70 text-purple-300 border-purple-800/60'
+                                                                : 'bg-slate-800 text-slate-400 border-slate-700'
+                                                    }`}>
                                                     {isLocationOnSite ? '📍 On Site' : locationLabel}
                                                 </span>
 
                                                 {/* Workflow Stage Badge */}
-                                                <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border flex items-center gap-1 ${
-                                                    isInProgress
+                                                <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border flex items-center gap-1 ${isInProgress
                                                         ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 animate-pulse'
                                                         : isInvoiced
-                                                        ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
-                                                        : isReadyToInvoice
-                                                        ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
-                                                        : isCompleted
-                                                        ? 'bg-teal-500/20 text-teal-300 border-teal-500/40'
-                                                        : isPaused
-                                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                                                        : isCheckedIn
-                                                        ? 'bg-blue-500/20 text-blue-300 border-blue-500/40'
-                                                        : 'bg-slate-800 text-slate-300 border-slate-700'
-                                                }`}>
+                                                            ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                                                            : isReadyToInvoice
+                                                                ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
+                                                                : isCompleted
+                                                                    ? 'bg-teal-500/20 text-teal-300 border-teal-500/40'
+                                                                    : isPaused
+                                                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                                                        : isCheckedIn
+                                                                            ? 'bg-blue-500/20 text-blue-300 border-blue-500/40'
+                                                                            : 'bg-slate-800 text-slate-300 border-slate-700'
+                                                    }`}>
                                                     {isInProgress && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />}
                                                     <span>{isInProgress ? 'On Ramp' : isReadyToInvoice ? 'Ready to Invoice' : isInvoiced ? 'Invoiced' : isCheckedIn ? 'Checked In' : isCompleted ? 'Complete' : isPaused ? 'Awaiting Parts' : job.status}</span>
                                                 </span>
@@ -1195,7 +1178,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                                     </span>
                                                 )}
                                                 {cust?.phone && (
-                                                    <a 
+                                                    <a
                                                         href={`tel:${cust.phone}`}
                                                         onClick={(e) => e.stopPropagation()}
                                                         className="p-1 rounded-md bg-slate-800 hover:bg-slate-750 text-indigo-400 inline-flex items-center"
@@ -1379,7 +1362,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                         const hasTyres = Boolean(j.tyreCheck);
 
                         return (
-                            <div 
+                            <div
                                 key={j.id}
                                 className="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 shadow-md flex items-center justify-between gap-3"
                             >
@@ -1395,14 +1378,12 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                     </p>
                                     {renderScheduledArrivalBadge(j)}
                                     <div className="flex items-center gap-2 mt-2">
-                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                            hasChecklist ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/40' : 'bg-slate-800 text-slate-400 border-slate-700'
-                                        }`}>
+                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${hasChecklist ? 'bg-emerald-950/50 text-emerald-300 border-emerald-800/40' : 'bg-slate-800 text-slate-400 border-slate-700'
+                                            }`}>
                                             {hasChecklist ? 'Checklist Active' : 'No Checklist'}
                                         </span>
-                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                            hasTyres ? 'bg-indigo-950/50 text-indigo-300 border-indigo-800/40' : 'bg-slate-800 text-slate-400 border-slate-700'
-                                        }`}>
+                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${hasTyres ? 'bg-indigo-950/50 text-indigo-300 border-indigo-800/40' : 'bg-slate-800 text-slate-400 border-slate-700'
+                                            }`}>
                                             {hasTyres ? 'Tyres Logged' : 'No Tyres'}
                                         </span>
                                     </div>
@@ -1488,11 +1469,11 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                 <p className="text-xs text-slate-500 py-3 text-center">No urgent inquiries waiting.</p>
                             ) : (
                                 directorKPIs.urgentInquiries.map(inq => (
-                                    <div 
+                                    <div
                                         key={inq.id}
                                         className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 flex items-center justify-between gap-2"
                                     >
-                                        <div 
+                                        <div
                                             onClick={() => onOpenInquiry?.(inq)}
                                             className="truncate cursor-pointer flex-1"
                                         >
@@ -1508,7 +1489,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                         </div>
 
                                         {(inq.fromPhone || inq.fromContact) && (
-                                            <a 
+                                            <a
                                                 href={`tel:${inq.fromPhone || inq.fromContact}`}
                                                 className="p-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 rounded-lg active:scale-95 transition shrink-0"
                                                 title="Call Client"
@@ -1530,9 +1511,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                 <button
                     type="button"
                     onClick={() => setActiveTab('schedule')}
-                    className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition active:scale-90 cursor-pointer ${
-                        activeTab === 'schedule' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-                    }`}
+                    className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition active:scale-90 cursor-pointer ${activeTab === 'schedule' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+                        }`}
                 >
                     <CalendarDays size={20} />
                     <span className="text-[10px] mt-0.5">Schedule</span>
@@ -1542,9 +1522,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                 <button
                     type="button"
                     onClick={() => setActiveTab('cockpit')}
-                    className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition active:scale-90 relative cursor-pointer ${
-                        activeTab === 'cockpit' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-                    }`}
+                    className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition active:scale-90 relative cursor-pointer ${activeTab === 'cockpit' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+                        }`}
                 >
                     <Wrench size={20} />
                     {inProgressJob && (
@@ -1575,9 +1554,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                 <button
                     type="button"
                     onClick={() => setActiveTab('inspection')}
-                    className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition active:scale-90 cursor-pointer ${
-                        activeTab === 'inspection' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-                    }`}
+                    className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition active:scale-90 cursor-pointer ${activeTab === 'inspection' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+                        }`}
                 >
                     <ClipboardCheck size={20} />
                     <span className="text-[10px] mt-0.5">Inspect</span>
@@ -1587,9 +1565,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                 <button
                     type="button"
                     onClick={() => setActiveTab('director')}
-                    className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition active:scale-90 cursor-pointer ${
-                        activeTab === 'director' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-                    }`}
+                    className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition active:scale-90 cursor-pointer ${activeTab === 'director' ? 'text-indigo-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+                        }`}
                 >
                     <BarChart3 size={20} />
                     <span className="text-[10px] mt-0.5">Director</span>
@@ -1639,9 +1616,9 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                         {/* Content */}
                         <div className="p-3 sm:p-4 overflow-y-auto flex-1 bg-slate-900 text-slate-900">
                             <JobInspectionTab
-                                checklistData={activeInspectionJob.inspectionChecklist || []}
-                                tyreData={activeInspectionJob.tyreCheck || {}}
-                                damagePoints={activeInspectionJob.damagePoints || []}
+                                checklistData={activeInspectionJob?.inspectionChecklist || []}
+                                tyreData={activeInspectionJob?.tyreCheck || {}}
+                                damagePoints={activeInspectionJob?.damagePoints || []}
                                 vehicleRegistration={vehicles.find(v => v.id === activeInspectionJob.vehicleId)?.registration}
                                 vehicleModel={vehicles.find(v => v.id === activeInspectionJob.vehicleId)?.model}
                                 vehicleColor={vehicles.find(v => v.id === activeInspectionJob.vehicleId)?.colour}
@@ -1663,9 +1640,9 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                     await handleUpdateJobStatus(updatedJob, updatedJob.status);
                                 }}
                                 onApplyTemplate={async (template) => {
-                                    const updatedJob = { 
-                                        ...activeInspectionJob, 
-                                        inspectionChecklist: template.sections || [] 
+                                    const updatedJob = {
+                                        ...activeInspectionJob,
+                                        inspectionChecklist: template.sections || []
                                     };
                                     setActiveInspectionJob(updatedJob);
                                     await handleUpdateJobStatus(updatedJob, updatedJob.status);
@@ -1701,11 +1678,10 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                             <h3 className="text-sm font-black text-white">
                                                 {veh?.make || 'Vehicle'} {veh?.model || ''}
                                             </h3>
-                                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                                isLocationOnSite 
+                                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${isLocationOnSite
                                                     ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60'
                                                     : 'bg-slate-800 text-slate-400 border-slate-700'
-                                            }`}>
+                                                }`}>
                                                 {isLocationOnSite ? '📍 On Site' : locationLabel}
                                             </span>
                                         </div>
@@ -1760,7 +1736,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                             {cust ? `${cust.forename} ${cust.surname}` : 'Walk-In / Unknown'}
                                         </div>
                                         {cust?.phone && (
-                                            <a 
+                                            <a
                                                 href={`tel:${cust.phone}`}
                                                 className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1.5 font-medium"
                                             >
@@ -1768,7 +1744,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                             </a>
                                         )}
                                         {cust?.email && (
-                                            <a 
+                                            <a
                                                 href={`mailto:${cust.email}`}
                                                 className="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1.5 truncate"
                                             >
@@ -1830,11 +1806,10 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                                     key={rampName}
                                                     type="button"
                                                     onClick={() => setAllotRamp(rampName)}
-                                                    className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition cursor-pointer border ${
-                                                        allotRamp === rampName
+                                                    className={`px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition cursor-pointer border ${allotRamp === rampName
                                                             ? 'bg-indigo-600 text-white border-indigo-400 shadow-sm'
                                                             : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
-                                                    }`}
+                                                        }`}
                                                 >
                                                     {rampName}
                                                 </button>

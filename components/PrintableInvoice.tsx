@@ -774,7 +774,7 @@ const PrintableInvoice: React.FC<PrintableInvoiceProps> = ({
                     </header>
                     <main>
                         <VehicleDamageReport 
-                            activePoints={job!.damagePoints || []} 
+                            activePoints={job?.damagePoints || []} 
                             onUpdate={() => { }} 
                             isReadOnly={true} 
                             vehicleModel={vehicle?.model} 

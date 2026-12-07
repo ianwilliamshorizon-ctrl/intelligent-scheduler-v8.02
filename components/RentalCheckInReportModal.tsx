@@ -67,7 +67,7 @@ const PrintableReport: React.FC<any> = ({ booking, rentalVehicle, vehicle, custo
                             vehicleModel={vehicle?.model}
                             imageId={diagramImageId}
                             activeColorClass="bg-red-500"
-                            referencePoints={booking.checkOutDetails ? {
+                            referencePoints={booking.checkOutDetails?.damagePoints ? {
                                 points: booking.checkOutDetails.damagePoints,
                                 colorClass: "bg-blue-500"
                             } : undefined}

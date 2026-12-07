@@ -694,7 +694,7 @@ const PrintableJobCard: React.FC<PrintableJobCardProps> = ({
                         <div>
                             <h3 className="text-sm font-bold uppercase tracking-wider text-gray-700 mb-2">Vehicle Diagram & Condition</h3>
                             <VehicleDamageReport 
-                                activePoints={job.damagePoints || []} 
+                                activePoints={job?.damagePoints || []} 
                                 onUpdate={() => { }} 
                                 isReadOnly={true} 
                                 vehicleModel={`${vehicle?.make || ''} ${vehicle?.model || ''}`.trim() || undefined} 

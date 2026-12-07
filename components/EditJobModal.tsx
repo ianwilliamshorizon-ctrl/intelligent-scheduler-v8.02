@@ -1343,7 +1343,7 @@ const EditJobModal: React.FC<EditJobModalProps> = ({
                                                 isReadOnly={isReadOnly} 
                                                 vehicleRegistration={vehicle?.registration} 
                                                 vehicleModel={vehicle ? [vehicle.make, vehicle.model].filter(Boolean).join(" ") : undefined}
-                                                tyreData={editableJob.tyreCheck}
+                                                tyreData={editableJob?.tyreCheck}
                                                 onTyreUpdate={(updatedTyres) => setEditableJob(prev => prev ? { ...prev, tyreCheck: updatedTyres } : null)}
                                             />
                                         ) : (
@@ -1353,7 +1353,7 @@ const EditJobModal: React.FC<EditJobModalProps> = ({
 
                                     <div>
                                         <VehicleDamageReport 
-                                            activePoints={editableJob.damagePoints || []}
+                                            activePoints={editableJob?.damagePoints || []}
                                             onUpdate={(points) => setEditableJob(prev => prev ? { ...prev, damagePoints: points } : null)}
                                             isReadOnly={isReadOnly}
                                             vehicleModel={`${vehicle?.make} ${vehicle?.model}`}
