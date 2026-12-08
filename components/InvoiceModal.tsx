@@ -1,10 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { Invoice, Customer, Vehicle, BusinessEntity, Job, TaxRate, ServicePackage, InspectionTemplate, InspectionDiagram } from '../types';
-import { X, Printer, CheckCircle, Mail, Edit, Sparkles, Loader2, User, UserPlus, UserCheck, AlertTriangle, Plus } from 'lucide-react';
+import { X, Printer, CheckCircle, Mail, Edit, Sparkles, Loader2, User, UserPlus, UserCheck, AlertTriangle, Plus, Car } from 'lucide-react';
 import { usePrint } from '../core/hooks/usePrint';
 import PrintableInvoice from './PrintableInvoice';
 import EmailInvoiceModal from './EmailInvoiceModal';
 import CustomerFormModal from './CustomerFormModal';
+import VehicleFormModal from './VehicleFormModal';
 import SearchableSelect from './SearchableSelect';
 import { sendOutboundEmail } from '../core/services/emailService';
 import { generateFinalInvoiceNotes } from '../core/services/geminiService';
@@ -26,6 +27,8 @@ interface InvoiceModalProps {
     onUpdateInvoice: (invoice: Invoice) => void;
     onAssignCustomer?: (invoiceId: string, customerId: string) => Promise<void>;
     onSaveCustomer?: (customer: Customer) => Promise<any>;
+    onAssignVehicle?: (invoiceId: string, vehicleId: string) => Promise<void>;
+    onSaveVehicle?: (vehicle: Vehicle) => Promise<any>;
     onInvoiceAction?: (jobId: string) => void;
     onEdit?: (invoice: Invoice) => void;
 }
@@ -34,7 +37,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({
     isOpen, onClose, invoice, customer, vehicle, entity, job, 
     taxRates, servicePackages, inspectionTemplates, inspectionDiagrams, 
     customers = [], vehicles = [], onUpdateInvoice, onAssignCustomer, onSaveCustomer,
-    onInvoiceAction, onEdit 
+    onAssignVehicle, onSaveVehicle, onInvoiceAction, onEdit 
 }) => {
     const print = usePrint();
     const [isEmailing, setIsEmailing] = useState(false);
@@ -42,6 +45,8 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({
     const [invoiceNotes, setInvoiceNotes] = useState('');
     const [isChangingCustomer, setIsChangingCustomer] = useState(false);
     const [isAddingCustomer, setIsAddingCustomer] = useState(false);
+    const [isChangingVehicle, setIsChangingVehicle] = useState(false);
+    const [isAddingVehicle, setIsAddingVehicle] = useState(false);
 
     const vehicleOwner = useMemo(() => {
         if (!vehicle?.customerId || !customers) return null;
@@ -63,6 +68,32 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({
             onUpdateInvoice({ ...invoice, customerId: newCustomerId });
         }
         setIsChangingCustomer(false);
+    };
+
+    const vehicleOptions = useMemo(() => {
+        const custId = customer?.id || invoice?.customerId;
+        const sorted = [...(vehicles || [])].sort((a, b) => {
+            const aOwn = custId && a.customerId === custId ? 0 : 1;
+            const bOwn = custId && b.customerId === custId ? 0 : 1;
+            if (aOwn !== bOwn) return aOwn - bOwn;
+            return (a.registration || '').localeCompare(b.registration || '');
+        });
+        return sorted.map(v => ({
+            label: v.registration,
+            value: v.id,
+            description: `${v.make || ''} ${v.model || ''}`.trim() + (custId && v.customerId !== custId ? (v.customerId && v.customerId !== 'unknown_owner' ? ' (Other Owner)' : ' (Unassigned)') : ''),
+            searchField: `${v.registration || ''} ${v.make || ''} ${v.model || ''} ${v.vin || ''}`.toLowerCase()
+        }));
+    }, [vehicles, customer?.id, invoice?.customerId]);
+
+    const handleAssignVehicle = async (newVehicleId: string) => {
+        if (!newVehicleId || !invoice) return;
+        if (onAssignVehicle) {
+            await onAssignVehicle(invoice.id, newVehicleId);
+        } else {
+            onUpdateInvoice({ ...invoice, vehicleId: newVehicleId });
+        }
+        setIsChangingVehicle(false);
     };
 
     const [printOptions, setPrintOptions] = useState(() => {
@@ -294,6 +325,91 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({
                             </div>
                         )}
 
+                        {/* Vehicle Status & Assignment Banner */}
+                        {!vehicle ? (
+                            <div className="mb-3 bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-amber-900 shadow-2xs">
+                                <div className="flex items-center gap-2.5">
+                                    <Car className="text-amber-600 shrink-0" size={20} />
+                                    <div>
+                                        <span className="font-bold text-sm block">No Vehicle Linked to this Invoice.</span>
+                                        <span className="text-xs text-amber-700 block">
+                                            Link an existing vehicle or add a new registration retrospectively (even on paid invoices).
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsChangingVehicle(prev => !prev)}
+                                        className="px-3 py-1.5 bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-bold rounded-lg shadow-2xs flex items-center gap-1.5 transition cursor-pointer"
+                                    >
+                                        <Car size={14} /> Select Existing Vehicle
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsAddingVehicle(true)}
+                                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-2xs flex items-center gap-1.5 transition cursor-pointer"
+                                    >
+                                        <Plus size={14} /> Add New Vehicle
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="mb-3 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 flex items-center justify-between text-xs text-slate-700">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <Car size={15} className="text-indigo-600 shrink-0" />
+                                    <span className="text-slate-600 font-bold uppercase tracking-wider text-[10px]">Vehicle:</span>
+                                    <span className="font-mono font-bold text-slate-900 text-sm">{vehicle.registration}</span>
+                                    {(vehicle.make || vehicle.model) && (
+                                        <span className="text-slate-600 font-medium">({[vehicle.make, vehicle.model].filter(Boolean).join(' ')})</span>
+                                    )}
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsChangingVehicle(prev => !prev)}
+                                    className="text-indigo-600 hover:text-indigo-800 font-bold text-xs hover:underline flex items-center gap-1 cursor-pointer"
+                                >
+                                    <Car size={13} /> Change Vehicle
+                                </button>
+                            </div>
+                        )}
+
+                        {isChangingVehicle && (
+                            <div className="mb-3 bg-white border border-indigo-200 rounded-xl p-3 flex flex-wrap items-center gap-3 shadow-2xs">
+                                <span className="text-xs font-bold text-indigo-900 whitespace-nowrap">Assign Vehicle:</span>
+                                <div className="min-w-[280px] flex-grow max-w-md">
+                                    <SearchableSelect
+                                        options={vehicleOptions}
+                                        initialValue={vehicle?.id}
+                                        onSelect={(opt) => {
+                                            const id = opt?.value || opt?.id;
+                                            if (id) {
+                                                handleAssignVehicle(id);
+                                            }
+                                        }}
+                                        placeholder="Search vehicles by registration, make, model, VIN..."
+                                    />
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setIsChangingVehicle(false);
+                                        setIsAddingVehicle(true);
+                                    }}
+                                    className="px-3 py-1.5 bg-indigo-600 text-white text-xs font-bold rounded-lg hover:bg-indigo-700 flex items-center gap-1 shadow-2xs cursor-pointer"
+                                >
+                                    <Plus size={14} /> Add New Vehicle
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsChangingVehicle(false)}
+                                    className="px-3 py-1.5 bg-gray-100 border border-gray-300 text-gray-700 text-xs font-bold rounded-lg hover:bg-gray-200 cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        )}
+
                         {/* Print Options Selection */}
                         <div className="flex flex-col gap-3 px-4 py-3 bg-indigo-50/50 rounded-xl border border-indigo-100">
                             <div className="flex items-center gap-6">
@@ -375,6 +491,26 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({
                         serviceReminderConsent: true
                     }}
                     existingCustomers={customers || []}
+                    vehicles={vehicles || []}
+                    jobs={job ? [job] : []}
+                    estimates={[]}
+                    invoices={[invoice]}
+                />
+            )}
+
+            {isAddingVehicle && (
+                <VehicleFormModal
+                    isOpen={isAddingVehicle}
+                    onClose={() => setIsAddingVehicle(false)}
+                    onSave={async (newVeh) => {
+                        if (onSaveVehicle) {
+                            await onSaveVehicle(newVeh);
+                        }
+                        await handleAssignVehicle(newVeh.id);
+                        setIsAddingVehicle(false);
+                    }}
+                    vehicle={customer?.id ? { customerId: customer.id } as Vehicle : null}
+                    customers={customers || []}
                     vehicles={vehicles || []}
                     jobs={job ? [job] : []}
                     estimates={[]}

@@ -263,7 +263,20 @@ const InvoicesView: React.FC<InvoicesViewProps> = ({
                                                 {vehicle.registration}
                                             </HoverInfo>
                                         ) : (
-                                            <span className="text-gray-400">{job?.vehicleRegistration || 'N/A'}</span>
+                                            <div className="flex items-center gap-1.5">
+                                                <span className="text-gray-400 text-xs">{job?.vehicleRegistration || 'N/A'}</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onEditInvoice(invoice);
+                                                    }}
+                                                    className="px-1.5 py-0.5 text-[10px] bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded font-bold cursor-pointer transition"
+                                                    title="Link Vehicle"
+                                                >
+                                                    + Link
+                                                </button>
+                                            </div>
                                         )}
                                     </td>
                                     <td className="p-3">{invoice.issueDate}</td>

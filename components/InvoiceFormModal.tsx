@@ -213,9 +213,20 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                     resolvedCustomerId = linkedJob.customerId;
                 }
 
+                let resolvedEntityId = invoice.entityId || '';
+                if (!resolvedEntityId && invoice.id) {
+                    const prefix3 = String(invoice.id).trim().slice(0, 3).toUpperCase();
+                    const matchedEnt = (businessEntities || []).find(e => (e.shortCode || '').trim().slice(0, 3).toUpperCase() === prefix3);
+                    if (matchedEnt) resolvedEntityId = matchedEnt.id;
+                }
+                if (!resolvedEntityId) {
+                    resolvedEntityId = (selectedEntityId && selectedEntityId !== 'all' ? selectedEntityId : (businessEntities || [])[0]?.id) || '';
+                }
+
                 return { 
                     ...invoice,
-                    customerId: resolvedCustomerId || invoice.customerId || ''
+                    customerId: resolvedCustomerId || invoice.customerId || '',
+                    entityId: resolvedEntityId
                 };
             } else if (job) {
                 // Prevent background sync if we're already editing an invoice for this job
@@ -525,16 +536,19 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     }, [selectedVehicle?.customerId, customers]);
 
     const vehicleOptions = useMemo(() => {
-        const list = formData.customerId 
-            ? (vehicles || []).filter(v => v.customerId === formData.customerId || v.id === formData.vehicleId)
-            : (vehicles || []);
+        const list = [...(vehicles || [])].sort((a, b) => {
+            const aOwn = formData.customerId && a.customerId === formData.customerId ? 0 : 1;
+            const bOwn = formData.customerId && b.customerId === formData.customerId ? 0 : 1;
+            if (aOwn !== bOwn) return aOwn - bOwn;
+            return (a.registration || '').localeCompare(b.registration || '');
+        });
         return list.map(v => ({
             label: v.registration,
             value: v.id,
-            description: `${v.make} ${v.model}${v.customerId && formData.customerId && v.customerId !== formData.customerId ? ' (Reassigned)' : ''}`,
-            searchField: `${v.registration} ${v.make} ${v.model}`.toLowerCase()
+            description: `${v.make} ${v.model}${v.customerId && formData.customerId && v.customerId !== formData.customerId ? (v.customerId === 'unknown_owner' ? ' (Unassigned)' : ' (Other Owner)') : ''}`,
+            searchField: `${v.registration} ${v.make} ${v.model} ${v.vin || ''}`.toLowerCase()
         }));
-    }, [vehicles, formData.customerId, formData.vehicleId]);
+    }, [vehicles, formData.customerId]);
 
     const invoiceBreakdown = useMemo(() => {
         const packages: { header: InvoiceLineItem, children: InvoiceLineItem[] }[] = [];

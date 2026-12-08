@@ -762,6 +762,18 @@ const AppModals: React.FC<AppModalsProps> = ({ modals, setters, actions, commonP
                                 }
                             }}
                             onSaveCustomer={(c) => handleSaveItem(actions.setCustomers, c, 'brooks_customers')}
+                            onAssignVehicle={async (invoiceId, vehicleId) => {
+                                const currentInv = modals.viewInvoiceModal.invoice;
+                                if (!currentInv) return;
+                                const updatedInvoice = { ...currentInv, vehicleId };
+                                await handleSaveItem(data.setInvoices, updatedInvoice, 'brooks_invoices');
+                                setters.setViewInvoiceModal({ isOpen: true, invoice: updatedInvoice });
+                                const targetVeh = data.vehicles.find(v => v.id === vehicleId);
+                                if (targetVeh && (!targetVeh.customerId || targetVeh.customerId === 'unknown_owner') && currentInv.customerId) {
+                                    await handleSaveItem(actions.setVehicles, { ...targetVeh, customerId: currentInv.customerId }, 'brooks_vehicles');
+                                }
+                            }}
+                            onSaveVehicle={(v) => handleSaveItem(actions.setVehicles, v, 'brooks_vehicles')}
                             onInvoiceAction={(id) => actions.handleMarkJobAsAwaitingCollection(id)}
                             onEdit={(invToEdit) => setters.setInvoiceFormModal({ isOpen: true, invoice: invToEdit, job: data.jobs.find(j => j.id === invToEdit.jobId) || null })}
                         />
