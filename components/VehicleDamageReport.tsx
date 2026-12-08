@@ -1,5 +1,5 @@
 
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { VehicleDamagePoint } from '../types';
 import { XCircle } from 'lucide-react';
 import PorscheFrames from './PorscheFrames';
@@ -84,6 +84,16 @@ interface VehicleDamageReportProps {
 
 const VehicleDamageReport: React.FC<VehicleDamageReportProps> = ({ activePoints, onUpdate, isReadOnly, vehicleModel, imageId, imageUrl, referencePoints, activeColorClass, vehicleColor }) => {
     const containerRef = useRef<HTMLDivElement>(null);
+    const [imageLoadFailed, setImageLoadFailed] = useState(false);
+    const [urlLoadFailed, setUrlLoadFailed] = useState(false);
+
+    useEffect(() => {
+        setImageLoadFailed(false);
+    }, [imageId]);
+
+    useEffect(() => {
+        setUrlLoadFailed(false);
+    }, [imageUrl]);
     
     // Determine dynamic colors
     const vehicleHex = getHexFromColorName(vehicleColor);
@@ -135,10 +145,20 @@ const VehicleDamageReport: React.FC<VehicleDamageReportProps> = ({ activePoints,
                     style={{ backgroundColor: vehicleHex }}
                 >
                     <div className="relative w-full mix-blend-multiply">
-                        {imageId ? (
-                            <AsyncImage imageId={imageId} alt="Vehicle Diagram" className="w-full h-auto" />
-                        ) : imageUrl ? (
-                            <img src={imageUrl} alt="Vehicle Diagram" className="w-full h-auto" />
+                        {imageId && !imageLoadFailed ? (
+                            <AsyncImage
+                                imageId={imageId}
+                                alt="Vehicle Diagram"
+                                className="w-full h-auto"
+                                onMediaError={() => setImageLoadFailed(true)}
+                            />
+                        ) : imageUrl && !urlLoadFailed ? (
+                            <img
+                                src={imageUrl}
+                                alt="Vehicle Diagram"
+                                className="w-full h-auto"
+                                onError={() => setUrlLoadFailed(true)}
+                            />
                         ) : (
                             <PorscheFrames view="top" vehicleModel={vehicleModel} />
                         )}

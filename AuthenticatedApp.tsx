@@ -7,6 +7,7 @@ import { useData } from './core/state/DataContext';
 import { useApp } from './core/state/AppContext';
 import { createBackup, downloadBackup } from './core/utils/backupUtils';
 import { setItem, getItem, uploadToStorage, downloadFromStorage, getDocument } from './core/db';
+import { isFeatureEnabled } from './core/config/featureFlags';
 import { idbSet, idbGet } from './core/db/idb';
 import { getCustomerDisplayName } from './core/utils/customerUtils';
 import { formatDate, dateStringToDate } from './core/utils/dateUtils';
@@ -73,8 +74,15 @@ const AuthenticatedApp = () => {
         selectedEntityId, setSelectedEntityId,
         confirmation, setConfirmation,
         users, isAuthenticated, login, logout, 
-        backupSchedule, setBackupSchedule, appEnvironment
+        backupSchedule, setBackupSchedule, appEnvironment,
+        platformFeatures
     } = useApp();
+
+    useEffect(() => {
+        if (currentView && !isFeatureEnabled(currentView, platformFeatures)) {
+            setCurrentView('dashboard');
+        }
+    }, [currentView, platformFeatures, setCurrentView]);
 
     useInactivityLogout(logout, isAuthenticated, 30 * 60 * 1000);
 

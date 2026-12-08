@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import * as T from '../../types';
-import { getAll, saveDocument, getItem, setItem } from '../../core/db';
+import { getAll, getDocument, saveDocument, getItem, setItem } from '../../core/db';
+import {
+    FeatureEntitlements,
+    loadCachedPlatformFeatures,
+    saveCachedPlatformFeatures
+} from '../config/featureFlags';
 import { initialData } from '../data/initialData';
 import { COLLECTION_NAME, currentEnvironment } from '../../core/config/firebaseConfig'; 
 import { SPEECH_SETTINGS_KEY } from '../../core/utils/speechUtils';
@@ -53,6 +58,8 @@ interface AppState {
     onLogout: () => void;
     preferredVoiceName: string | null;
     setPreferredVoiceName: (name: string | null) => void;
+    platformFeatures: FeatureEntitlements;
+    updatePlatformFeatures: (next: FeatureEntitlements) => Promise<void>;
 }
 
 export const AppContext = createContext<AppState | undefined>(undefined);
@@ -81,6 +88,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     const [confirmation, setConfirmation] = useState({ isOpen: false, title: '', message: '', type: 'info' });
     const [backupSchedule, setBackupSchedule] = useState<T.BackupSchedule>({ enabled: false, times: ['02:00', '14:00'] });
     const [preferredVoiceName, setPreferredVoiceNameState] = useState<string | null>(localStorage.getItem(SPEECH_SETTINGS_KEY));
+    const [platformFeatures, setPlatformFeatures] = useState<FeatureEntitlements>(() => loadCachedPlatformFeatures());
     
     const syncStarted = useRef(false);
     
@@ -110,12 +118,17 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         try {
             console.log("📡 AppContext: Syncing core shell data...");
             // Part 1: Fetch lightweight auth/shell metadata immediately so login & shell boot fast
-            const [dbUsers, dbRoles, dbEntities] = await Promise.all([
+            const [dbUsers, dbRoles, dbEntities, dbFeatures] = await Promise.all([
                 getAll<T.User>(getPath('users')),
                 getAll<T.Role>(getPath('roles')),
-                getAll<T.BusinessEntity>(getPath('businessEntities'))
+                getAll<T.BusinessEntity>(getPath('businessEntities')),
+                getDocument<{ id: string; features?: FeatureEntitlements }>(getPath('settings'), 'platform_features')
             ]);
             
+            if (dbFeatures?.features && typeof dbFeatures.features === 'object') {
+                setPlatformFeatures(dbFeatures.features);
+                saveCachedPlatformFeatures(dbFeatures.features);
+            }
             if (dbUsers?.length) setUsers(dbUsers);
             if (dbRoles?.length) setRoles(dbRoles);
             if (dbEntities?.length) {
@@ -323,6 +336,17 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
             localStorage.removeItem(SPEECH_SETTINGS_KEY);
         }
     };
+
+    const updatePlatformFeatures = async (next: FeatureEntitlements) => {
+        setPlatformFeatures(next);
+        saveCachedPlatformFeatures(next);
+        const settingsCollection = `${COLLECTION_NAME}_settings`;
+        await saveDocument(settingsCollection, {
+            id: 'platform_features',
+            features: next,
+            updatedAt: new Date().toISOString()
+        });
+    };
     
     const onSwitchEntity = () => {
     
@@ -344,7 +368,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
             setConfirmation, backupSchedule, setBackupSchedule: handleSetBackupSchedule, appEnvironment, setAppEnvironment,
             businessEntities, filteredBusinessEntities, allWorkshops, refreshData,
             isSidebarOpen, setSidebarOpen, onSwitchEntity, onLogout,
-            preferredVoiceName, setPreferredVoiceName
+            preferredVoiceName, setPreferredVoiceName,
+            platformFeatures, updatePlatformFeatures
         }}>
             {!isAppReady ? (
                 <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center', background: '#000', color: '#fff', flexDirection: 'column' }}>
@@ -395,7 +420,9 @@ export const useApp = () => {
             onSwitchEntity: () => {},
             onLogout: () => {},
             preferredVoiceName: null,
-            setPreferredVoiceName: () => {}
+            setPreferredVoiceName: () => {},
+            platformFeatures: {},
+            updatePlatformFeatures: async () => {}
         } as AppState;
     }
     return context;

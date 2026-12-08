@@ -29,7 +29,8 @@ import { ManagementBackupTab } from './management/tabs/ManagementBackupTab';
 import { ManagementBookingScriptsTab } from './management/tabs/ManagementBookingScriptsTab';
 import { ManagementTrainingTab } from './management/tabs/ManagementTrainingTab';
 import { ManagementRecycleBinTab } from './management/tabs/ManagementRecycleBinTab';
-import { Award, ArchiveRestore } from 'lucide-react';
+import { ManagementFeaturesTab } from './management/tabs/ManagementFeaturesTab';
+import { Award, ArchiveRestore, Sliders } from 'lucide-react';
 
 // Utilities
 import { setItem } from '../core/db';
@@ -90,6 +91,7 @@ const ManagementModal: React.FC<ManagementModalProps> = ({
     }, [currentUser, roles, viewAs]);
 
     const allTabs = useMemo(() => [
+        { id: 'features', label: 'Platform Features', icon: Sliders, render: () => <ManagementFeaturesTab onShowStatus={showStatus} />, permission: 'isSuperAdmin' },
         { id: 'directors-dashboard', label: "Director's Dashboard", icon: BarChart2, render: () => { setCurrentView('directors-dashboard'); onClose(); return null; }, permission: 'canSeeDirectorsDashboard' },
         { id: 'mobileApp', label: 'Mobile App & QR Code', icon: Smartphone, render: () => <ManagementMobileAppTab onShowStatus={showStatus} />, permission: 'canSeeDirectorsDashboard' },
         { id: 'customers', label: 'Customers', icon: UserIcon, render: () => <ManagementCustomersTab searchTerm={searchTerm} onShowStatus={showStatus} onViewVehicle={onViewVehicle} />, permission: 'canManageCustomers' },
@@ -121,6 +123,7 @@ const ManagementModal: React.FC<ManagementModalProps> = ({
         if (!permissions) return [];
         if (permissions.isSuperAdmin) return allTabs;
         return allTabs.filter(tab => {
+            if (tab.permission === 'isSuperAdmin') return false;
             if (tab.id === 'mobileApp') {
                 return permissions.canSeeDirectorsDashboard || permissions.canManageMobileApp;
             }

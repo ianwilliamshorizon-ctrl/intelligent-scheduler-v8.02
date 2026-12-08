@@ -9,6 +9,7 @@ import {
 import * as T from '../types';
 import { useAppSpacing } from '../core/hooks/useAppSpacing';
 import { getUserCpdSummary } from '../core/data/trainingModules';
+import { isFeatureEnabled } from '../core/config/featureFlags';
 
 const MainLayout: React.FC<{ 
     children: React.ReactNode, 
@@ -22,7 +23,7 @@ const MainLayout: React.FC<{
     const { 
         currentView, setCurrentView, 
         currentUser, selectedEntityId, setSelectedEntityId, 
-        allWorkshops, logout
+        allWorkshops, logout, platformFeatures
     } = useApp();
     const { roles, customers, vehicles, parts } = useData();
     const { isAppSpacing, toggleAppSpacing, isStandalone } = useAppSpacing();
@@ -83,7 +84,9 @@ const MainLayout: React.FC<{
 
     const userRoleDef = roles.find(r => r.name === currentUser.role);
     const allowedViews = currentUser.allowedViews || userRoleDef?.defaultAllowedViews || [];
-    const visibleNavItems = navItems.filter(item => allowedViews.includes(item.id as T.ViewType));
+    const visibleNavItems = navItems.filter(item =>
+        allowedViews.includes(item.id as T.ViewType) && isFeatureEnabled(item.id, platformFeatures)
+    );
 
     return (
         <div className={`flex h-screen bg-gray-100 print:bg-white font-sans text-gray-900 overflow-hidden ${isAppSpacing ? 'app-spacing-mode' : ''}`}>

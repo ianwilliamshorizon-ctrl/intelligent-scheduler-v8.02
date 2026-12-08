@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ref, getDownloadURL } from 'firebase/storage';
 import { storage } from '../core/config/firebaseConfig';
 import { getImage } from '../utils/imageStore';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { Loader2, Car } from 'lucide-react';
 
 interface AsyncMediaProps {
     imageId?: string;
@@ -10,9 +10,19 @@ interface AsyncMediaProps {
     alt?: string;
     className?: string;
     type?: 'photo' | 'video';
+    fallback?: React.ReactNode;
+    onMediaError?: () => void;
 }
 
-export const AsyncMedia: React.FC<AsyncMediaProps> = ({ imageId: rawImageId, mediaId, alt = "Media", className, type }) => {
+export const AsyncMedia: React.FC<AsyncMediaProps> = ({
+    imageId: rawImageId,
+    mediaId,
+    alt = "Media",
+    className,
+    type,
+    fallback,
+    onMediaError
+}) => {
     const imageId = rawImageId || mediaId || '';
     const [mediaUrl, setMediaUrl] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -20,15 +30,28 @@ export const AsyncMedia: React.FC<AsyncMediaProps> = ({ imageId: rawImageId, med
 
     useEffect(() => {
         let isMounted = true;
+        setMediaUrl(null);
+        setError(false);
+        setIsLoading(true);
+
+        const markError = () => {
+            if (!isMounted) return;
+            setError(true);
+            setIsLoading(false);
+            onMediaError?.();
+        };
+
         const loadMedia = async () => {
             if (!imageId) {
-                setIsLoading(false);
+                markError();
                 return;
             }
 
             if (imageId.startsWith('http://') || imageId.startsWith('https://') || imageId.startsWith('data:')) {
-                setMediaUrl(imageId);
-                setIsLoading(false);
+                if (isMounted) {
+                    setMediaUrl(imageId);
+                    setIsLoading(false);
+                }
                 return;
             }
 
@@ -49,19 +72,12 @@ export const AsyncMedia: React.FC<AsyncMediaProps> = ({ imageId: rawImageId, med
                         setMediaUrl(url);
                         setIsLoading(false);
                     }
-                } catch (storageErr) {
-                    // console.log("Not in storage:", imageId);
-                    if (isMounted) {
-                        setError(true);
-                        setIsLoading(false);
-                    }
+                } catch {
+                    markError();
                 }
             } catch (err) {
                 console.error("Error in AsyncMedia:", err);
-                if (isMounted) {
-                    setError(true);
-                    setIsLoading(false);
-                }
+                markError();
             }
         };
 
@@ -71,17 +87,23 @@ export const AsyncMedia: React.FC<AsyncMediaProps> = ({ imageId: rawImageId, med
 
     if (isLoading) {
         return (
-            <div className={`flex items-center justify-center animate-pulse ${className}`}>
+            <div className={`flex items-center justify-center animate-pulse bg-slate-100 ${className}`}>
                 <Loader2 className="w-5 h-5 text-indigo-400 animate-spin" />
             </div>
         );
     }
 
     if (error || !mediaUrl) {
+        if (fallback) return <>{fallback}</>;
         return (
-            <div className={`flex flex-col items-center justify-center bg-gray-50 border border-dashed border-gray-200 text-gray-400 p-2 ${className}`}>
-                <AlertCircle size={16} className="mb-1 opacity-50" />
-                <span className="text-[10px] font-medium">Not found</span>
+            <div
+                className={`flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 border border-slate-200 text-slate-500 p-3 min-h-[72px] ${className}`}
+                title={alt || 'Default vehicle image'}
+            >
+                <Car size={28} className="text-slate-400 mb-1" strokeWidth={1.75} />
+                <span className="text-[10px] font-semibold tracking-wide uppercase text-slate-400 text-center leading-tight">
+                    No Vehicle Photo
+                </span>
             </div>
         );
     }
