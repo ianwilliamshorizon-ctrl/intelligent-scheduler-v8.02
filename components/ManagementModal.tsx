@@ -58,7 +58,7 @@ const ManagementModal: React.FC<ManagementModalProps> = ({
     onViewCustomer, onViewVehicle, onViewJob, onViewEstimate, onViewInvoice, onOpenPurchaseOrder
 }) => {
     const dataContext = useData();
-    const { users, currentUser, setCurrentView } = useApp();
+    const { users, currentUser, actualUser, setCurrentView } = useApp();
     const { roles } = dataContext;
 
     const [activeTab, setActiveTab] = useState(initialView?.tab || 'customers');
@@ -80,15 +80,47 @@ const ManagementModal: React.FC<ManagementModalProps> = ({
     const permissions = useMemo<ManagedDataPermissions | null>(() => {
         if (!currentUser) return null;
 
+        const effectiveUser = actualUser || currentUser;
+        const isDesignatedSuperAdmin = Boolean(effectiveUser?.isSuperAdmin) || /ian\s*williams/i.test(effectiveUser?.name || '');
         const roleName = viewAs === 'Admin' ? currentUser.role : viewAs;
 
-        if (roleName === 'Admin') {
+        if (isDesignatedSuperAdmin && roleName === 'Admin') {
             return { isSuperAdmin: true, canSeeDirectorsDashboard: true, canManageMobileApp: true };
+        }
+
+        if (roleName === 'Admin') {
+            return {
+                isSuperAdmin: false,
+                canSeeDirectorsDashboard: true,
+                canManageMobileApp: true,
+                canManageCustomers: true,
+                canManageVehicles: true,
+                canManageInspectionDiagrams: true,
+                canManageInspectionTemplates: true,
+                canManageStaff: true,
+                canManageRoles: true,
+                canManageEntities: true,
+                canManageLifts: true,
+                canManageBatteryChargers: true,
+                canManageSuppliers: true,
+                canManageParts: true,
+                canManageServicePackages: true,
+                canManageNominalCodes: true,
+                canManageTaxCodes: true,
+                canManageDiscountCodes: true,
+                canManageBackups: true,
+                canManageStorageLocations: true,
+                canEditSuppliers: true,
+                canDeleteSuppliers: true,
+                canViewFinancials: true,
+                canManageInventory: true,
+                canPerformBulkActions: true,
+            };
         }
         
         const userRole = roles.find(r => r.name === roleName);
         return userRole?.managedDataPermissions || null;
-    }, [currentUser, roles, viewAs]);
+    }, [currentUser, actualUser, roles, viewAs]);
 
     const allTabs = useMemo(() => [
         { id: 'features', label: 'Platform Features', icon: Sliders, render: () => <ManagementFeaturesTab onShowStatus={showStatus} />, permission: 'isSuperAdmin' },

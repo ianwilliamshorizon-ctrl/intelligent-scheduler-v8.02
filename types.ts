@@ -85,6 +85,7 @@ export interface User {
     backupEmail?: string;
     hourlyRate?: number;
     transferredToEntityId?: string | null;
+    isSuperAdmin?: boolean;
 }
 
 export interface Role {
