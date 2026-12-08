@@ -15,7 +15,7 @@ const ALL_VIEWS: ViewType[] = [
     'rentals', 'absence', 'management'
 ];
 
-const ALL_USER_ROLES: UserRole[] = ['Admin', 'Dispatcher', 'Engineer', 'Garage Concierge', 'Sales'];
+const ALL_USER_ROLES: UserRole[] = ['Super Admin', 'Admin', 'Dispatcher', 'Engineer', 'Garage Concierge', 'Sales'];
 
 const ALL_MANAGED_DATA_PERMISSIONS = {
     canManageCustomers: 'Customers',

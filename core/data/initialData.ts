@@ -32,7 +32,43 @@ export const initialChecklistData = [
 ];
 
 // --- Roles ---
+export const SUPER_ADMIN_ROLE: Role = {
+    id: 'role_super_admin',
+    name: 'Super Admin',
+    baseRole: 'Admin',
+    description: 'Full platform control including module visibility & licensing toggles.',
+    defaultAllowedViews: ['dashboard', 'directors-dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'storage', 'rentals', 'absence'],
+    managedDataPermissions: {
+        isSuperAdmin: true,
+        canSeeDirectorsDashboard: true,
+        canManageMobileApp: true,
+        canManageCustomers: true,
+        canManageVehicles: true,
+        canManageInspectionDiagrams: true,
+        canManageInspectionTemplates: true,
+        canManageStaff: true,
+        canManageRoles: true,
+        canManageEntities: true,
+        canManageLifts: true,
+        canManageBatteryChargers: true,
+        canManageSuppliers: true,
+        canManageParts: true,
+        canManageServicePackages: true,
+        canManageNominalCodes: true,
+        canManageTaxCodes: true,
+        canManageDiscountCodes: true,
+        canManageBackups: true,
+        canManageStorageLocations: true,
+        canEditSuppliers: true,
+        canDeleteSuppliers: true,
+        canViewFinancials: true,
+        canManageInventory: true,
+        canPerformBulkActions: true,
+    }
+};
+
 export const getInitialRoles = (): Role[] => ([
+    SUPER_ADMIN_ROLE,
     { id: 'role_admin', name: 'Admin', baseRole: 'Admin', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'storage', 'rentals', 'absence'] },
     { id: 'role_dispatcher', name: 'Dispatcher', baseRole: 'Dispatcher', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'storage', 'rentals', 'absence'] },
     { id: 'role_engineer', name: 'Engineer', baseRole: 'Engineer', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'concierge', 'workflow', 'absence', 'inquiries'] },

@@ -5,7 +5,7 @@ import { Timestamp } from 'firebase/firestore';
  */
 export type ViewType = string;
 export type AppEnvironment = 'development' | 'production' | 'staging' | 'uat';
-export type UserRole = 'admin' | 'user' | 'Admin' | 'Engineer' | 'Dispatcher' | 'Director' | 'Sales' | 'Garage Concierge';
+export type UserRole = 'Super Admin' | 'admin' | 'user' | 'Admin' | 'Engineer' | 'Dispatcher' | 'Director' | 'Sales' | 'Garage Concierge';
 
 /** 
  * MOT & VEHICLE HISTORY TYPES 

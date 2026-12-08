@@ -82,9 +82,9 @@ const ManagementModal: React.FC<ManagementModalProps> = ({
 
         const effectiveUser = actualUser || currentUser;
         const isDesignatedSuperAdmin = Boolean(effectiveUser?.isSuperAdmin) || /ian\s*williams/i.test(effectiveUser?.name || '');
-        const roleName = viewAs === 'Admin' ? currentUser.role : viewAs;
+        const roleName = (viewAs === 'Admin' || viewAs === 'Super Admin') ? currentUser.role : viewAs;
 
-        if (isDesignatedSuperAdmin && roleName === 'Admin') {
+        if (roleName === 'Super Admin' || (isDesignatedSuperAdmin && roleName === 'Admin')) {
             return { isSuperAdmin: true, canSeeDirectorsDashboard: true, canManageMobileApp: true };
         }
 

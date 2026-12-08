@@ -6,7 +6,7 @@ import {
     loadCachedPlatformFeatures,
     saveCachedPlatformFeatures
 } from '../config/featureFlags';
-import { initialData } from '../data/initialData';
+import { initialData, SUPER_ADMIN_ROLE } from '../data/initialData';
 import { COLLECTION_NAME, currentEnvironment } from '../../core/config/firebaseConfig'; 
 import { SPEECH_SETTINGS_KEY } from '../../core/utils/speechUtils';
 import { 
@@ -129,8 +129,25 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
                 setPlatformFeatures(dbFeatures.features);
                 saveCachedPlatformFeatures(dbFeatures.features);
             }
-            if (dbUsers?.length) setUsers(dbUsers);
-            if (dbRoles?.length) setRoles(dbRoles);
+            if (dbUsers?.length) {
+                const ianUser = dbUsers.find(u => /ian\s*williams/i.test(u.name || ''));
+                if (ianUser && (ianUser.role === 'Admin' || !ianUser.isSuperAdmin)) {
+                    const promoted = { ...ianUser, role: 'Super Admin' as T.UserRole, isSuperAdmin: true };
+                    const nextUsers = dbUsers.map(u => u.id === ianUser.id ? promoted : u);
+                    setUsers(nextUsers);
+                    saveDocument(getPath('users'), promoted).catch(() => {});
+                } else {
+                    setUsers(dbUsers);
+                }
+            }
+            if (dbRoles?.length) {
+                if (!dbRoles.some(r => r.name === 'Super Admin')) {
+                    setRoles([SUPER_ADMIN_ROLE, ...dbRoles]);
+                    saveDocument(getPath('roles'), SUPER_ADMIN_ROLE).catch(() => {});
+                } else {
+                    setRoles(dbRoles);
+                }
+            }
             if (dbEntities?.length) {
                 setBusinessEntities(dbEntities);
                 const storedEntityId = localStorage.getItem('selectedEntityId');

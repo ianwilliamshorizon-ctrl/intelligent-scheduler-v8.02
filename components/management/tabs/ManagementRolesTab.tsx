@@ -4,6 +4,7 @@ import { Role } from '../../../types';
 import { PlusCircle, Shield, ShieldCheck, Edit3, Fingerprint, Lock, Check, X } from 'lucide-react';
 import RoleFormModal from '../../RoleFormModal';
 import { saveDocument } from '../../../core/db/index';
+import { SUPER_ADMIN_ROLE } from '../../../core/data/initialData';
 
 interface ManagementRolesTabProps {
     searchTerm: string;
@@ -35,8 +36,16 @@ export const ManagementRolesTab: React.FC<ManagementRolesTabProps> = ({ searchTe
     const [localRoles, setLocalRoles] = useState<Role[]>(Array.isArray(roles) ? roles : []);
 
     useEffect(() => {
-        setLocalRoles(Array.isArray(roles) ? roles : []);
-    }, [roles]);
+        const list = Array.isArray(roles) ? roles : [];
+        if (list.length > 0 && !list.some(r => r.name === 'Super Admin')) {
+            const withSuper = [SUPER_ADMIN_ROLE, ...list];
+            setLocalRoles(withSuper);
+            if (setRoles) setRoles(withSuper);
+            saveDocument('brooks_roles', SUPER_ADMIN_ROLE).catch(() => {});
+        } else {
+            setLocalRoles(list);
+        }
+    }, [roles, setRoles]);
 
     const [selectedRole, setSelectedRole] = useState<Role | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
