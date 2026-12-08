@@ -571,7 +571,7 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     }, [formData.lineItems]);
 
     const handleCustomerSelect = (selection: any) => {
-        const customerId = selection?.value || selection?.id;
+        const customerId = typeof selection === 'string' ? selection : (selection?.value || selection?.id);
         if (!customerId) return;
         setFormData(prev => {
             const customerVehicles = (vehicles || []).filter(v => v.customerId === customerId);
@@ -622,7 +622,15 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                             <div>
                                 <label className="font-semibold text-gray-700">Vehicle (Optional)</label>
                                 <div className="flex items-center gap-2 mt-1">
-                                    <SearchableSelect options={vehicleOptions} initialValue={formData.vehicleId} onSelect={(selection) => setFormData(prev => ({ ...prev, vehicleId: selection?.value || '' }))} placeholder="Search vehicles..." />
+                                    <SearchableSelect
+                                        options={vehicleOptions}
+                                        initialValue={formData.vehicleId}
+                                        onSelect={(selection) => {
+                                            const vehId = typeof selection === 'string' ? selection : (selection?.value || selection?.id || '');
+                                            setFormData(prev => ({ ...prev, vehicleId: vehId }));
+                                        }}
+                                        placeholder="Search vehicles..."
+                                    />
                                     <button type="button" onClick={() => setIsAddingVehicle(true)} className="p-2 bg-indigo-100 text-indigo-700 rounded-lg hover:bg-indigo-200 flex-shrink-0" title="Add New Vehicle">
                                         <Plus size={20} />
                                     </button>

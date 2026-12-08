@@ -297,7 +297,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({
                                         options={customerOptions}
                                         initialValue={customer?.id}
                                         onSelect={(opt) => {
-                                            const id = opt?.value || opt?.id;
+                                            const id = typeof opt === 'string' ? opt : (opt?.value || opt?.id);
                                             if (id) {
                                                 handleAssignCustomer(id);
                                             }
@@ -382,7 +382,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({
                                         options={vehicleOptions}
                                         initialValue={vehicle?.id}
                                         onSelect={(opt) => {
-                                            const id = opt?.value || opt?.id;
+                                            const id = typeof opt === 'string' ? opt : (opt?.value || opt?.id);
                                             if (id) {
                                                 handleAssignVehicle(id);
                                             }
