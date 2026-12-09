@@ -10,6 +10,7 @@ import { getInvoiceGrossTotal, getInvoicePaymentStatus } from '../core/utils/inv
 import { SalesCrmPipeline } from './sales/SalesCrmPipeline';
 import { SalesBrochureModal } from './sales/SalesBrochureModal';
 import { TestRideModal } from './sales/TestRideModal';
+import { TestRideCalendar } from './sales/TestRideCalendar';
 import { getTestRideBookings } from '../core/services/testRideService';
 import { saveDocument } from '../core/db/index';
 
@@ -34,31 +35,40 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
     const [categoryFilter, setCategoryFilter] = useState<'all' | 'car' | 'motorcycle'>(defaultCategory);
     const [brochureModalState, setBrochureModalState] = useState<{ isOpen: boolean; prospect: Prospect | null }>({ isOpen: false, prospect: null });
     const [testRides, setTestRides] = useState<TestRideBooking[]>([]);
-    const [testRideModalState, setTestRideModalState] = useState<{ isOpen: boolean; booking: TestRideBooking | null; prospect: Prospect | null }>({ isOpen: false, booking: null, prospect: null });
+    const [testRideModalState, setTestRideModalState] = useState<{ isOpen: boolean; booking: TestRideBooking | null; prospect: Prospect | null; initialDate?: string; initialTime?: string }>({ isOpen: false, booking: null, prospect: null });
 
     useEffect(() => {
-        getTestRideBookings().then(setTestRides).catch(() => {});
+        getTestRideBookings().then(setTestRides).catch(() => { });
     }, []);
 
     useEffect(() => {
+        if (selectedEntityId && selectedEntityId !== 'all') {
+            setSalesEntityFilter(selectedEntityId);
+            const selectedEnt = businessEntities.find(e => e.id === selectedEntityId);
+            const entName = (selectedEnt?.name || '').toLowerCase();
+            const isMotoEnt = selectedEnt?.dealershipAssetType === 'motorcycle' || entName.includes('motor') || entName.includes('bike');
+            setCategoryFilter(isMotoEnt ? 'motorcycle' : 'car');
+            return;
+        }
+
         setCategoryFilter(defaultCategory);
         if (defaultCategory === 'motorcycle') {
             const motoEnt = businessEntities.find(e => {
                 const n = (e.name || '').toLowerCase();
                 return e.dealershipAssetType === 'motorcycle' || n.includes('motor') || n.includes('bike');
             });
-            setSalesEntityFilter(motoEnt ? motoEnt.id : (selectedEntityId || 'all'));
+            setSalesEntityFilter(motoEnt ? motoEnt.id : 'all');
         } else if (defaultCategory === 'car') {
             const carEnt = businessEntities.find(e => {
                 const n = (e.name || '').toLowerCase();
                 return e.dealershipAssetType === 'car' || (n.includes('car') && n.includes('sale'));
             });
-            setSalesEntityFilter(carEnt ? carEnt.id : (selectedEntityId || 'all'));
+            setSalesEntityFilter(carEnt ? carEnt.id : 'all');
         } else {
-            setSalesEntityFilter(selectedEntityId || 'all');
+            setSalesEntityFilter('all');
         }
     }, [selectedEntityId, defaultCategory, businessEntities]);
-    
+
     const vehiclesById = useMemo(() => new Map(vehicles.map(v => [v.id, v])), [vehicles]);
     const customersById = useMemo(() => new Map(customers.map(c => [c.id, c])), [customers]);
 
@@ -84,7 +94,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
             );
         });
     }, [entityScopedSaleVehicles, lowerSearch, vehiclesById, activeTab, searchTerm]);
-    
+
     const forSaleVehicles = useMemo(() => filteredSaleVehicles.filter(sv => sv.status === 'For Sale'), [filteredSaleVehicles]);
     const soldVehicles = useMemo(() => filteredSaleVehicles.filter(sv => sv.status === 'Sold'), [filteredSaleVehicles]);
 
@@ -98,7 +108,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
 
     const filteredProspects = useMemo(() => {
         if (!searchTerm.trim()) return entityScopedProspects;
-        return entityScopedProspects.filter(p => 
+        return entityScopedProspects.filter(p =>
             p.name.toLowerCase().includes(lowerSearch) ||
             String(p.phone || '').toLowerCase().includes(lowerSearch) ||
             (p.desiredVehicle || '').toLowerCase().includes(lowerSearch)
@@ -197,7 +207,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
     const renderVehicleCard = (saleVehicle: SaleVehicle) => {
         const vehicle = vehiclesById.get(saleVehicle.vehicleId);
         if (!vehicle) return null;
-        
+
         const owner = customersById.get(vehicle.customerId);
         const buyer = saleVehicle.buyerCustomerId ? customersById.get(saleVehicle.buyerCustomerId) : null;
         const hasActiveCharge = (saleVehicle.chargingHistory || []).some(c => c.endDate === null);
@@ -206,7 +216,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
         const cardClass = isSold
             ? "bg-gray-100 border-gray-300"
             : "bg-white border-green-300 hover:shadow-lg hover:border-green-500";
-        
+
         const activeVersion = (saleVehicle.versions || []).find(v => v.versionId === saleVehicle.activeVersionId);
         const listPrice = activeVersion?.listPrice ?? (saleVehicle.versions?.[saleVehicle.versions.length - 1]?.listPrice || 0);
 
@@ -222,30 +232,30 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                         <p className="font-mono bg-gray-200 px-2 py-0.5 rounded text-sm text-gray-700 inline-block">{vehicle.registration}</p>
                     </div>
                     <div className={`text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1 ${isSold ? 'bg-gray-300 text-gray-700' : 'bg-green-100 text-green-800'}`}>
-                        {isSold ? <CheckCircle size={14}/> : <Clock size={14}/>}
+                        {isSold ? <CheckCircle size={14} /> : <Clock size={14} />}
                         {saleVehicle.status}
                     </div>
                 </div>
                 <div className="mt-4 text-sm text-gray-700 space-y-2 flex-grow">
-                     <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2">
                         <Tag size={14} className="text-gray-500" />
                         <span>List Price: <span className="font-semibold text-lg">{formatCurrency(listPrice)}</span></span>
                     </div>
-                     <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2">
                         <span className="font-semibold w-24">Sale Type:</span>
                         <span className={`px-2 py-0.5 text-xs rounded-full ${saleVehicle.saleType === 'Stock' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}`}>
                             {saleVehicle.saleType}
                         </span>
                     </div>
-                     <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2">
                         <User size={14} className="text-gray-500" />
                         <span className="font-semibold w-24">Owner:</span>
-                        <button onClick={(e) => { e.stopPropagation(); if(owner) onViewCustomer(owner.id); }} className="hover:underline text-indigo-600">
-                             {owner?.forename} {owner?.surname}
+                        <button onClick={(e) => { e.stopPropagation(); if (owner) onViewCustomer(owner.id); }} className="hover:underline text-indigo-600">
+                            {owner?.forename} {owner?.surname}
                         </button>
                     </div>
                     {isSold && buyer && (
-                         <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2">
                             <User size={14} className="text-gray-500" />
                             <span className="font-semibold w-24">Buyer:</span>
                             <button onClick={(e) => { e.stopPropagation(); onViewCustomer(buyer.id); }} className="hover:underline text-indigo-600">
@@ -253,49 +263,49 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                             </button>
                         </div>
                     )}
-                     {isSold && (() => {
-                         const linkedInvoice = (invoices || []).find(inv => (saleVehicle.invoiceId && inv.id === saleVehicle.invoiceId) || (saleVehicle.id && inv.saleVehicleId === saleVehicle.id));
-                         const soldPrice = saleVehicle.finalSalePrice || (linkedInvoice ? getInvoiceGrossTotal(linkedInvoice, taxRates, saleVehicle) : 0) || saleVehicle.price || 0;
-                         const paymentStatus = linkedInvoice ? getInvoicePaymentStatus(linkedInvoice, soldPrice) : null;
-                         return (
-                             <div className="space-y-1.5 pt-1.5 mt-1.5 border-t border-gray-100">
-                                 <div className="flex items-center justify-between text-sm">
-                                     <span className="text-gray-500 font-medium flex items-center gap-1.5">
-                                         <Tag size={14} className="text-gray-400" /> Sold Price:
-                                     </span>
-                                     <span className="font-bold text-gray-900">{formatCurrency(soldPrice)}</span>
-                                 </div>
-                                 <div className="flex items-center justify-between text-xs">
-                                     <span className="text-gray-500 font-medium">Status:</span>
-                                     <div>
-                                         {paymentStatus?.isPaid ? (
-                                             <span className="px-2 py-0.5 rounded-full font-bold bg-green-100 text-green-800 border border-green-300">
-                                                 Paid
-                                             </span>
-                                         ) : paymentStatus?.isPartPaid ? (
-                                             <span className="px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                                 Part Paid
-                                             </span>
-                                         ) : linkedInvoice ? (
-                                             <span className="px-2 py-0.5 rounded-full font-bold bg-red-100 text-red-800 border border-red-300">
-                                                 Unpaid
-                                             </span>
-                                         ) : (
-                                             <span className="px-2 py-0.5 rounded-full font-bold bg-gray-100 text-gray-600">
-                                                 No Invoice
-                                             </span>
-                                         )}
-                                     </div>
-                                 </div>
-                                 {linkedInvoice && (
-                                     <div className="flex items-center justify-between text-[11px] text-gray-500 font-mono">
-                                         <span>Invoice:</span>
-                                         <span className="font-semibold text-indigo-700">#{linkedInvoice.id}</span>
-                                     </div>
-                                 )}
-                             </div>
-                         );
-                     })()}
+                    {isSold && (() => {
+                        const linkedInvoice = (invoices || []).find(inv => (saleVehicle.invoiceId && inv.id === saleVehicle.invoiceId) || (saleVehicle.id && inv.saleVehicleId === saleVehicle.id));
+                        const soldPrice = saleVehicle.finalSalePrice || (linkedInvoice ? getInvoiceGrossTotal(linkedInvoice, taxRates, saleVehicle) : 0) || saleVehicle.price || 0;
+                        const paymentStatus = linkedInvoice ? getInvoicePaymentStatus(linkedInvoice, soldPrice) : null;
+                        return (
+                            <div className="space-y-1.5 pt-1.5 mt-1.5 border-t border-gray-100">
+                                <div className="flex items-center justify-between text-sm">
+                                    <span className="text-gray-500 font-medium flex items-center gap-1.5">
+                                        <Tag size={14} className="text-gray-400" /> Sold Price:
+                                    </span>
+                                    <span className="font-bold text-gray-900">{formatCurrency(soldPrice)}</span>
+                                </div>
+                                <div className="flex items-center justify-between text-xs">
+                                    <span className="text-gray-500 font-medium">Status:</span>
+                                    <div>
+                                        {paymentStatus?.isPaid ? (
+                                            <span className="px-2 py-0.5 rounded-full font-bold bg-green-100 text-green-800 border border-green-300">
+                                                Paid
+                                            </span>
+                                        ) : paymentStatus?.isPartPaid ? (
+                                            <span className="px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                                Part Paid
+                                            </span>
+                                        ) : linkedInvoice ? (
+                                            <span className="px-2 py-0.5 rounded-full font-bold bg-red-100 text-red-800 border border-red-300">
+                                                Unpaid
+                                            </span>
+                                        ) : (
+                                            <span className="px-2 py-0.5 rounded-full font-bold bg-gray-100 text-gray-600">
+                                                No Invoice
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                                {linkedInvoice && (
+                                    <div className="flex items-center justify-between text-[11px] text-gray-500 font-mono">
+                                        <span>Invoice:</span>
+                                        <span className="font-semibold text-indigo-700">#{linkedInvoice.id}</span>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })()}
                     {hasActiveCharge && (
                         <div className="flex items-center gap-1.5 text-xs font-bold text-yellow-600 animate-pulse bg-yellow-100 p-2 rounded-lg mt-2">
                             <BatteryCharging size={14} /> ON CHARGE
@@ -310,25 +320,25 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                         </div>
                     ) : <div />}
                     <button className="flex items-center justify-center gap-1.5 py-2 px-4 bg-indigo-100 text-indigo-800 font-semibold rounded-lg hover:bg-indigo-200">
-                        <MoreHorizontal size={16}/> Manage Sale
+                        <MoreHorizontal size={16} /> Manage Sale
                     </button>
                 </div>
             </div>
         );
     };
-    
+
     const renderProspects = () => (
         <div>
             <div className="flex justify-between items-center">
-                 <h2 className="text-2xl font-bold text-gray-800 mb-2">Prospects ({filteredProspects.length})</h2>
-                 <div className="flex items-center gap-2">
+                <h2 className="text-2xl font-bold text-gray-800 mb-2">Prospects ({filteredProspects.length})</h2>
+                <div className="flex items-center gap-2">
                     <button onClick={onPrintProspects} className="flex items-center gap-2 py-2 px-4 bg-gray-100 text-gray-700 font-bold rounded-lg border border-gray-300 hover:bg-gray-200">
-                        <FileText size={16}/> Print Prospects Report
+                        <FileText size={16} /> Print Prospects Report
                     </button>
                     <button onClick={onAddProspect} className="flex items-center gap-2 py-2 px-4 bg-green-600 text-white font-semibold rounded-lg shadow-md hover:bg-green-700">
-                        <PlusCircle size={16}/> Add Prospect
+                        <PlusCircle size={16} /> Add Prospect
                     </button>
-                 </div>
+                </div>
             </div>
             <div className="bg-white border rounded-lg shadow-sm mt-4">
                 <table className="min-w-full text-sm">
@@ -348,7 +358,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                             const linkedSale = saleVehicles.find(sv => sv.id === prospect.linkedSaleVehicleId);
                             const linkedVehicle = linkedSale ? vehiclesById.get(linkedSale.vehicleId) : null;
                             const linkedCustomer = prospect.customerId ? customersById.get(prospect.customerId) : null;
-                            
+
                             let statusColor = 'bg-blue-100 text-blue-800';
                             if (prospect.status === 'Converted') statusColor = 'bg-green-100 text-green-800';
                             else if (prospect.status === 'Archived') statusColor = 'bg-gray-100 text-gray-700';
@@ -356,13 +366,12 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                             return (
                                 <tr key={prospect.id} className="hover:bg-gray-50">
                                     <td className="p-3 font-semibold">{prospect.name}</td>
-                                    <td className="p-3">{prospect.phone}<br/>{prospect.email}</td>
+                                    <td className="p-3">{prospect.phone}<br />{prospect.email}</td>
                                     <td className="p-3 text-center">
-                                        <div className={`inline-block px-2 py-1 rounded font-bold text-xs ${
-                                            (prospect.prospectingScore || 0) >= 70 ? 'bg-green-100 text-green-800' : 
-                                            (prospect.prospectingScore || 0) >= 40 ? 'bg-orange-100 text-orange-800' : 
-                                            'bg-gray-100 text-gray-600'
-                                        }`}>
+                                        <div className={`inline-block px-2 py-1 rounded font-bold text-xs ${(prospect.prospectingScore || 0) >= 70 ? 'bg-green-100 text-green-800' :
+                                            (prospect.prospectingScore || 0) >= 40 ? 'bg-orange-100 text-orange-800' :
+                                                'bg-gray-100 text-gray-600'
+                                            }`}>
                                             {prospect.prospectingScore || 0}%
                                         </div>
                                     </td>
@@ -381,14 +390,14 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                                             <span className={`px-2 py-0.5 text-xs font-semibold rounded-full self-start ${statusColor}`}>{prospect.status}</span>
                                             {linkedCustomer && (
                                                 <button onClick={() => onViewCustomer(linkedCustomer.id)} className="text-xs text-indigo-600 hover:underline text-left flex items-center gap-1">
-                                                    <UserCheck size={14}/> {getCustomerDisplayName(linkedCustomer)}
+                                                    <UserCheck size={14} /> {getCustomerDisplayName(linkedCustomer)}
                                                 </button>
                                             )}
                                         </div>
                                     </td>
                                     <td className="p-3 align-top">
                                         <button onClick={() => onEditProspect(prospect)} className="p-1.5 text-indigo-600 hover:bg-indigo-100 rounded-full">
-                                            <Edit size={16}/>
+                                            <Edit size={16} />
                                         </button>
                                     </td>
                                 </tr>
@@ -396,7 +405,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                         })}
                     </tbody>
                 </table>
-                 {filteredProspects.length === 0 && <p className="text-center p-8 text-gray-500">No prospects found.</p>}
+                {filteredProspects.length === 0 && <p className="text-center p-8 text-gray-500">No prospects found.</p>}
             </div>
         </div>
     );
@@ -407,9 +416,9 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                 <h2 className="text-2xl font-bold text-gray-800">
                     {categoryFilter === 'motorcycle' ? 'Motorcycle Sales' : categoryFilter === 'car' ? 'Car Sales' : 'Vehicle Sales'}
                 </h2>
-                 <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16}/>
-                    <input 
+                <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+                    <input
                         value={searchTerm}
                         onChange={e => setSearchTerm(e.target.value)}
                         placeholder="Search sales & prospects..."
@@ -417,19 +426,19 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                     />
                     {searchTerm && (
                         <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                            <X size={16}/>
+                            <X size={16} />
                         </button>
                     )}
                 </div>
-                 <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2">
                     <button onClick={() => setBrochureModalState({ isOpen: true, prospect: null })} className="flex items-center gap-2 py-2 px-4 bg-white text-indigo-700 border border-indigo-200 font-semibold rounded-lg shadow-xs hover:bg-indigo-50 cursor-pointer">
-                        <BookOpen size={16}/> Brochures
+                        <BookOpen size={16} /> Brochures
                     </button>
                     <button onClick={onGenerateReport} className="flex items-center gap-2 py-2 px-4 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:bg-gray-700">
-                        <FileText size={16}/> Generate Sales Report
+                        <FileText size={16} /> Generate Sales Report
                     </button>
                     <button onClick={onAddSaleVehicle} className="flex items-center gap-2 py-2 px-4 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700">
-                        <PlusCircle size={16}/> Add Vehicle for Sale
+                        <PlusCircle size={16} /> Add Vehicle for Sale
                     </button>
                 </div>
             </header>
@@ -466,9 +475,8 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                                 key={cat}
                                 type="button"
                                 onClick={() => setCategoryFilter(cat)}
-                                className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                                    categoryFilter === cat ? 'bg-white text-indigo-700 shadow-xs' : 'text-gray-600'
-                                }`}
+                                className={`px-2.5 py-1 rounded-md transition cursor-pointer ${categoryFilter === cat ? 'bg-white text-indigo-700 shadow-xs' : 'text-gray-600'
+                                    }`}
                             >
                                 {cat === 'all' ? 'All Types' : cat === 'car' ? 'Cars' : 'Motorcycles'}
                             </button>
@@ -538,13 +546,12 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                                                 {tr.vehicleLabel} {tr.registration ? `(${tr.registration})` : ''}
                                             </div>
                                         </div>
-                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
-                                            tr.status === 'Checked Out'
-                                                ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
-                                                : tr.status === 'Returned'
-                                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                                                    : 'bg-amber-100 text-amber-800 border-amber-200'
-                                        }`}>
+                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${tr.status === 'Checked Out'
+                                            ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
+                                            : tr.status === 'Returned'
+                                                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                                : 'bg-amber-100 text-amber-800 border-amber-200'
+                                            }`}>
                                             {tr.status}
                                         </span>
                                     </div>
@@ -564,6 +571,13 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                             ))}
                         </div>
                     )}
+
+                    <TestRideCalendar
+                        bookings={filteredTestRides}
+                        isMotorcycle={categoryFilter === 'motorcycle'}
+                        onSelectBooking={(tr) => setTestRideModalState({ isOpen: true, booking: tr, prospect: null })}
+                        onCreateAtSlot={(dateStr, timeStr) => setTestRideModalState({ isOpen: true, booking: null, prospect: null, initialDate: dateStr, initialTime: timeStr })}
+                    />
                 </div>
             )}
 
@@ -579,9 +593,9 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                             )}
                         </div>
                     </div>
-                     <div>
+                    <div>
                         <h2 className="text-2xl font-bold text-gray-800 mb-2">Sold ({soldVehicles.length})</h2>
-                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                             {soldVehicles.length > 0 ? (
                                 soldVehicles.map(renderVehicleCard)
                             ) : (
@@ -591,7 +605,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                     </div>
                 </>
             )}
-            
+
             {activeTab === 'prospects' && renderProspects()}
 
             <SalesBrochureModal
@@ -609,6 +623,8 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                 prospect={testRideModalState.prospect}
                 entity={businessEntities.find(e => e.id === (testRideModalState.prospect?.entityId || (salesEntityFilter !== 'all' ? salesEntityFilter : entity?.id))) || entity}
                 defaultCategory={categoryFilter === 'car' ? 'car' : 'motorcycle'}
+                initialDate={testRideModalState.initialDate}
+                initialTime={testRideModalState.initialTime}
                 saleVehicles={saleVehicles}
                 vehicles={vehicles}
                 onSaved={(list, saved) => {

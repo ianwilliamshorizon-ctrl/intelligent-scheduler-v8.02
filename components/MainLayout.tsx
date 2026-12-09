@@ -83,12 +83,36 @@ const MainLayout: React.FC<{
         { id: 'absence', label: 'Absence', icon: CalendarDays },
     ];
 
+    const activeEntityObj = allWorkshops.find(e => e.id === selectedEntityId);
+    const isMotorcycleEntity = Boolean(
+        activeEntityObj &&
+        selectedEntityId !== 'all' &&
+        (activeEntityObj.dealershipAssetType === 'motorcycle' ||
+            (activeEntityObj.name || '').toLowerCase().includes('motor') ||
+            (activeEntityObj.name || '').toLowerCase().includes('bike'))
+    );
+
+    useEffect(() => {
+        if (!selectedEntityId || selectedEntityId === 'all') return;
+        if (isMotorcycleEntity && currentView === 'sales') {
+            setCurrentView('motorcycleSales');
+        } else if (!isMotorcycleEntity && currentView === 'motorcycleSales') {
+            setCurrentView('sales');
+        }
+    }, [selectedEntityId, isMotorcycleEntity, currentView, setCurrentView]);
+
     const userRoleDef = roles.find(r => r.name === currentUser.role);
     const isSuperAdminUser = currentUser.role === 'Super Admin' || Boolean(currentUser.isSuperAdmin) || Boolean(userRoleDef?.managedDataPermissions?.isSuperAdmin);
     const allowedViews = currentUser.allowedViews || userRoleDef?.defaultAllowedViews || [];
-    const visibleNavItems = navItems.filter(item =>
-        (isSuperAdminUser || allowedViews.includes(item.id as T.ViewType)) && isFeatureEnabled(item.id, platformFeatures)
-    );
+    const visibleNavItems = navItems.filter(item => {
+        if (!(isSuperAdminUser || allowedViews.includes(item.id as T.ViewType))) return false;
+        if (!isFeatureEnabled(item.id, platformFeatures)) return false;
+        if (selectedEntityId && selectedEntityId !== 'all') {
+            if (isMotorcycleEntity && item.id === 'sales') return false;
+            if (!isMotorcycleEntity && item.id === 'motorcycleSales') return false;
+        }
+        return true;
+    });
 
     return (
         <div className={`flex h-screen bg-gray-100 print:bg-white font-sans text-gray-900 overflow-hidden ${isAppSpacing ? 'app-spacing-mode' : ''}`}>

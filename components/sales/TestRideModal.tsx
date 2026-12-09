@@ -40,6 +40,8 @@ interface TestRideModalProps {
     prospect?: Prospect | null;
     entity?: BusinessEntity | null;
     defaultCategory?: 'car' | 'motorcycle';
+    initialDate?: string;
+    initialTime?: string;
     saleVehicles: SaleVehicle[];
     vehicles: Vehicle[];
     onSaved: (bookings: TestRideBooking[], savedBooking: TestRideBooking) => void;
@@ -52,6 +54,8 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
     prospect,
     entity,
     defaultCategory = 'motorcycle',
+    initialDate,
+    initialTime,
     saleVehicles,
     vehicles,
     onSaved,
@@ -68,7 +72,7 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
         scheduledTime: '10:00',
         durationMinutes: 45,
         status: 'Booked',
-        insuranceExcessAmount: 1000,
+        insuranceExcessAmount: entity?.defaultTestDriveExcess || 1000,
         waiverAccepted: false,
         createdAt: new Date().toISOString(),
     }));
@@ -109,16 +113,16 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                     : (prospect?.desiredVehicle || ''),
                 registration: linkedVeh?.registration || linkedSale?.registration || '',
                 vin: linkedVeh?.vin || linkedSale?.vin || '',
-                scheduledDate: new Date().toISOString().split('T')[0],
-                scheduledTime: '10:00',
+                scheduledDate: initialDate || new Date().toISOString().split('T')[0],
+                scheduledTime: initialTime || '10:00',
                 durationMinutes: 45,
                 status: 'Booked',
-                insuranceExcessAmount: linkedSale?.insuranceExcessAmount || 1000,
+                insuranceExcessAmount: linkedSale?.insuranceExcessAmount || entity?.defaultTestDriveExcess || 1000,
                 waiverAccepted: false,
                 createdAt: new Date().toISOString(),
             });
         }
-    }, [isOpen, booking, prospect, entity, defaultCategory, saleVehicles, vehiclesById]);
+    }, [isOpen, booking, prospect, entity, defaultCategory, initialDate, initialTime, saleVehicles, vehiclesById]);
 
     if (!isOpen) return null;
 
@@ -264,13 +268,16 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                     INSURANCE EXCESS &amp; DAMAGE LIABILITY: By signing this agreement, you accept full financial liability for any accidental damage, theft, or loss up to the insurance excess of ${formatCurrency(b.insuranceExcessAmount)}, plus any repair fees not covered by insurance due to negligence or breach of terms.
                 </div>
 
-                <ol class="terms">
-                    <li>I confirm I hold a full, valid UK/EU driving licence for the vehicle/motorcycle category being operated and have disclosed any endorsements or disqualifications.</li>
-                    <li>I accept responsibility for all road traffic offences, speeding fines, parking charges, and congestion/toll fees incurred during the test period.</li>
-                    <li>For motorcycles, I confirm I am wearing an approved safety helmet and appropriate protective riding gear.</li>
-                    <li>I will return the vehicle by the agreed time in the same condition as handed over (notes: ${b.conditionNotesOut || 'Clean / undamaged'}).</li>
-                    <li><strong>UK GDPR Notice:</strong> Driving licence photographs and DVLA check codes are held solely for insurance &amp; fraud verification and are automatically purged 14 days after return.</li>
-                </ol>
+                ${entity?.testDriveWaiverTerms?.trim()
+                    ? `<div class="terms" style="white-space:pre-line;margin-bottom:12px;">${entity.testDriveWaiverTerms}</div>`
+                    : `<ol class="terms">
+                        <li>I confirm I hold a full, valid UK/EU driving licence for the vehicle/motorcycle category being operated and have disclosed any endorsements or disqualifications.</li>
+                        <li>I accept responsibility for all road traffic offences, speeding fines, parking charges, and congestion/toll fees incurred during the test period.</li>
+                        <li>For motorcycles, I confirm I am wearing an approved safety helmet and appropriate protective riding gear.</li>
+                        <li>I will return the vehicle by the agreed time in the same condition as handed over (notes: ${b.conditionNotesOut || 'Clean / undamaged'}).</li>
+                        <li><strong>UK GDPR Notice:</strong> Driving licence photographs and DVLA check codes are held solely for insurance &amp; fraud verification and are automatically purged 14 days after return.</li>
+                    </ol>`
+                }
 
                 <div class="sig-box">
                     <div style="font-size:12px;color:#475569;margin-bottom:6px;">

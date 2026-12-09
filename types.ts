@@ -785,6 +785,8 @@ export interface BusinessEntity {
     rentalTermsAndConditions?: string;
     sorTermsAndConditions?: string;
     storageTermsAndConditions?: string;
+    testDriveWaiverTerms?: string;
+    defaultTestDriveExcess?: number;
     
     workingHours?: WorkingHoursConfig;
     layoutSettings?: DocumentLayoutSettings;

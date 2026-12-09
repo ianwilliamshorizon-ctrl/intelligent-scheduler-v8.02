@@ -388,6 +388,18 @@ const EntityFormModal: React.FC<EntityFormModalProps> = ({ isOpen, onClose, onSa
                                 <EntityFormTextarea label="Courtesy Car Agreement Terms" name="courtesyCarTermsAndConditions" value={formData.courtesyCarTermsAndConditions || ''} onChange={handleChange} rows={4} />
                                 <EntityFormTextarea label="Rental Vehicle Agreement Terms" name="rentalTermsAndConditions" value={formData.rentalTermsAndConditions || ''} onChange={handleChange} rows={4} />
                                 <EntityFormTextarea label="Sale or Return (SOR) Contract Terms" name="sorTermsAndConditions" value={formData.sorTermsAndConditions || ''} onChange={handleChange} rows={4} />
+                                <EntityFormTextarea label="Test Drive / Ride Liability & Waiver Terms" name="testDriveWaiverTerms" value={formData.testDriveWaiverTerms || ''} onChange={handleChange} rows={4} placeholder="Custom clauses for Test Drive / Test Ride waivers (optional — defaults to standard UK licence, excess & penalty terms)." />
+                                <div>
+                                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Default Test Drive / Ride Insurance Excess (£)</label>
+                                    <input
+                                        type="number"
+                                        name="defaultTestDriveExcess"
+                                        value={formData.defaultTestDriveExcess ?? ''}
+                                        onChange={e => setFormData(p => ({ ...p, defaultTestDriveExcess: e.target.value ? parseFloat(e.target.value) : undefined }))}
+                                        placeholder="1000"
+                                        className="w-48 p-2.5 border border-slate-300 rounded-lg text-sm font-bold"
+                                    />
+                                </div>
                             </div>
                         </div>
                     )}
