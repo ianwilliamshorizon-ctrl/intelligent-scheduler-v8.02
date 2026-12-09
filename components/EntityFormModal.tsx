@@ -188,8 +188,7 @@ const EntityFormModal: React.FC<EntityFormModalProps> = ({ isOpen, onClose, onSa
     const tabs = [
         { id: 'core', label: 'Entity & Finance', icon: Building2 },
         { id: 'workshop', label: 'Workshop Operations', icon: Clock },
-        { id: 'terms', label: 'Terms of Business', icon: Settings },
-        { id: 'documents', label: 'Document Layouts', icon: Layout },
+        { id: 'documents', label: 'Forms & Contracts Builder', icon: Layout },
     ];
 
     return (
@@ -366,45 +365,7 @@ const EntityFormModal: React.FC<EntityFormModalProps> = ({ isOpen, onClose, onSa
                         </div>
                     )}
 
-                    {/* Tab 3: Terms of Business & Contracts */}
-                    {activeTab === 'terms' && (
-                        <div className="space-y-6 animate-fade-in">
-                            <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-xl">
-                                <h4 className="text-xs font-black uppercase tracking-wider text-indigo-950">Terms of Business & Handover Disclaimers</h4>
-                                <p className="text-[11px] text-indigo-700 mt-0.5">
-                                    These terms automatically populate the Authorisation & Signatures block on your Job Cards, Invoices, and Agreements.
-                                </p>
-                            </div>
-                            <div className="grid grid-cols-1 gap-6">
-                                <EntityFormTextarea 
-                                    label="Workshop Job Card & Invoice Terms of Business" 
-                                    name="termsAndConditions" 
-                                    value={formData.termsAndConditions || ''} 
-                                    onChange={handleChange} 
-                                    rows={4} 
-                                    placeholder="I hereby authorize the repair work and acknowledge receipt of vehicle in satisfactory condition. All parts replaced remain the property of the workshop until invoice is paid in full."
-                                />
-                                <EntityFormTextarea label="Storage Terms & Conditions" name="storageTermsAndConditions" value={formData.storageTermsAndConditions || ''} onChange={handleChange} rows={4} />
-                                <EntityFormTextarea label="Courtesy Car Agreement Terms" name="courtesyCarTermsAndConditions" value={formData.courtesyCarTermsAndConditions || ''} onChange={handleChange} rows={4} />
-                                <EntityFormTextarea label="Rental Vehicle Agreement Terms" name="rentalTermsAndConditions" value={formData.rentalTermsAndConditions || ''} onChange={handleChange} rows={4} />
-                                <EntityFormTextarea label="Sale or Return (SOR) Contract Terms" name="sorTermsAndConditions" value={formData.sorTermsAndConditions || ''} onChange={handleChange} rows={4} />
-                                <EntityFormTextarea label="Test Drive / Ride Liability & Waiver Terms" name="testDriveWaiverTerms" value={formData.testDriveWaiverTerms || ''} onChange={handleChange} rows={4} placeholder="Custom clauses for Test Drive / Test Ride waivers (optional — defaults to standard UK licence, excess & penalty terms)." />
-                                <div>
-                                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Default Test Drive / Ride Insurance Excess (£)</label>
-                                    <input
-                                        type="number"
-                                        name="defaultTestDriveExcess"
-                                        value={formData.defaultTestDriveExcess ?? ''}
-                                        onChange={e => setFormData(p => ({ ...p, defaultTestDriveExcess: e.target.value ? parseFloat(e.target.value) : undefined }))}
-                                        placeholder="1000"
-                                        className="w-48 p-2.5 border border-slate-300 rounded-lg text-sm font-bold"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Tab 4: Document Layout Form Builder */}
+                    {/* Tab 3: Forms & Contracts Builder (Layouts + Process Contracts & Waivers) */}
                     {activeTab === 'documents' && (
                         <div className="space-y-6 animate-fade-in">
                             <div className="p-5 bg-gradient-to-r from-indigo-50 via-purple-50 to-indigo-50 border border-indigo-200 rounded-2xl space-y-2">
@@ -517,6 +478,46 @@ const EntityFormModal: React.FC<EntityFormModalProps> = ({ isOpen, onClose, onSa
                                             </label>
                                         );
                                     })}
+                                </div>
+                            </div>
+
+                            {/* Process Forms, Contracts & Waiver Terms */}
+                            <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-5">
+                                <div>
+                                    <h4 className="font-black text-slate-900 uppercase text-xs tracking-tight flex items-center gap-2">
+                                        <FileText size={16} className="text-indigo-600" />
+                                        Process Forms, Contracts &amp; Waiver Terms
+                                    </h4>
+                                    <p className="text-[11px] text-slate-500 mt-0.5">
+                                        Maintain wording, legal clauses, and default excess values for all customer-facing process forms and contracts.
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-5">
+                                    <EntityFormTextarea 
+                                        label="Workshop Job Card & Invoice Terms of Business" 
+                                        name="termsAndConditions" 
+                                        value={formData.termsAndConditions || ''} 
+                                        onChange={handleChange} 
+                                        rows={3} 
+                                        placeholder="I hereby authorize the repair work and acknowledge receipt of vehicle in satisfactory condition. All parts replaced remain the property of the workshop until invoice is paid in full."
+                                    />
+                                    <EntityFormTextarea label="Sale or Return (SOR) & Vehicle Order Contract Terms" name="sorTermsAndConditions" value={formData.sorTermsAndConditions || ''} onChange={handleChange} rows={3} />
+                                    <EntityFormTextarea label="Test Drive / Ride Liability & Waiver Terms" name="testDriveWaiverTerms" value={formData.testDriveWaiverTerms || ''} onChange={handleChange} rows={3} placeholder="Custom clauses for Test Drive / Test Ride waivers (optional — defaults to standard UK licence, excess & penalty terms)." />
+                                    <div>
+                                        <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Default Test Drive / Ride Insurance Excess (£)</label>
+                                        <input
+                                            type="number"
+                                            name="defaultTestDriveExcess"
+                                            value={formData.defaultTestDriveExcess ?? ''}
+                                            onChange={e => setFormData(p => ({ ...p, defaultTestDriveExcess: e.target.value ? parseFloat(e.target.value) : undefined }))}
+                                            placeholder="1000"
+                                            className="w-48 p-2.5 border border-slate-300 rounded-lg text-sm font-bold"
+                                        />
+                                    </div>
+                                    <EntityFormTextarea label="Storage Terms & Conditions" name="storageTermsAndConditions" value={formData.storageTermsAndConditions || ''} onChange={handleChange} rows={3} />
+                                    <EntityFormTextarea label="Courtesy Car Agreement Terms" name="courtesyCarTermsAndConditions" value={formData.courtesyCarTermsAndConditions || ''} onChange={handleChange} rows={3} />
+                                    <EntityFormTextarea label="Rental Vehicle Agreement Terms" name="rentalTermsAndConditions" value={formData.rentalTermsAndConditions || ''} onChange={handleChange} rows={3} />
                                 </div>
                             </div>
 

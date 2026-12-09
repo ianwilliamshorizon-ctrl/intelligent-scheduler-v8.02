@@ -43,11 +43,11 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
 
     useEffect(() => {
         if (selectedEntityId && selectedEntityId !== 'all') {
-            setSalesEntityFilter(selectedEntityId);
             const selectedEnt = businessEntities.find(e => e.id === selectedEntityId);
             const entName = (selectedEnt?.name || '').toLowerCase();
             const isMotoEnt = selectedEnt?.dealershipAssetType === 'motorcycle' || entName.includes('motor') || entName.includes('bike');
             setCategoryFilter(isMotoEnt ? 'motorcycle' : 'car');
+            setSalesEntityFilter(isMotoEnt ? selectedEntityId : 'all');
             return;
         }
 
@@ -58,12 +58,6 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                 return e.dealershipAssetType === 'motorcycle' || n.includes('motor') || n.includes('bike');
             });
             setSalesEntityFilter(motoEnt ? motoEnt.id : 'all');
-        } else if (defaultCategory === 'car') {
-            const carEnt = businessEntities.find(e => {
-                const n = (e.name || '').toLowerCase();
-                return e.dealershipAssetType === 'car' || (n.includes('car') && n.includes('sale'));
-            });
-            setSalesEntityFilter(carEnt ? carEnt.id : 'all');
         } else {
             setSalesEntityFilter('all');
         }
@@ -71,16 +65,27 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
 
     const vehiclesById = useMemo(() => new Map(vehicles.map(v => [v.id, v])), [vehicles]);
     const customersById = useMemo(() => new Map(customers.map(c => [c.id, c])), [customers]);
+    const motorcycleEntityIds = useMemo(() => {
+        return new Set(
+            businessEntities
+                .filter(e => {
+                    const n = (e.name || '').toLowerCase();
+                    return e.dealershipAssetType === 'motorcycle' || n.includes('motor') || n.includes('bike');
+                })
+                .map(e => e.id)
+        );
+    }, [businessEntities]);
 
     const lowerSearch = searchTerm.toLowerCase();
 
     const entityScopedSaleVehicles = useMemo(() => {
         return saleVehicles.filter(sv => {
+            const inferredCat = sv.assetCategory || (sv.entityId && motorcycleEntityIds.has(sv.entityId) ? 'motorcycle' : 'car');
+            if (categoryFilter !== 'all' && inferredCat !== categoryFilter) return false;
             if (salesEntityFilter !== 'all' && sv.entityId && sv.entityId !== salesEntityFilter) return false;
-            if (categoryFilter !== 'all' && (sv.assetCategory || 'car') !== categoryFilter) return false;
             return true;
         });
-    }, [saleVehicles, salesEntityFilter, categoryFilter]);
+    }, [saleVehicles, salesEntityFilter, categoryFilter, motorcycleEntityIds]);
 
     const filteredSaleVehicles = useMemo(() => {
         if (!searchTerm.trim() || activeTab !== 'forSale') return entityScopedSaleVehicles;
@@ -100,11 +105,12 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
 
     const entityScopedProspects = useMemo(() => {
         return prospects.filter(p => {
+            const inferredCat = p.assetCategory || (p.entityId && motorcycleEntityIds.has(p.entityId) ? 'motorcycle' : 'car');
+            if (categoryFilter !== 'all' && inferredCat !== categoryFilter) return false;
             if (salesEntityFilter !== 'all' && p.entityId && p.entityId !== salesEntityFilter) return false;
-            if (categoryFilter !== 'all' && (p.assetCategory || 'car') !== categoryFilter) return false;
             return true;
         });
-    }, [prospects, salesEntityFilter, categoryFilter]);
+    }, [prospects, salesEntityFilter, categoryFilter, motorcycleEntityIds]);
 
     const filteredProspects = useMemo(() => {
         if (!searchTerm.trim()) return entityScopedProspects;
@@ -457,31 +463,41 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                     <button onClick={() => setActiveTab('prospects')} className={`px-4 py-2 text-sm font-semibold rounded-lg transition ${activeTab === 'prospects' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}>Prospects Table ({filteredProspects.length})</button>
                 </div>
 
-                {/* Multi-Entity & Asset Category Filter (Car Sales vs Motorcycle Sales) */}
+                {/* Division-Scoped Entity Filter (Cars never see Motorcycles; Motorcycles never see Cars) */}
                 <div className="flex flex-wrap items-center gap-2">
                     <select
                         value={salesEntityFilter}
                         onChange={(e) => setSalesEntityFilter(e.target.value)}
                         className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-bold text-gray-700"
                     >
-                        <option value="all">All Sales Entities</option>
-                        {businessEntities.map(ent => (
-                            <option key={ent.id} value={ent.id}>{ent.name}</option>
-                        ))}
+                        <option value="all">
+                            {categoryFilter === 'motorcycle' ? 'All Motorcycle Entities' : categoryFilter === 'car' ? 'All Car Sales Entities' : 'All Sales Entities'}
+                        </option>
+                        {businessEntities
+                            .filter(ent => {
+                                if (categoryFilter === 'motorcycle') return motorcycleEntityIds.has(ent.id);
+                                if (categoryFilter === 'car') return !motorcycleEntityIds.has(ent.id);
+                                return true;
+                            })
+                            .map(ent => (
+                                <option key={ent.id} value={ent.id}>{ent.name}</option>
+                            ))}
                     </select>
-                    <div className="flex bg-gray-200 p-0.5 rounded-lg text-xs font-bold">
-                        {(['all', 'car', 'motorcycle'] as const).map(cat => (
-                            <button
-                                key={cat}
-                                type="button"
-                                onClick={() => setCategoryFilter(cat)}
-                                className={`px-2.5 py-1 rounded-md transition cursor-pointer ${categoryFilter === cat ? 'bg-white text-indigo-700 shadow-xs' : 'text-gray-600'
-                                    }`}
-                            >
-                                {cat === 'all' ? 'All Types' : cat === 'car' ? 'Cars' : 'Motorcycles'}
-                            </button>
-                        ))}
-                    </div>
+                    {defaultCategory === 'all' && (
+                        <div className="flex bg-gray-200 p-0.5 rounded-lg text-xs font-bold">
+                            {(['all', 'car', 'motorcycle'] as const).map(cat => (
+                                <button
+                                    key={cat}
+                                    type="button"
+                                    onClick={() => setCategoryFilter(cat)}
+                                    className={`px-2.5 py-1 rounded-md transition cursor-pointer ${categoryFilter === cat ? 'bg-white text-indigo-700 shadow-xs' : 'text-gray-600'
+                                        }`}
+                                >
+                                    {cat === 'all' ? 'All Types' : cat === 'car' ? 'Cars' : 'Motorcycles'}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -623,6 +639,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                 prospect={testRideModalState.prospect}
                 entity={businessEntities.find(e => e.id === (testRideModalState.prospect?.entityId || (salesEntityFilter !== 'all' ? salesEntityFilter : entity?.id))) || entity}
                 defaultCategory={categoryFilter === 'car' ? 'car' : 'motorcycle'}
+                lockCategory={categoryFilter !== 'all'}
                 initialDate={testRideModalState.initialDate}
                 initialTime={testRideModalState.initialTime}
                 saleVehicles={saleVehicles}

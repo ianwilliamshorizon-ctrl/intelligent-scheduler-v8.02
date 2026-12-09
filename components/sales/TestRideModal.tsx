@@ -40,6 +40,7 @@ interface TestRideModalProps {
     prospect?: Prospect | null;
     entity?: BusinessEntity | null;
     defaultCategory?: 'car' | 'motorcycle';
+    lockCategory?: boolean;
     initialDate?: string;
     initialTime?: string;
     saleVehicles: SaleVehicle[];
@@ -54,6 +55,7 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
     prospect,
     entity,
     defaultCategory = 'motorcycle',
+    lockCategory = false,
     initialDate,
     initialTime,
     saleVehicles,
@@ -417,7 +419,8 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                             <select
                                 value={form.assetCategory}
                                 onChange={e => setForm(p => ({ ...p, assetCategory: e.target.value as any }))}
-                                className="w-full p-2 border rounded-lg bg-white text-xs font-bold"
+                                disabled={lockCategory}
+                                className="w-full p-2 border rounded-lg bg-white text-xs font-bold disabled:bg-slate-100 disabled:text-slate-600"
                             >
                                 <option value="motorcycle">Motorcycle Test Ride</option>
                                 <option value="car">Car Test Drive</option>

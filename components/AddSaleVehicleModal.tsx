@@ -266,22 +266,25 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                                     Brand New / Unregistered Stock (No Reg Plate Yet)?
                                 </p>
                                 <div className="flex flex-wrap items-center justify-center gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => handleStartUnregistered('motorcycle')}
-                                        className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold rounded-lg text-xs transition cursor-pointer"
-                                    >
-                                        <Bike size={16} />
-                                        <span>New Unregistered Motorcycle</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleStartUnregistered('car')}
-                                        className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold rounded-lg text-xs transition cursor-pointer"
-                                    >
-                                        <PlusCircle size={16} />
-                                        <span>New Unregistered Car</span>
-                                    </button>
+                                    {defaultIsMoto ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleStartUnregistered('motorcycle')}
+                                            className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold rounded-lg text-xs transition cursor-pointer"
+                                        >
+                                            <Bike size={16} />
+                                            <span>New Unregistered Motorcycle</span>
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleStartUnregistered('car')}
+                                            className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold rounded-lg text-xs transition cursor-pointer"
+                                        >
+                                            <PlusCircle size={16} />
+                                            <span>New Unregistered Car</span>
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         </div>
