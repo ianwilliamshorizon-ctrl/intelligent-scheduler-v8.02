@@ -318,7 +318,7 @@ const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision
     ];
 
     const allowedActions = quickActions.filter(action => 
-        currentUser.role === 'Admin' || effectiveAllowedViews.includes(action.id)
+        currentUser.role === 'Admin' || currentUser.role === 'Super Admin' || Boolean(currentUser.isSuperAdmin) || effectiveAllowedViews.includes(action.id)
     );
 
     return (

@@ -66,7 +66,7 @@ export const AllocatedJobCard: React.FC<{
     const { roles } = useApp();
     const userRoleObj = roles.find(r => r.name === currentUser.role);
     const baseRole = userRoleObj ? userRoleObj.baseRole : currentUser.role;
-    const isAdminOrDispatcher = ['Admin', 'Dispatcher', 'Director', 'Manager'].includes(baseRole) || ['Admin', 'Dispatcher', 'Director', 'Manager'].includes(currentUser.role);
+    const isAdminOrDispatcher = ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager'].includes(baseRole) || ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager'].includes(currentUser.role);
     const canDrag = isAdminOrDispatcher;
     const canUnschedule = isAdminOrDispatcher;
     const canStartOrPause = (currentUser.role === 'Engineer' && engineer?.id === currentUser.engineerId) || isAdminOrDispatcher;

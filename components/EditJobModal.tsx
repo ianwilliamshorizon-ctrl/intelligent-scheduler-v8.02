@@ -376,7 +376,7 @@ const EditJobModal: React.FC<EditJobModalProps> = ({
 
     const canViewPricing = useMemo(() => {
         if (!currentUser) return false;
-        return ['Admin', 'Director', 'Sales'].includes(currentUser.role);
+        return ['Super Admin', 'Admin', 'Director', 'Sales'].includes(currentUser.role) || Boolean(currentUser.isSuperAdmin);
     }, [currentUser]);
 
     const taxRatesMap = useMemo(() => new Map(safeTaxRates.map(t => [t.id, t])), [safeTaxRates]);

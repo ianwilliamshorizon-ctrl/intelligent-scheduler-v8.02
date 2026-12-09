@@ -324,7 +324,7 @@ const MainLayout: React.FC<{
                             <LogOut size={18} />
                         </button>
 
-                        {currentUser.role === 'Admin' && (
+                        {(currentUser.role === 'Admin' || currentUser.role === 'Super Admin' || Boolean(currentUser.isSuperAdmin)) && (
                             <button 
                                 onClick={onOpenManagement} 
                                 data-action="management"

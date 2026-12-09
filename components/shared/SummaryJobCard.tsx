@@ -37,8 +37,8 @@ export const SummaryJobCard: React.FC<SummaryJobCardProps> = (props) => {
     const baseRole = userRoleObj ? userRoleObj.baseRole : currentUser.role;
 
     const canControl = (segment: any) => {
-        const isAdminOrManagement = ['Admin', 'Dispatcher', 'Director', 'Manager', 'Sales', 'Garage Concierge'].includes(baseRole) ||
-                                   ['Admin', 'Dispatcher', 'Director', 'Manager', 'Sales', 'Garage Concierge'].includes(currentUser.role);
+        const isAdminOrManagement = ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager', 'Sales', 'Garage Concierge'].includes(baseRole) ||
+                                   ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager', 'Sales', 'Garage Concierge'].includes(currentUser.role);
         if (isAdminOrManagement) return true;
         if (currentUser.role === 'Engineer') {
             return !!segment.engineerId && segment.engineerId === currentUser.engineerId;

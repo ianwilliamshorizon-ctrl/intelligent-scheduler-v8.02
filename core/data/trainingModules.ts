@@ -850,7 +850,7 @@ export const TRAINING_MODULES: TrainingModule[] = [
 
 export const getRequiredModulesForUser = (user?: User | null): TrainingModule[] => {
     if (!user) return [];
-    if (user.role === 'Admin') return TRAINING_MODULES;
+    if (user.role === 'Admin' || user.role === 'Super Admin' || user.isSuperAdmin) return TRAINING_MODULES;
 
     return TRAINING_MODULES.filter(mod => {
         const roleMatch = mod.requiredRoles.includes(user.role);

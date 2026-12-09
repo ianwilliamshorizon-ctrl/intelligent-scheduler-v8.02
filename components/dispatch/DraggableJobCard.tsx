@@ -37,7 +37,7 @@ export const DraggableJobCard: React.FC<{
     const { roles } = useApp();
     const userRoleObj = roles.find(r => r.name === currentUser.role);
     const baseRole = userRoleObj ? userRoleObj.baseRole : currentUser.role;
-    const canDrag = ['Admin', 'Dispatcher', 'Director', 'Manager'].includes(baseRole) || ['Admin', 'Dispatcher', 'Director', 'Manager'].includes(currentUser.role);
+    const canDrag = ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager'].includes(baseRole) || ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager'].includes(currentUser.role);
     const segmentToDrag = unallocatedSegments[0];
     const segmentToDragId = segmentToDrag.segmentId || segmentToDrag.id || '';
     const { partsStatus, vehicleStatus } = job;

@@ -245,7 +245,7 @@ const ManagementModal: React.FC<ManagementModalProps> = ({
                         <Lock size={48} className="mx-auto text-gray-400" />
                         <h3 className="mt-2 text-lg font-medium text-gray-900">Access Denied</h3>
                         <p className="mt-1 text-sm text-gray-500">You do not have permission to view any management sections.</p>
-                        {currentUser?.role === 'Admin' && (
+                        {(currentUser?.role === 'Admin' || currentUser?.role === 'Super Admin' || Boolean(currentUser?.isSuperAdmin)) && (
                              <p className="mt-2 text-sm text-gray-500">Currently viewing as: <strong>{viewAs}</strong></p>
                         )}
                     </div>

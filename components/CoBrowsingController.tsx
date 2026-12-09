@@ -28,7 +28,7 @@ interface CoBrowsingControllerProps {
 const CoBrowsingController: React.FC<CoBrowsingControllerProps> = ({ modals, setters }) => {
     const { currentUser, actualUser, setImpersonatedUser, users, currentView, setCurrentView, selectedEntityId, setSelectedEntityId } = useApp();
     const loggedInUser = actualUser || currentUser;
-    const isAdmin = loggedInUser?.role === 'Admin';
+    const isAdmin = loggedInUser?.role === 'Admin' || loggedInUser?.role === 'Super Admin' || Boolean(loggedInUser?.isSuperAdmin);
     
     // Session State
     const [mySessionId, setMySessionId] = useState<string | null>(null);

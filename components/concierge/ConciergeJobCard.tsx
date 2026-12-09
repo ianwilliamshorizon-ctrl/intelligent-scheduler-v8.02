@@ -99,8 +99,8 @@ export const ConciergeJobCard: React.FC<ConciergeJobCardProps> = (props) => {
     const associatedPOs = Array.from(new Set(allPOs.map(po => po.id))).map(id => allPOs.find(po => po.id === id) as PurchaseOrder);
     
     const canControl = (segment: JobSegment) => {
-        const isAdminOrManagement = ['Admin', 'Dispatcher', 'Director', 'Manager', 'Sales', 'Garage Concierge'].includes(baseRole) ||
-                                   ['Admin', 'Dispatcher', 'Director', 'Manager', 'Sales', 'Garage Concierge'].includes(currentUser.role);
+        const isAdminOrManagement = ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager', 'Sales', 'Garage Concierge'].includes(baseRole) ||
+                                   ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager', 'Sales', 'Garage Concierge'].includes(currentUser.role);
         if (isAdminOrManagement) return true;
         if (currentUser.role === 'Engineer') {
             return !!segment.engineerId && segment.engineerId === currentUser.engineerId;
@@ -270,7 +270,7 @@ export const ConciergeJobCard: React.FC<ConciergeJobCardProps> = (props) => {
                     )}
 
                     {/* QC Action */}
-                    {job.status === 'Pending QC' && highlightAction !== 'collect' && onQcApprove && (['Admin', 'Dispatcher', 'Director', 'Manager'].includes(baseRole) || ['Admin', 'Dispatcher', 'Director', 'Manager'].includes(currentUser.role)) && (
+                    {job.status === 'Pending QC' && highlightAction !== 'collect' && onQcApprove && (['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager'].includes(baseRole) || ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager'].includes(currentUser.role)) && (
                         <button onClick={(e) => {e.stopPropagation(); onQcApprove(job.id);}} className="text-[9px] sm:text-[10px] font-bold uppercase tracking-tight flex items-center gap-1 bg-white text-orange-600 px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg hover:bg-orange-50 border border-orange-100 shadow-xs transition-transform active:scale-95">
                             <ClipboardCheck size={10} className="sm:w-[12px] sm:h-[12px]"/> Sign-off
                         </button>
