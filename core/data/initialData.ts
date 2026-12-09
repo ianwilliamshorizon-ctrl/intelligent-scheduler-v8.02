@@ -37,7 +37,7 @@ export const SUPER_ADMIN_ROLE: Role = {
     name: 'Super Admin',
     baseRole: 'Admin',
     description: 'Full platform control including module visibility & licensing toggles.',
-    defaultAllowedViews: ['dashboard', 'directors-dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'storage', 'rentals', 'absence'],
+    defaultAllowedViews: ['dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'storage', 'rentals', 'absence'],
     managedDataPermissions: {
         isSuperAdmin: true,
         canSeeDirectorsDashboard: true,
