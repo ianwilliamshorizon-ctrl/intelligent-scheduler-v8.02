@@ -74,29 +74,36 @@ const EstimatesView: React.FC<EstimatesViewProps> = ({ onOpenEstimateModal, onVi
     const estimateStatusOptions: readonly Estimate['status'][] = ['Draft', 'Sent', 'Approved', 'Rejected', 'Converted to Job', 'Closed'];
 
     const filteredEstimates = useMemo(() => {
+        const trimmedFilter = filter.trim();
+        const hasSearchQuery = trimmedFilter.length > 0;
+        const lowerFilter = trimmedFilter.toLowerCase();
+        const normalizedRegFilter = lowerFilter.replace(/\s/g, '');
+
         return estimates.filter(estimate => {
             if (selectedEntityId !== 'all' && estimate.entityId !== selectedEntityId) {
                 return false;
             }
 
-            if (!isWithinDateRange(estimate.issueDate, startDate, endDate)) {
+            if (!hasSearchQuery && !isWithinDateRange(estimate.issueDate, startDate, endDate)) {
                 return false;
             }
 
             const vehicle = vehicleMap.get(estimate.vehicleId);
             const customer = customerMap.get(estimate.customerId);
-            const lowerFilter = filter.toLowerCase();
 
-            const matchesSearch = filter === '' ||
-                estimate.estimateNumber.toLowerCase().includes(lowerFilter) ||
-                (customer && `${customer.forename} ${customer.surname}`.toLowerCase().includes(lowerFilter)) ||
+            const matchesSearch = !hasSearchQuery ||
+                (estimate.estimateNumber || '').toLowerCase().includes(lowerFilter) ||
+                (customer && (
+                    `${customer.forename || ''} ${customer.surname || ''}`.toLowerCase().includes(lowerFilter) ||
+                    (customer.companyName || '').toLowerCase().includes(lowerFilter)
+                )) ||
                 (vehicle && (
-                    vehicle.registration.toLowerCase().replace(/\s/g, '').includes(lowerFilter.replace(/\s/g, '')) ||
-                    (vehicle.previousRegistrations || []).some(pr => pr.registration.toLowerCase().replace(/\s/g, '').includes(lowerFilter.replace(/\s/g, '')))
+                    (vehicle.registration || '').toLowerCase().replace(/\s/g, '').includes(normalizedRegFilter) ||
+                    (vehicle.previousRegistrations || []).some(pr => (pr.registration || '').toLowerCase().replace(/\s/g, '').includes(normalizedRegFilter))
                 ));
             
             const matchesStatus = statusFilter.length === 0 
-                ? estimate.status !== 'Closed'
+                ? (hasSearchQuery || estimate.status !== 'Closed')
                 : statusFilter.includes(estimate.status);
             return matchesSearch && matchesStatus;
         }).sort((a, b) => (b.issueDate || '').localeCompare(a.issueDate || '') || (b.estimateNumber || '').localeCompare(a.estimateNumber || ''));
