@@ -9,7 +9,9 @@ import {
     GripVertical,
     Search,
     Plus,
-    PhoneCall
+    PhoneCall,
+    Columns,
+    List
 } from 'lucide-react';
 import { 
     Job, 
@@ -30,6 +32,7 @@ import { calculateDailyCapacity } from './capacityUtils';
 import { DraggableJobCard } from '../DraggableJobCard';
 import { AllocatedJobCard } from '../AllocatedJobCard';
 import { SummaryJobCard } from '../../shared/SummaryJobCard';
+import { DailyExpandedVehiclesView } from './DailyExpandedVehiclesView';
 import LiveAssistant from '../../LiveAssistant';
 import { useApp } from '../../../core/state/AppContext';
 import { useData } from '../../../core/state/DataContext';
@@ -127,6 +130,7 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
 
     const [unallocatedSearch, setUnallocatedSearch] = useState('');
     const [viewMode, setViewMode] = useState<'standard' | 'summary'>('summary');
+    const [layoutMode, setLayoutMode] = useState<'bays' | 'expanded'>('bays');
     const [assistantJobId, setAssistantJobId] = useState<string | null>(null);
 
     const { currentUser, users, roles } = useApp();
@@ -296,6 +300,34 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
                             {daySummary.holidayName || 'Public Holiday'}
                         </span>
                     )}
+
+                    {/* Layout Toggle: Bay Schedule vs Expanded All-Vehicles */}
+                    <div className="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200/80">
+                        <button
+                            type="button"
+                            onClick={() => setLayoutMode('bays')}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                                layoutMode === 'bays'
+                                    ? 'bg-white text-indigo-700 shadow-xs'
+                                    : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                            <Columns size={14} />
+                            <span>Bay Schedule</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setLayoutMode('expanded')}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                                layoutMode === 'expanded'
+                                    ? 'bg-indigo-600 text-white shadow-xs'
+                                    : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                            <List size={14} />
+                            <span>Expanded View</span>
+                        </button>
+                    </div>
                 </div>
 
                 {/* Day Summary Badges */}
@@ -330,6 +362,23 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
                 </div>
             </div>
 
+            {layoutMode === 'expanded' ? (
+                <DailyExpandedVehiclesView
+                    currentDate={currentDate}
+                    dayLabel={`${daySummary.dayName}, ${daySummary.formattedDate}`}
+                    jobs={jobs}
+                    unallocatedJobs={unallocatedJobs}
+                    lifts={entityLifts}
+                    vehiclesById={vehiclesById}
+                    customersById={customersById}
+                    engineersById={engineersById}
+                    selectedEntityId={selectedEntityId}
+                    onEditJob={onEditJob}
+                    onCheckIn={onCheckIn}
+                    onOpenAssistant={handleOpenAssistant}
+                />
+            ) : (
+            <>
             {/* Status Legend */}
             <div className="bg-white p-3 rounded-xl border border-slate-200/80 mb-4 flex flex-wrap items-center justify-between gap-3 text-xs font-semibold">
                 <div className="flex flex-wrap items-center gap-4">
@@ -640,6 +689,8 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
                     </div>
                 </div>
             </div>
+            </>
+            )}
 
             {/* Live Assistant Modal */}
             <LiveAssistant 
