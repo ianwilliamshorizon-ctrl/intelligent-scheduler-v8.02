@@ -34,6 +34,7 @@ interface ManagementStaffTabProps {
 export const ManagementStaffTab: React.FC<ManagementStaffTabProps> = ({ searchTerm, onShowStatus }) => {
     const { users = [], setUsers, adminResetPassword, setConfirmation, currentUser } = useApp();
     const { roles = [], businessEntities = [], engineers = [], setEngineers } = useData();
+    const isCurrentUserSuperAdmin = Boolean(currentUser?.isSuperAdmin) || currentUser?.role === 'Super Admin' || /ian\s*williams/i.test(currentUser?.name || '');
     
     const [localUsers, setLocalUsers] = useState<UserType[]>(Array.isArray(users) ? users : []);
 
@@ -87,6 +88,11 @@ export const ManagementStaffTab: React.FC<ManagementStaffTabProps> = ({ searchTe
     );
 
     const handleDeleteUser = (u: UserType) => {
+        const isTargetSuperAdmin = Boolean(u.isSuperAdmin) || u.role === 'Super Admin' || /ian\s*williams/i.test(u.name || '');
+        if (!isCurrentUserSuperAdmin && isTargetSuperAdmin) {
+            onShowStatus('Only a Super Admin can remove a Super Admin user.', 'error');
+            return;
+        }
         setConfirmation({
             isOpen: true,
             type: 'warning',
@@ -156,6 +162,10 @@ export const ManagementStaffTab: React.FC<ManagementStaffTabProps> = ({ searchTe
     };
 
     const handleSave = async (updatedUser: UserType) => {
+        if (!isCurrentUserSuperAdmin && (updatedUser.role === 'Super Admin' || updatedUser.isSuperAdmin)) {
+            onShowStatus('Only a Super Admin can assign the Super Admin role.', 'error');
+            return;
+        }
         const isNewUser = !localUsers.find(u => u.id === updatedUser.id);
 
         const updateLogic = (prev: UserType[]) => {
@@ -385,6 +395,7 @@ export const ManagementStaffTab: React.FC<ManagementStaffTabProps> = ({ searchTe
                     roles={roles || []} 
                     businessEntities={businessEntities || []} 
                     users={localUsers}
+                    isCurrentUserSuperAdmin={isCurrentUserSuperAdmin}
                 />
             )}
         </div>

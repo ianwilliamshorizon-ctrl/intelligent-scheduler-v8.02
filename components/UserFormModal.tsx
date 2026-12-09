@@ -10,21 +10,28 @@ interface UserFormModalProps {
     roles: T.Role[];
     businessEntities: T.BusinessEntity[];
     users: T.User[];
+    isCurrentUserSuperAdmin?: boolean;
 }
 
-const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, user, roles, businessEntities, users }) => {
+const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, user, roles, businessEntities, users, isCurrentUserSuperAdmin = false }) => {
     const [formData, setFormData] = useState<Partial<T.User>>({});
     const [isSaving, setIsSaving] = useState(false);
+
+    const isEditingSuperAdminUser = Boolean(user?.isSuperAdmin) || user?.role === 'Super Admin' || /ian\s*williams/i.test(user?.name || '');
+    const selectableRoles = isCurrentUserSuperAdmin
+        ? roles
+        : roles.filter(r => r.name !== 'Super Admin' && !r.managedDataPermissions?.isSuperAdmin);
 
     useEffect(() => {
         if (isOpen) {
             if (user) {
                 setFormData({ ...user });
             } else {
+                const defaultRole = roles.find(r => r.name !== 'Super Admin' && !r.managedDataPermissions?.isSuperAdmin) || roles[0];
                 setFormData({
                     name: '',
                     email: '',
-                    role: roles.length > 0 ? (roles[0].name as any) : undefined,
+                    role: defaultRole ? (defaultRole.name as any) : undefined,
                     preferredEntityId: businessEntities.length > 0 ? businessEntities[0].id : undefined
                 });
             }
@@ -36,9 +43,14 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
         setIsSaving(true);
 
         const firstName = formData.name?.split(' ')[0] || 'User';
+        const safeRole = (!isCurrentUserSuperAdmin && formData.role === 'Super Admin')
+            ? (user?.role || 'Admin')
+            : formData.role;
 
         const finalUser = {
             ...formData,
+            role: safeRole,
+            isSuperAdmin: isCurrentUserSuperAdmin ? (safeRole === 'Super Admin' ? true : formData.isSuperAdmin) : user?.isSuperAdmin,
             id: formData.id || `User_${firstName}_${Date.now()}`,
             preferredEntityId: formData.preferredEntityId || (businessEntities.length > 0 ? businessEntities[0].id : '')
         } as T.User;
@@ -139,14 +151,18 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
                             <div className="relative">
                                 <ShieldCheck size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300" />
                                 <select
-                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold appearance-none cursor-pointer"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold appearance-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                                     value={formData.role || ''}
                                     onChange={(e) => setFormData({ ...formData, role: e.target.value as any })}
                                     required
-                                    disabled={isSaving}
+                                    disabled={isSaving || (!isCurrentUserSuperAdmin && isEditingSuperAdminUser)}
+                                    title={!isCurrentUserSuperAdmin && isEditingSuperAdminUser ? 'Only a Super Admin can modify this role' : undefined}
                                 >
                                     <option value="" disabled>Select Permissions</option>
-                                    {roles.map(r => (
+                                    {!isCurrentUserSuperAdmin && isEditingSuperAdminUser && user?.role && (
+                                        <option value={user.role}>{user.role}</option>
+                                    )}
+                                    {selectableRoles.map(r => (
                                         <option key={r.id} value={r.name}>{r.name}</option>
                                     ))}
                                 </select>

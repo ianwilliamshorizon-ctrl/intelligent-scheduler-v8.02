@@ -7,6 +7,7 @@ interface RoleFormModalProps {
     onClose: () => void;
     onSave: (role: Role) => void;
     role: Role | null;
+    isCurrentUserSuperAdmin?: boolean;
 }
 
 const ALL_VIEWS: ViewType[] = [
@@ -37,7 +38,8 @@ const ALL_MANAGED_DATA_PERMISSIONS = {
     canManageBackups: 'Backups'
 };
 
-const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, onClose, onSave, role }) => {
+const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, onClose, onSave, role, isCurrentUserSuperAdmin = false }) => {
+    const selectableUserRoles = isCurrentUserSuperAdmin ? ALL_USER_ROLES : ALL_USER_ROLES.filter(r => r !== 'Super Admin');
     
     const getInitialFormData = (): Role => {
         if (role) return role;
@@ -92,6 +94,7 @@ const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, onClose, onSave, 
         let updatedPermissions: ManagedDataPermissions;
 
         if (permission === 'isSuperAdmin') {
+            if (!isCurrentUserSuperAdmin) return;
             const isSuperAdmin = !currentPermissions.isSuperAdmin;
             updatedPermissions = {
                 ...currentPermissions,
@@ -113,6 +116,10 @@ const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, onClose, onSave, 
         }
         if (!formData.baseRole) {
             alert('Base Role is required for the system to assign the correct dashboard and core permissions.');
+            return;
+        }
+        if (!isCurrentUserSuperAdmin && (formData.name.trim().toLowerCase() === 'super admin' || formData.managedDataPermissions?.isSuperAdmin)) {
+            alert('Only a Super Admin can create or grant Super Admin privileges.');
             return;
         }
         onSave(formData);
@@ -154,7 +161,7 @@ const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, onClose, onSave, 
                                     onChange={e => setFormData({ ...formData, baseRole: e.target.value as any })}
                                     className="w-full p-3 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition font-mono"
                                 >
-                                    {ALL_USER_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                                    {selectableUserRoles.map(r => <option key={r} value={r}>{r}</option>)}
                                 </select>
                             </div>
                         </div>
@@ -191,14 +198,17 @@ const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, onClose, onSave, 
                         <div className="space-y-3 pt-2">
                             <label className="font-bold text-xs text-slate-500 uppercase tracking-wider">Managed Data Permissions</label>
                             <div className="p-4 bg-slate-50/80 border border-slate-200/80 rounded-xl">
-                                <label className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-amber-50 transition cursor-pointer font-bold">
+                                <label className={`flex items-center gap-2.5 p-2 rounded-lg transition font-bold ${isCurrentUserSuperAdmin ? 'hover:bg-amber-50 cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}>
                                     <input 
                                         type="checkbox" 
                                         checked={formData.managedDataPermissions?.isSuperAdmin} 
                                         onChange={() => handlePermissionChange('isSuperAdmin')} 
-                                        className="h-5 w-5 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                                        disabled={!isCurrentUserSuperAdmin}
+                                        className="h-5 w-5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 disabled:cursor-not-allowed"
                                     />
-                                    <span className="text-sm font-bold text-amber-700 uppercase tracking-wide">Super Admin (Full Access)</span>
+                                    <span className="text-sm font-bold text-amber-700 uppercase tracking-wide">
+                                        Super Admin (Full Access){!isCurrentUserSuperAdmin ? ' — Super Admin Only' : ''}
+                                    </span>
                                 </label>
                                 <hr className="my-3"/>
                                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">

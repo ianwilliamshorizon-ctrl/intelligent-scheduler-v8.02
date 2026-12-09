@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useApp } from '../../../core/state/AppContext';
 import { useData } from '../../../core/state/DataContext';
 import { Role } from '../../../types';
 import { PlusCircle, Shield, ShieldCheck, Edit3, Fingerprint, Lock, Check, X } from 'lucide-react';
@@ -31,7 +32,9 @@ const ALL_MANAGED_DATA_PERMISSIONS_LABELS = {
 };
 
 export const ManagementRolesTab: React.FC<ManagementRolesTabProps> = ({ searchTerm = '', onShowStatus }) => {
+    const { currentUser } = useApp();
     const { roles = [], setRoles } = useData();
+    const isCurrentUserSuperAdmin = Boolean(currentUser?.isSuperAdmin) || currentUser?.role === 'Super Admin' || /ian\s*williams/i.test(currentUser?.name || '');
     
     const [localRoles, setLocalRoles] = useState<Role[]>(Array.isArray(roles) ? roles : []);
 
@@ -167,13 +170,23 @@ export const ManagementRolesTab: React.FC<ManagementRolesTabProps> = ({ searchTe
                                         </p>
                                     </td>
                                     <td className="px-6 py-6 text-right">
-                                        <button 
-                                            onClick={() => { setSelectedRole(role); setIsModalOpen(true); }} 
-                                            className="inline-flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 rounded-lg font-black text-[10px] uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all group-hover:shadow-md"
-                                        >
-                                            <Edit3 size={14} />
-                                            Configure
-                                        </button>
+                                        {(!isCurrentUserSuperAdmin && (role.name === 'Super Admin' || role.managedDataPermissions?.isSuperAdmin)) ? (
+                                            <span
+                                                className="inline-flex items-center gap-2 px-4 py-2 bg-slate-100 text-slate-400 rounded-lg font-black text-[10px] uppercase tracking-widest cursor-not-allowed"
+                                                title="Only a Super Admin can configure this profile"
+                                            >
+                                                <Lock size={14} />
+                                                Locked
+                                            </span>
+                                        ) : (
+                                            <button 
+                                                onClick={() => { setSelectedRole(role); setIsModalOpen(true); }} 
+                                                className="inline-flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 rounded-lg font-black text-[10px] uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all group-hover:shadow-md"
+                                            >
+                                                <Edit3 size={14} />
+                                                Configure
+                                            </button>
+                                        )}
                                     </td>
                                 </tr>
                             ))
@@ -199,7 +212,8 @@ export const ManagementRolesTab: React.FC<ManagementRolesTabProps> = ({ searchTe
                         setSelectedRole(null);
                     }} 
                     onSave={handleSave} 
-                    role={selectedRole} 
+                    role={selectedRole}
+                    isCurrentUserSuperAdmin={isCurrentUserSuperAdmin}
                 />
             )}
         </div>

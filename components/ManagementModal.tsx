@@ -295,12 +295,18 @@ const ManagementModal: React.FC<ManagementModalProps> = ({
                             />
                             <Search className="absolute left-3 top-2 text-gray-400" size={16}/>
                         </div>
-                        {currentUser?.role === 'Admin' && (
+                        {(currentUser?.role === 'Admin' || currentUser?.role === 'Super Admin' || Boolean(actualUser?.isSuperAdmin || currentUser?.isSuperAdmin || /ian\s*williams/i.test((actualUser || currentUser)?.name || ''))) && (
                              <div className="flex items-center gap-2 text-sm">
                                 <span className="font-medium">View as:</span>
                                 <select value={viewAs} onChange={e => setViewAs(e.target.value as UserRole)} className="p-1.5 border rounded-lg bg-white text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    {(Boolean(actualUser?.isSuperAdmin || currentUser?.isSuperAdmin) || (actualUser || currentUser)?.role === 'Super Admin' || /ian\s*williams/i.test((actualUser || currentUser)?.name || '')) && (
+                                        <option value="Super Admin">Super Admin (Full Platform)</option>
+                                    )}
                                     <option value="Admin">Admin (Full Access)</option>
-                                    {roles.filter(r => r.name !== 'Admin').map(r => <option key={r.id} value={r.name}>{r.name}</option>)}
+                                    {roles
+                                        .filter(r => r.name !== 'Admin' && r.name !== 'Super Admin' && !r.managedDataPermissions?.isSuperAdmin)
+                                        .map(r => <option key={r.id} value={r.name}>{r.name}</option>)
+                                    }
                                 </select>
                             </div>
                         )}
