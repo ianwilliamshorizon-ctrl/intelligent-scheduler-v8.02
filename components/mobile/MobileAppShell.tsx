@@ -18,6 +18,7 @@ import {
 } from '../../core/services/offlineSyncService';
 import FastTrackFindingModal from '../jobs/FastTrackFindingModal';
 import { JobInspectionTab } from '../jobs/tabs/JobInspectionTab';
+import { MobileCheckInModal } from './MobileCheckInModal';
 import { toast } from 'react-toastify';
 
 export type MobileTab = 'schedule' | 'cockpit' | 'finding' | 'inspection' | 'director';
@@ -76,6 +77,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
     const [cockpitSearch, setCockpitSearch] = useState('');
     const [activeFindingJob, setActiveFindingJob] = useState<Job | null>(null);
     const [activeInspectionJob, setActiveInspectionJob] = useState<Job | null>(null);
+    const [activeCheckInJob, setActiveCheckInJob] = useState<Job | null>(null);
     const [selectedAssessmentJob, setSelectedAssessmentJob] = useState<Job | null>(null);
     const [allotTechId, setAllotTechId] = useState<string>('');
     const [allotRamp, setAllotRamp] = useState<string>('');
@@ -279,6 +281,35 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
             });
             await onSaveJob(updatedJob);
             toast.info(`⚡ Offline: Job #${job.id} updated locally and queued.`);
+        }
+    };
+
+    const handleSaveMobileCheckIn = async (updatedJob: Job) => {
+        if (isOnline) {
+            try {
+                await onSaveJob(updatedJob);
+                toast.success(`Job #${updatedJob.id} checked in (On Site)`);
+            } catch (err) {
+                console.warn('Direct check-in save failed, queuing offline:', err);
+                await enqueueOfflineAction({
+                    actionType: 'UPDATE_JOB_STATUS',
+                    collectionKey: 'jobs',
+                    entityId: updatedJob.id,
+                    payload: updatedJob,
+                    description: `Check in Job #${updatedJob.id} (On Site)`
+                });
+                toast.info(`⚡ Saved check-in to local vault (queued for sync)`);
+            }
+        } else {
+            await enqueueOfflineAction({
+                actionType: 'UPDATE_JOB_STATUS',
+                collectionKey: 'jobs',
+                entityId: updatedJob.id,
+                payload: updatedJob,
+                description: `Check in Job #${updatedJob.id} (On Site)`
+            });
+            await onSaveJob(updatedJob);
+            toast.info(`⚡ Offline: Check-in for Job #${updatedJob.id} saved locally and queued.`);
         }
     };
 
@@ -827,7 +858,20 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                         </div>
 
                                         {/* Primary Time-Clock Action */}
-                                        <div className="mt-3">
+                                        <div className="mt-3 space-y-2">
+                                            {job.vehicleStatus !== 'On Site' && !isInProgress && !isCompleted && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setActiveCheckInJob(job);
+                                                    }}
+                                                    className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md shadow-emerald-950/30 active:scale-[0.98] transition cursor-pointer"
+                                                >
+                                                    <Camera size={14} /> Check In Vehicle + Photos
+                                                </button>
+                                            )}
+
                                             {!isInProgress && !isCompleted && (
                                                 <button
                                                     type="button"
@@ -1192,6 +1236,19 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
 
                                         {/* Action Buttons Row */}
                                         <div className="pt-2 border-t border-slate-800/80 space-y-2">
+                                            {!isLocationOnSite && !isCompleted && !isInvoiced && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setActiveCheckInJob(job);
+                                                    }}
+                                                    className="w-full py-2 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md shadow-emerald-950/30 active:scale-[0.98] transition cursor-pointer"
+                                                >
+                                                    <Camera size={13} /> Check In Vehicle + Photos
+                                                </button>
+                                            )}
+
                                             {/* Primary Workflow State Button */}
                                             {!isInProgress && !isCompleted && !isInvoiced && (
                                                 <button
@@ -1258,8 +1315,18 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                                 </button>
                                             )}
 
-                                            {/* Secondary Tool Chips: Ramp Finding & Inspection */}
+                                            {/* Secondary Tool Chips: Check-In Photos, Ramp Finding & Inspection */}
                                             <div className="flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setActiveCheckInJob(job);
+                                                    }}
+                                                    className="flex-1 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+                                                >
+                                                    <Camera size={13} className="text-emerald-400" /> Check-In{(job.checkInPhotos?.length || 0) > 0 ? ` (${job.checkInPhotos!.length})` : ''}
+                                                </button>
                                                 <button
                                                     type="button"
                                                     onClick={(e) => {
@@ -1585,6 +1652,17 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                         await handleUpdateJobStatus(updated, updated.status || activeFindingJob.status);
                         setActiveFindingJob(null);
                     }}
+                />
+            )}
+
+            {/* Mobile Vehicle Check-In + Camera Modal */}
+            {activeCheckInJob && (
+                <MobileCheckInModal
+                    job={activeCheckInJob}
+                    vehicle={vehicles.find(v => v.id === activeCheckInJob.vehicleId)}
+                    customer={customers.find(c => c.id === activeCheckInJob.customerId)}
+                    onClose={() => setActiveCheckInJob(null)}
+                    onSaveCheckIn={handleSaveMobileCheckIn}
                 />
             )}
 
