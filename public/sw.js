@@ -1,5 +1,5 @@
 // Service Worker for BROOKSPEED Intelligent Scheduler PWA
-const CACHE_NAME = 'brookspeed-cache-v8.02.208';
+const CACHE_NAME = 'brookspeed-cache-v8.02.209';
 const STATIC_ASSETS = [
     '/',
     '/index.html',
@@ -40,18 +40,22 @@ self.addEventListener('fetch', (event) => {
     const { request } = event;
     const url = new URL(request.url);
 
-    // Explicitly bypass version.json so version polling always hits the network
-    if (url.pathname === '/version.json' || url.pathname.endsWith('/version.json')) {
+    // Only intercept same-origin GET requests (let Firebase Storage, APIs, and external assets pass straight through)
+    if (request.method !== 'GET' || url.origin !== self.location.origin) {
         return;
     }
 
-    // Bypass Firebase, Firestore, and external APIs — handled by IndexedDB & SDK
+    // Explicitly bypass version.json and /downloads/ so polling & APK downloads always hit the network
     if (
-        url.hostname.includes('firestore.googleapis.com') ||
-        url.hostname.includes('firebaseio.com') ||
-        url.hostname.includes('identitytoolkit.googleapis.com') ||
-        url.pathname.startsWith('/api/')
+        url.pathname === '/version.json' ||
+        url.pathname.endsWith('/version.json') ||
+        url.pathname.startsWith('/downloads/')
     ) {
+        return;
+    }
+
+    // Bypass API routes
+    if (url.pathname.startsWith('/api/')) {
         return;
     }
 
@@ -67,7 +71,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Stale-While-Revalidate for static assets (scripts, styles, images, fonts)
+    // Stale-While-Revalidate for same-origin static assets (scripts, styles, images, fonts)
     if (
         request.destination === 'script' ||
         request.destination === 'style' ||
@@ -77,14 +81,20 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(
             caches.open(CACHE_NAME).then(async (cache) => {
                 const cachedResponse = await cache.match(request);
-                const fetchPromise = fetch(request).then((networkResponse) => {
-                    if (networkResponse && networkResponse.status === 200) {
-                        cache.put(request, networkResponse.clone());
-                    }
-                    return networkResponse;
-                }).catch(() => null);
+                const fetchPromise = fetch(request)
+                    .then((networkResponse) => {
+                        if (networkResponse && networkResponse.status === 200) {
+                            cache.put(request, networkResponse.clone());
+                        }
+                        return networkResponse;
+                    })
+                    .catch(() => null);
 
-                return cachedResponse || fetchPromise;
+                if (cachedResponse) {
+                    return cachedResponse;
+                }
+                const networkResponse = await fetchPromise;
+                return networkResponse || new Response('', { status: 504, statusText: 'Network Error' });
             })
         );
     }
