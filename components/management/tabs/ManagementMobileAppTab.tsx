@@ -28,9 +28,7 @@ export const ManagementMobileAppTab: React.FC<ManagementMobileAppTabProps> = ({ 
         ? `${window.location.origin}/?mode=mobile&source=pwa` 
         : 'https://intelligent-scheduling-v801.web.app/?mode=mobile&source=pwa';
 
-    const defaultApkUrl = typeof window !== 'undefined'
-        ? `${window.location.origin}/downloads/brookspeed-scheduler.apk`
-        : 'https://intelligent-scheduling-v801.web.app/downloads/brookspeed-scheduler.apk';
+    const defaultApkUrl = 'https://firebasestorage.googleapis.com/v0/b/intelligent-scheduling-v801.firebasestorage.app/o/downloads%2Fbrookspeed-scheduler.apk?alt=media';
 
     const activeApkUrl = customApkUrl.trim() || defaultApkUrl;
 
