@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { BusinessEntity, DocumentBlockConfig, DocumentTemplateConfig, DocumentBlockType } from '../../types';
+import { BusinessEntity, DocumentBlockConfig, DocumentTemplateConfig, DocumentBlockType, ConfigurableDocumentType } from '../../types';
 import { 
     X, 
     Save, 
@@ -29,10 +29,21 @@ import {
     ZoomOut, 
     Layers,
     ChevronDown,
-    ChevronUp
+    ChevronUp,
+    Plus,
+    Trash2
 } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { BLOCK_DEFINITIONS, getDefaultJobCardBlocks, getDefaultInvoiceBlocks, PRESET_TEMPLATES, getContainerStyleClasses } from '../../core/utils/documentTemplateDefaults';
+import {
+    BLOCK_DEFINITIONS,
+    DOCUMENT_TYPE_META,
+    ALL_CONTRACT_DOC_TYPES,
+    getDefaultJobCardBlocks,
+    getDefaultInvoiceBlocks,
+    getDefaultBlocksForDocType,
+    PRESET_TEMPLATES,
+    getContainerStyleClasses
+} from '../../core/utils/documentTemplateDefaults';
 import { getFile } from '../../utils/imageStore';
 
 const CONTAINER_COLORS = [
@@ -65,7 +76,7 @@ interface DocumentLayoutDesignerModalProps {
     isOpen: boolean;
     onClose: () => void;
     entity: BusinessEntity;
-    initialDocType?: 'job_card' | 'invoice';
+    initialDocType?: ConfigurableDocumentType;
     onSaveEntity: (updatedEntity: BusinessEntity) => Promise<void>;
 }
 
@@ -95,7 +106,8 @@ export const DocumentLayoutDesignerModal: React.FC<DocumentLayoutDesignerModalPr
     initialDocType = 'job_card',
     onSaveEntity
 }) => {
-    const [docType, setDocType] = useState<'job_card' | 'invoice'>(initialDocType);
+    const [docType, setDocType] = useState<ConfigurableDocumentType>(initialDocType);
+    const [showAddBlockMenu, setShowAddBlockMenu] = useState(false);
     const [blocks, setBlocks] = useState<DocumentBlockConfig[]>([]);
     const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
@@ -112,24 +124,24 @@ export const DocumentLayoutDesignerModal: React.FC<DocumentLayoutDesignerModalPr
         }
     }, [entity?.logoImageId]);
 
+    useEffect(() => {
+        if (isOpen) {
+            setDocType(initialDocType);
+        }
+    }, [isOpen, initialDocType]);
+
     // Initialize blocks when docType changes or entity loads
     useEffect(() => {
-        if (docType === 'job_card') {
-            const existing = entity?.jobCardLayout?.blocks;
-            if (existing && existing.length > 0) {
-                setBlocks([...existing].sort((a, b) => a.order - b.order));
-            } else {
-                setBlocks(getDefaultJobCardBlocks());
-            }
+        const meta = DOCUMENT_TYPE_META[docType];
+        const existingLayout = entity?.[meta.entityLayoutKey] as DocumentTemplateConfig | undefined;
+        const existing = existingLayout?.blocks;
+        if (existing && existing.length > 0) {
+            setBlocks([...existing].sort((a, b) => a.order - b.order));
         } else {
-            const existing = entity?.invoiceLayout?.blocks;
-            if (existing && existing.length > 0) {
-                setBlocks([...existing].sort((a, b) => a.order - b.order));
-            } else {
-                setBlocks(getDefaultInvoiceBlocks());
-            }
+            setBlocks(getDefaultBlocksForDocType(docType));
         }
         setSelectedBlockId(null);
+        setShowAddBlockMenu(false);
     }, [docType, entity]);
 
     if (!isOpen) return null;
@@ -231,14 +243,51 @@ export const DocumentLayoutDesignerModal: React.FC<DocumentLayoutDesignerModalPr
         toast.success(`Applied '${textColor}' text color to all blocks!`);
     };
 
+    // Add or remove blocks dynamically
+    const handleAddBlock = (type: DocumentBlockType) => {
+        const def = BLOCK_DEFINITIONS[type];
+        if (!def) return;
+        const newBlock: DocumentBlockConfig = {
+            id: `${docType}_${type}_${Date.now()}`,
+            type,
+            title: def.defaultTitle,
+            visible: true,
+            order: blocks.length + 1,
+            settings: {
+                style: type === 'excess_liability' ? 'highlight' : 'boxed',
+                ...(type === 'customer_details' ? {
+                    showCustomerName: true,
+                    showCompanyName: true,
+                    showCustomerAddress: true,
+                    showCustomerPhone: true,
+                    showCustomerEmail: true
+                } : {}),
+                ...(type === 'terms_signoff' ? {
+                    showCustomerSignature: true,
+                    showTechnicianSignature: true
+                } : {})
+            }
+        };
+        setBlocks(prev => [...prev, newBlock]);
+        setSelectedBlockId(newBlock.id);
+        setShowAddBlockMenu(false);
+        toast.success(`Added "${def.label}" block`);
+    };
+
+    const handleRemoveBlock = (id: string) => {
+        if (blocks.length <= 1) {
+            toast.warning('A document must retain at least one block.');
+            return;
+        }
+        setBlocks(prev => prev.filter(b => b.id !== id).map((b, idx) => ({ ...b, order: idx + 1 })));
+        if (selectedBlockId === id) setSelectedBlockId(null);
+    };
+
     // Reset to defaults
     const handleResetDefaults = () => {
-        if (!confirm(`Reset ${docType === 'job_card' ? 'Job Card' : 'Invoice'} layout to system defaults?`)) return;
-        if (docType === 'job_card') {
-            setBlocks(getDefaultJobCardBlocks());
-        } else {
-            setBlocks(getDefaultInvoiceBlocks());
-        }
+        const docLabel = DOCUMENT_TYPE_META[docType]?.shortLabel || 'Document';
+        if (!confirm(`Reset ${docLabel} layout to system defaults?`)) return;
+        setBlocks(getDefaultBlocksForDocType(docType));
         toast.success('Layout reset to default template.');
     };
 
@@ -246,6 +295,7 @@ export const DocumentLayoutDesignerModal: React.FC<DocumentLayoutDesignerModalPr
     const handleSave = async () => {
         setIsSaving(true);
         try {
+            const meta = DOCUMENT_TYPE_META[docType];
             const templateConfig: DocumentTemplateConfig = {
                 documentType: docType,
                 blocks: blocks.map((b, idx) => ({ ...b, order: idx + 1 })),
@@ -255,11 +305,11 @@ export const DocumentLayoutDesignerModal: React.FC<DocumentLayoutDesignerModalPr
 
             const updatedEntity: BusinessEntity = {
                 ...entity,
-                ...(docType === 'job_card' ? { jobCardLayout: templateConfig } : { invoiceLayout: templateConfig })
+                [meta.entityLayoutKey]: templateConfig
             };
 
             await onSaveEntity(updatedEntity);
-            toast.success(`${docType === 'job_card' ? 'Job Card' : 'Invoice'} layout saved successfully!`);
+            toast.success(`${meta.shortLabel} layout saved successfully!`);
             onClose();
         } catch (err) {
             console.error('Failed to save document layout:', err);
@@ -298,22 +348,51 @@ export const DocumentLayoutDesignerModal: React.FC<DocumentLayoutDesignerModalPr
                         </div>
                     </div>
 
-                    {/* Mode Switcher Pills */}
-                    <div className="flex items-center gap-2 bg-slate-800/90 p-1 rounded-xl border border-slate-700">
+                    {/* Mode Switcher Pills + Contract Selector */}
+                    <div className="flex flex-wrap items-center gap-2 bg-slate-800/90 p-1 rounded-xl border border-slate-700">
                         <button
                             type="button"
                             onClick={() => setDocType('job_card')}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${docType === 'job_card' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
+                            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${docType === 'job_card' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
                         >
-                            <Wrench size={14} /> Job Card Layout
+                            <Wrench size={14} /> Job Card
                         </button>
                         <button
                             type="button"
                             onClick={() => setDocType('invoice')}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${docType === 'invoice' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
+                            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${docType === 'invoice' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
                         >
-                            <FileText size={14} /> Invoice Layout
+                            <FileText size={14} /> Invoice
                         </button>
+                        <button
+                            type="button"
+                            onClick={() => setDocType('estimate')}
+                            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${docType === 'estimate' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'}`}
+                        >
+                            <Calculator size={14} /> Estimate
+                        </button>
+                        <div className="h-5 w-px bg-slate-700 mx-0.5 hidden sm:block" />
+                        <select
+                            value={ALL_CONTRACT_DOC_TYPES.includes(docType) ? docType : ''}
+                            onChange={(e) => {
+                                if (e.target.value) {
+                                    setDocType(e.target.value as ConfigurableDocumentType);
+                                }
+                            }}
+                            aria-label="Select contract or waiver template"
+                            className={`px-3 py-2 rounded-lg text-xs font-bold border transition cursor-pointer outline-none ${
+                                ALL_CONTRACT_DOC_TYPES.includes(docType)
+                                    ? 'bg-emerald-600 text-white border-emerald-500 shadow-md'
+                                    : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'
+                            }`}
+                        >
+                            <option value="" disabled>Contracts &amp; Waivers...</option>
+                            {ALL_CONTRACT_DOC_TYPES.map((ct) => (
+                                <option key={ct} value={ct} className="bg-slate-900 text-white">
+                                    {DOCUMENT_TYPE_META[ct].label}
+                                </option>
+                            ))}
+                        </select>
                     </div>
 
                     {/* Top Right Action Controls */}
@@ -417,9 +496,55 @@ export const DocumentLayoutDesignerModal: React.FC<DocumentLayoutDesignerModalPr
                                     Reorder with arrows or click to configure properties
                                 </p>
                             </div>
-                            <span className="text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded">
-                                {blocks.filter(b => b.visible).length} Visible
-                            </span>
+                            <div className="flex items-center gap-2">
+                                <span className="text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded">
+                                    {blocks.filter(b => b.visible).length} Visible
+                                </span>
+                                <div className="relative">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAddBlockMenu(prev => !prev)}
+                                        className="flex items-center gap-1 px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-lg shadow-xs transition cursor-pointer"
+                                    >
+                                        <Plus size={13} /> Add Block
+                                    </button>
+                                    {showAddBlockMenu && (
+                                        <div className="absolute right-0 mt-1.5 w-72 bg-white border border-slate-200 rounded-xl shadow-xl z-30 p-2 max-h-80 overflow-y-auto space-y-1">
+                                            <div className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                                                Select Data Block to Add
+                                            </div>
+                                            {(Object.values(BLOCK_DEFINITIONS) as typeof BLOCK_DEFINITIONS[DocumentBlockType][])
+                                                .filter(def => def.applicableTo.includes(docType))
+                                                .map((def) => {
+                                                    const alreadyCount = blocks.filter(b => b.type === def.type).length;
+                                                    return (
+                                                        <button
+                                                            key={def.type}
+                                                            type="button"
+                                                            onClick={() => handleAddBlock(def.type)}
+                                                            className="w-full text-left p-2 rounded-lg hover:bg-indigo-50 border border-transparent hover:border-indigo-200 transition flex items-start gap-2.5 cursor-pointer"
+                                                        >
+                                                            <div className="p-1.5 rounded bg-indigo-50 text-indigo-600 shrink-0 mt-0.5">
+                                                                {getIconComponent(def.icon)}
+                                                            </div>
+                                                            <div className="min-w-0 flex-1">
+                                                                <div className="flex items-center justify-between gap-1">
+                                                                    <span className="text-xs font-bold text-slate-800 truncate">{def.label}</span>
+                                                                    {alreadyCount > 0 && (
+                                                                        <span className="text-[9px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+                                                                            In use ({alreadyCount})
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                                <p className="text-[10px] text-slate-500 line-clamp-2 leading-snug">{def.description}</p>
+                                                            </div>
+                                                        </button>
+                                                    );
+                                                })}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
                         </div>
 
                         {/* Scrollable Block List */}
@@ -507,6 +632,14 @@ export const DocumentLayoutDesignerModal: React.FC<DocumentLayoutDesignerModalPr
                                                     title="Configure block settings"
                                                 >
                                                     <Sliders size={14} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleRemoveBlock(block.id)}
+                                                    className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                                    title="Remove block from document"
+                                                >
+                                                    <Trash2 size={14} />
                                                 </button>
                                             </div>
                                         </div>
@@ -1058,13 +1191,13 @@ export const DocumentLayoutDesignerModal: React.FC<DocumentLayoutDesignerModalPr
                                                         className="text-[10px] font-black uppercase tracking-wider block"
                                                         style={cs.titleStyle}
                                                     >
-                                                        {docType === 'job_card' ? 'JOB CARD NUMBER' : 'INVOICE NUMBER'}
+                                                        {DOCUMENT_TYPE_META[docType]?.refLabel || 'DOCUMENT NUMBER'}
                                                     </span>
                                                     <span 
                                                         className="text-lg font-black tracking-tight font-mono"
                                                         style={cs.textStyle}
                                                     >
-                                                        {docType === 'job_card' ? 'JOB-2026-0842' : 'INV-2026-1194'}
+                                                        {DOCUMENT_TYPE_META[docType]?.sampleRef || 'DOC-2026-0001'}
                                                     </span>
                                                 </div>
                                                 <div className="flex items-center gap-6 text-xs" style={cs.textStyle}>
@@ -1341,7 +1474,48 @@ export const DocumentLayoutDesignerModal: React.FC<DocumentLayoutDesignerModalPr
                                             </div>
                                         )}
 
-                                        {/* Block 12: Legal Footer */}
+                                        {/* Block 12: Insurance Excess & Liability */}
+                                        {block.type === 'excess_liability' && (
+                                            <div className={cs.wrapperClass} style={cs.wrapperStyle}>
+                                                <div className={cs.headerClass} style={cs.headerStyle}>
+                                                    <h4 className={cs.titleClass} style={cs.titleStyle}>
+                                                        {block.title || 'Insurance Excess & Liability'}
+                                                    </h4>
+                                                </div>
+                                                <div className={cs.bodyClass}>
+                                                    <p className="text-xs leading-relaxed" style={cs.textStyle}>
+                                                        {block.settings?.customNarrativeText || 'Customer accepts financial liability up to the stated insurance excess (£1,000.00) for accidental damage, theft, or loss while the vehicle is in their care or under agreed contract terms.'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Block 13: Driver / Rider Licence Verification */}
+                                        {block.type === 'driver_licence' && (
+                                            <div className={cs.wrapperClass} style={cs.wrapperStyle}>
+                                                <div className={cs.headerClass} style={cs.headerStyle}>
+                                                    <h4 className={cs.titleClass} style={cs.titleStyle}>
+                                                        {block.title || 'Driver / Rider Verification'}
+                                                    </h4>
+                                                </div>
+                                                <div className={`${cs.bodyClass} grid grid-cols-3 gap-3 text-xs`} style={cs.textStyle}>
+                                                    <div>
+                                                        <span className="text-[10px] uppercase font-bold block" style={cs.subtextStyle}>Licence Number</span>
+                                                        <span className="font-mono font-bold">HARRI901124AH9AB</span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-[10px] uppercase font-bold block" style={cs.subtextStyle}>DVLA Check Code</span>
+                                                        <span className="font-mono font-bold">XK92-77LM</span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-[10px] uppercase font-bold block" style={cs.subtextStyle}>Photo ID Status</span>
+                                                        <span className="font-bold text-emerald-700">Front &amp; Rear Verified</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Block 14: Legal Footer */}
                                         {block.type === 'footer_legal' && (
                                             <div className="pt-3 border-t border-slate-200 text-center text-[10px] text-slate-400 space-y-0.5">
                                                 <div>

@@ -4,6 +4,7 @@ import { SaleVehicle, Vehicle, Customer, BusinessEntity } from '../types';
 import { X, Printer, Loader2 } from 'lucide-react';
 import { formatCurrency } from '../utils/formatUtils';
 import { PrintableDocumentLayout } from './shared/PrintableDocumentLayout';
+import { getDefaultBlocksForDocType } from '../core/utils/documentTemplateDefaults';
 
 const PrintableContract: React.FC<{
     saleVehicle: SaleVehicle;
@@ -15,69 +16,114 @@ const PrintableContract: React.FC<{
     const listPrice = activeVersion?.listPrice || 0;
     const returnPrice = activeVersion?.sorReturnPrice || 0;
 
+    const configuredBlocks = (entity?.sorContractLayout?.blocks && entity.sorContractLayout.blocks.length > 0
+        ? [...entity.sorContractLayout.blocks]
+        : getDefaultBlocksForDocType('sor_contract')
+    ).filter(b => b.visible).sort((a, b) => a.order - b.order);
+
+    const isBlockVisible = (type: string) => configuredBlocks.some(b => b.type === type);
+    const getBlock = (type: string) => configuredBlocks.find(b => b.type === type);
+
+    const customerBlock = getBlock('customer_details');
+    const vehicleBlock = getBlock('vehicle_details');
+    const financialsBlock = getBlock('financial_totals');
+    const excessBlock = getBlock('excess_liability');
+    const termsBlock = getBlock('terms_signoff');
+
     return (
         <PrintableDocumentLayout
             entity={entity}
             title="SALE OR RETURN AGREEMENT"
-            subtitle={`Vehicle: ${vehicle?.registration}`}
+            subtitle={`Vehicle: ${vehicle?.registration || vehicle?.vin || ''}`}
         >
             <div className="space-y-8 py-4 text-xs">
-                <section className="grid grid-cols-2 gap-8">
-                    <div className="bg-gray-50 p-4 rounded-lg" style={{ border: '1.5px solid black' }}>
-                        <h3 className="text-[10px] font-black text-gray-500 uppercase mb-2">Vehicle Owner</h3>
-                        <p className="font-bold text-base text-gray-900">{owner?.forename} {owner?.surname}</p>
-                        <p>{owner?.addressLine1}</p>
-                        <p>{owner?.city}, {owner?.postcode}</p>
-                        <p className="mt-1">Tel: {owner?.mobile || owner?.phone}</p>
-                    </div>
-                    <div className="bg-gray-50 p-4 rounded-lg" style={{ border: '1.5px solid black' }}>
-                        <h3 className="text-[10px] font-black text-gray-500 uppercase mb-2">Vehicle Details</h3>
-                        <p className="font-bold text-base text-gray-900">{vehicle?.make} {vehicle?.model}</p>
-                        <p className="font-mono text-gray-700">Reg: {vehicle?.registration}</p>
-                        <p className="text-[10px] mt-1 text-gray-500">VIN: {vehicle?.vin || 'N/A'}</p>
-                    </div>
-                </section>
+                {(isBlockVisible('customer_details') || isBlockVisible('vehicle_details')) && (
+                    <section className="grid grid-cols-2 gap-8">
+                        {isBlockVisible('customer_details') && (
+                            <div className="bg-gray-50 p-4 rounded-lg" style={{ border: '1.5px solid black' }}>
+                                <h3 className="text-[10px] font-black text-gray-500 uppercase mb-2">{customerBlock?.title || 'Vehicle Owner'}</h3>
+                                {customerBlock?.settings?.showCustomerName !== false && (
+                                    <p className="font-bold text-base text-gray-900">{owner?.forename} {owner?.surname}</p>
+                                )}
+                                {customerBlock?.settings?.showCustomerAddress !== false && (
+                                    <>
+                                        <p>{owner?.addressLine1}</p>
+                                        <p>{owner?.city}, {owner?.postcode}</p>
+                                    </>
+                                )}
+                                {customerBlock?.settings?.showCustomerPhone !== false && (
+                                    <p className="mt-1">Tel: {owner?.mobile || owner?.phone}</p>
+                                )}
+                                {customerBlock?.settings?.showCustomerEmail !== false && owner?.email && (
+                                    <p>Email: {owner.email}</p>
+                                )}
+                            </div>
+                        )}
+                        {isBlockVisible('vehicle_details') && (
+                            <div className="bg-gray-50 p-4 rounded-lg" style={{ border: '1.5px solid black' }}>
+                                <h3 className="text-[10px] font-black text-gray-500 uppercase mb-2">{vehicleBlock?.title || 'Vehicle Details'}</h3>
+                                <p className="font-bold text-base text-gray-900">{vehicle?.make} {vehicle?.model}</p>
+                                <p className="font-mono text-gray-700">Reg: {vehicle?.registration || 'UNREGISTERED / NEW'}</p>
+                                <p className="text-[10px] mt-1 text-gray-500">VIN: {vehicle?.vin || 'N/A'}</p>
+                            </div>
+                        )}
+                    </section>
+                )}
 
-                <section className="no-break rounded-lg overflow-hidden" style={{ border: '2px solid black' }}>
-                    <h3 className="bg-gray-900 text-white text-[10px] font-black px-4 py-1.5 uppercase" style={{ borderBottom: '2px solid black' }}>Agreed Financial Terms</h3>
-                    <div className="p-4 grid grid-cols-2 gap-y-4">
-                        <div className="font-bold text-gray-700">Agreed List Price for Marketing:</div>
-                        <div className="text-right font-black text-lg text-indigo-700">{formatCurrency(listPrice)}</div>
+                {isBlockVisible('financial_totals') && (
+                    <section className="no-break rounded-lg overflow-hidden" style={{ border: '2px solid black' }}>
+                        <h3 className="bg-gray-900 text-white text-[10px] font-black px-4 py-1.5 uppercase" style={{ borderBottom: '2px solid black' }}>
+                            {financialsBlock?.title || 'Agreed Financial Terms'}
+                        </h3>
+                        <div className="p-4 grid grid-cols-2 gap-y-4">
+                            <div className="font-bold text-gray-700">Agreed List Price for Marketing:</div>
+                            <div className="text-right font-black text-lg text-indigo-700">{formatCurrency(listPrice)}</div>
 
-                        <div className="font-bold text-gray-700">Agreed Return Price to Owner (Before Prep):</div>
-                        <div className="text-right font-black text-lg text-indigo-700">{formatCurrency(returnPrice)}</div>
-                    </div>
-                </section>
-
-                <section className="no-break bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <h4 className="text-[10px] font-black text-blue-800 uppercase mb-1 italic">Insurance & SORN Notice</h4>
-                    <p className="text-[10px] text-blue-700 leading-tight">
-                        While your vehicle is in our care, it is comprehensively insured under our Motor Trade policy.
-                        You may wish to inform your insurer and potentially suspend your private policy.
-                        Declaring the vehicle SORN with the DVLA can pause your road tax obligation.
-                        Please consult your insurance provider before making changes.
-                    </p>
-                </section>
-
-                <section className="no-break pt-4">
-                    <h3 className="text-[10px] font-black text-gray-900 uppercase border-b-2 border-gray-900 pb-1 mb-4">Terms & Conditions</h3>
-                    <div className="text-[9px] text-gray-600 leading-relaxed whitespace-pre-wrap columns-2 gap-8">
-                        {entity?.sorTermsAndConditions || 'Terms and conditions apply as per dealership policy.'}
-                    </div>
-                </section>
-
-                <section className="no-break pt-12">
-                    <div className="grid grid-cols-2 gap-12">
-                        <div className="space-y-6">
-                            <div className="border-b border-gray-400 h-8"></div>
-                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest text-center">Owner Signature</p>
+                            <div className="font-bold text-gray-700">Agreed Return Price to Owner (Before Prep):</div>
+                            <div className="text-right font-black text-lg text-indigo-700">{formatCurrency(returnPrice)}</div>
                         </div>
-                        <div className="space-y-6">
-                            <div className="border-b border-gray-400 h-8"></div>
-                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest text-center">For {entity?.name}</p>
-                        </div>
-                    </div>
-                </section>
+                    </section>
+                )}
+
+                {isBlockVisible('excess_liability') && (
+                    <section className="no-break bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <h4 className="text-[10px] font-black text-blue-800 uppercase mb-1 italic">{excessBlock?.title || 'Insurance & SORN Notice'}</h4>
+                        <p className="text-[10px] text-blue-700 leading-tight">
+                            {excessBlock?.settings?.customNarrativeText ||
+                                'While your vehicle is in our care, it is comprehensively insured under our Motor Trade policy. You may wish to inform your insurer and potentially suspend your private policy. Declaring the vehicle SORN with the DVLA can pause your road tax obligation. Please consult your insurance provider before making changes.'}
+                        </p>
+                    </section>
+                )}
+
+                {isBlockVisible('terms_signoff') && (
+                    <>
+                        <section className="no-break pt-4">
+                            <h3 className="text-[10px] font-black text-gray-900 uppercase border-b-2 border-gray-900 pb-1 mb-4">
+                                {termsBlock?.title || 'Terms & Conditions'}
+                            </h3>
+                            <div className="text-[9px] text-gray-600 leading-relaxed whitespace-pre-wrap columns-2 gap-8">
+                                {termsBlock?.settings?.customTermsText || entity?.sorTermsAndConditions || 'Terms and conditions apply as per dealership policy.'}
+                            </div>
+                        </section>
+
+                        <section className="no-break pt-12">
+                            <div className="grid grid-cols-2 gap-12">
+                                {termsBlock?.settings?.showCustomerSignature !== false && (
+                                    <div className="space-y-6">
+                                        <div className="border-b border-gray-400 h-8"></div>
+                                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest text-center">Owner Signature</p>
+                                    </div>
+                                )}
+                                {termsBlock?.settings?.showTechnicianSignature !== false && (
+                                    <div className="space-y-6">
+                                        <div className="border-b border-gray-400 h-8"></div>
+                                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest text-center">For {entity?.name}</p>
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+                    </>
+                )}
             </div>
         </PrintableDocumentLayout>
     );

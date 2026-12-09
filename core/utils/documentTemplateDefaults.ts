@@ -1,11 +1,53 @@
-import { DocumentBlockConfig, DocumentTemplateConfig, DocumentBlockType } from '../../types';
+import { DocumentBlockConfig, DocumentTemplateConfig, DocumentBlockType, ConfigurableDocumentType, BusinessEntity } from '../../types';
+
+export const ALL_CONTRACT_DOC_TYPES: ConfigurableDocumentType[] = [
+    'sor_contract',
+    'test_ride_waiver',
+    'storage_agreement',
+    'courtesy_car',
+    'rental_agreement'
+];
+
+export const ALL_CONFIGURABLE_DOC_TYPES: ConfigurableDocumentType[] = [
+    'job_card',
+    'invoice',
+    'estimate',
+    ...ALL_CONTRACT_DOC_TYPES
+];
+
+export const DOCUMENT_TYPE_META: Record<ConfigurableDocumentType, {
+    label: string;
+    shortLabel: string;
+    sampleRef: string;
+    refLabel: string;
+    entityLayoutKey: keyof Pick<
+        BusinessEntity,
+        | 'jobCardLayout'
+        | 'invoiceLayout'
+        | 'estimateLayout'
+        | 'sorContractLayout'
+        | 'testRideWaiverLayout'
+        | 'storageAgreementLayout'
+        | 'courtesyCarLayout'
+        | 'rentalAgreementLayout'
+    >;
+}> = {
+    job_card: { label: 'Job Card Layout', shortLabel: 'Job Card', sampleRef: 'JOB-2026-0842', refLabel: 'JOB CARD NUMBER', entityLayoutKey: 'jobCardLayout' },
+    invoice: { label: 'Invoice Layout', shortLabel: 'Invoice', sampleRef: 'INV-2026-1194', refLabel: 'INVOICE NUMBER', entityLayoutKey: 'invoiceLayout' },
+    estimate: { label: 'Estimate / Quote', shortLabel: 'Estimate', sampleRef: 'EST-2026-0315', refLabel: 'ESTIMATE NUMBER', entityLayoutKey: 'estimateLayout' },
+    sor_contract: { label: 'SOR Contract', shortLabel: 'SOR Contract', sampleRef: 'SOR-2026-0048', refLabel: 'SOR AGREEMENT REF', entityLayoutKey: 'sorContractLayout' },
+    test_ride_waiver: { label: 'Test Drive / Ride Waiver', shortLabel: 'Test Waiver', sampleRef: 'TRW-2026-0112', refLabel: 'WAIVER REFERENCE', entityLayoutKey: 'testRideWaiverLayout' },
+    storage_agreement: { label: 'Storage Agreement', shortLabel: 'Storage', sampleRef: 'STR-2026-0029', refLabel: 'STORAGE CONTRACT REF', entityLayoutKey: 'storageAgreementLayout' },
+    courtesy_car: { label: 'Courtesy Vehicle Agreement', shortLabel: 'Courtesy Car', sampleRef: 'CCV-2026-0074', refLabel: 'COURTESY AGREEMENT REF', entityLayoutKey: 'courtesyCarLayout' },
+    rental_agreement: { label: 'Rental Agreement', shortLabel: 'Rental', sampleRef: 'RNT-2026-0019', refLabel: 'RENTAL AGREEMENT REF', entityLayoutKey: 'rentalAgreementLayout' }
+};
 
 export interface BlockDefinition {
     type: DocumentBlockType;
     label: string;
     description: string;
     icon: string;
-    applicableTo: ('job_card' | 'invoice' | 'estimate')[];
+    applicableTo: ConfigurableDocumentType[];
     defaultTitle: string;
     supportedSettings: {
         canChangeTitle?: boolean;
@@ -33,7 +75,7 @@ export const BLOCK_DEFINITIONS: Record<DocumentBlockType, BlockDefinition> = {
         label: 'Header & Company Logo',
         description: 'Company logo, registered name, address, contact numbers, and VAT/Company registration details.',
         icon: 'Building2',
-        applicableTo: ['job_card', 'invoice', 'estimate'],
+        applicableTo: ALL_CONFIGURABLE_DOC_TYPES,
         defaultTitle: 'Company Header',
         supportedSettings: {
             hasLogoControls: true,
@@ -47,7 +89,7 @@ export const BLOCK_DEFINITIONS: Record<DocumentBlockType, BlockDefinition> = {
         label: 'Document Details & Reference',
         description: 'Document number (Job # / Invoice #), issue date, due date, PO reference, account code, and technician.',
         icon: 'FileText',
-        applicableTo: ['job_card', 'invoice', 'estimate'],
+        applicableTo: ALL_CONFIGURABLE_DOC_TYPES,
         defaultTitle: 'Document Reference',
         supportedSettings: {
             hasStyleControl: true,
@@ -58,7 +100,7 @@ export const BLOCK_DEFINITIONS: Record<DocumentBlockType, BlockDefinition> = {
         label: 'Customer & Billing Info',
         description: 'Customer full name, billing address, telephone, email address, and account reference.',
         icon: 'User',
-        applicableTo: ['job_card', 'invoice', 'estimate'],
+        applicableTo: ALL_CONFIGURABLE_DOC_TYPES,
         defaultTitle: 'Customer Details',
         supportedSettings: {
             canChangeTitle: true,
@@ -71,7 +113,7 @@ export const BLOCK_DEFINITIONS: Record<DocumentBlockType, BlockDefinition> = {
         label: 'Vehicle Information',
         description: 'Registration plate, make, model, year, VIN/Chassis, recorded mileage, key number, and fuel level.',
         icon: 'Car',
-        applicableTo: ['job_card', 'invoice', 'estimate'],
+        applicableTo: ALL_CONFIGURABLE_DOC_TYPES,
         defaultTitle: 'Vehicle Details',
         supportedSettings: {
             canChangeTitle: true,
@@ -83,7 +125,7 @@ export const BLOCK_DEFINITIONS: Record<DocumentBlockType, BlockDefinition> = {
         label: 'Work Narrative & Customer Instructions',
         description: 'Customer reported faults, instructions, initial diagnostic findings, and workshop job narrative.',
         icon: 'AlignLeft',
-        applicableTo: ['job_card', 'invoice', 'estimate'],
+        applicableTo: ALL_CONFIGURABLE_DOC_TYPES,
         defaultTitle: 'Work Requested / Narrative',
         supportedSettings: {
             canChangeTitle: true,
@@ -137,7 +179,7 @@ export const BLOCK_DEFINITIONS: Record<DocumentBlockType, BlockDefinition> = {
         label: 'Vehicle Inspection & Checklist',
         description: 'Safety check summary, tyre tread depths, brake measurements, fluid checks, and vehicle damage diagram.',
         icon: 'CheckSquare',
-        applicableTo: ['job_card', 'invoice'],
+        applicableTo: ['job_card', 'invoice', 'estimate', 'sor_contract', 'storage_agreement', 'rental_agreement'],
         defaultTitle: 'Vehicle Safety & Inspection',
         supportedSettings: {
             canChangeTitle: true,
@@ -149,7 +191,7 @@ export const BLOCK_DEFINITIONS: Record<DocumentBlockType, BlockDefinition> = {
         label: 'Financial Summary & Totals',
         description: 'Subtotal (Parts + Labour), VAT breakdown per tax rate, grand total, deposits applied, and balance due.',
         icon: 'Calculator',
-        applicableTo: ['invoice', 'estimate', 'job_card'],
+        applicableTo: ['invoice', 'estimate', 'job_card', 'sor_contract', 'storage_agreement', 'rental_agreement'],
         defaultTitle: 'Financial Summary',
         supportedSettings: {
             canChangeTitle: true,
@@ -162,7 +204,7 @@ export const BLOCK_DEFINITIONS: Record<DocumentBlockType, BlockDefinition> = {
         label: 'Bank & Remittance Details',
         description: 'Bank name, sort code, account number, payment reference, and accepted payment methods.',
         icon: 'CreditCard',
-        applicableTo: ['invoice', 'estimate'],
+        applicableTo: ['invoice', 'estimate', 'sor_contract', 'storage_agreement', 'rental_agreement'],
         defaultTitle: 'Bank Remittance Details',
         supportedSettings: {
             canChangeTitle: true,
@@ -176,7 +218,7 @@ export const BLOCK_DEFINITIONS: Record<DocumentBlockType, BlockDefinition> = {
         label: 'Authorisation & Signatures',
         description: 'Legal authorization disclaimer, customer collection signature box, technician completion signature, and date.',
         icon: 'PenTool',
-        applicableTo: ['job_card', 'invoice', 'estimate'],
+        applicableTo: ALL_CONFIGURABLE_DOC_TYPES,
         defaultTitle: 'Authorisation & Handover',
         supportedSettings: {
             canChangeTitle: true,
@@ -190,13 +232,38 @@ export const BLOCK_DEFINITIONS: Record<DocumentBlockType, BlockDefinition> = {
         label: 'Legal Footer & Notes',
         description: 'Registered company number, VAT registration, registered office, copyright, and invoice legal footer notes.',
         icon: 'Shield',
-        applicableTo: ['job_card', 'invoice', 'estimate'],
+        applicableTo: ALL_CONFIGURABLE_DOC_TYPES,
         defaultTitle: 'Legal Footer',
         supportedSettings: {
             canChangeTitle: true,
             hasCustomFooter: true,
             hasVatToggle: true,
             hasCompanyRegToggle: true,
+            hasStyleControl: true,
+        }
+    },
+    excess_liability: {
+        type: 'excess_liability',
+        label: 'Insurance Excess & Liability Terms',
+        description: 'Highlighted financial excess notice, damage liability terms, SORN/insurance cover notice, or deposit responsibility.',
+        icon: 'Shield',
+        applicableTo: ALL_CONFIGURABLE_DOC_TYPES,
+        defaultTitle: 'Insurance Excess & Liability',
+        supportedSettings: {
+            canChangeTitle: true,
+            hasCustomNarrative: true,
+            hasStyleControl: true,
+        }
+    },
+    driver_licence: {
+        type: 'driver_licence',
+        label: 'Driver / Rider Licence & Verification',
+        description: 'Driving licence number, DVLA check code, front/back verification status, and GDPR retention notice.',
+        icon: 'User',
+        applicableTo: ['test_ride_waiver', 'courtesy_car', 'rental_agreement'],
+        defaultTitle: 'Driver / Rider Verification',
+        supportedSettings: {
+            canChangeTitle: true,
             hasStyleControl: true,
         }
     }
@@ -383,8 +450,91 @@ export const DEFAULT_INVOICE_BLOCKS: DocumentBlockConfig[] = [
     }
 ];
 
+const DEFAULT_ESTIMATE_BLOCKS: DocumentBlockConfig[] = [
+    { id: 'est_header', type: 'header_logo', title: 'Company Header', visible: true, order: 1, settings: { logoPosition: 'right', logoHeight: 65, showVatNumber: true, showCompanyNumber: true, style: 'minimal' } },
+    { id: 'est_meta', type: 'document_meta', title: 'Estimate Reference', visible: true, order: 2, settings: { style: 'banner' } },
+    { id: 'est_customer', type: 'customer_details', title: 'Prepared For', visible: true, order: 3, settings: { style: 'boxed', showCustomerName: true, showCompanyName: true, showCustomerAddress: true, showCustomerPhone: true, showCustomerEmail: true } },
+    { id: 'est_vehicle', type: 'vehicle_details', title: 'Vehicle Details', visible: true, order: 4, settings: { style: 'boxed' } },
+    { id: 'est_narrative', type: 'narrative_description', title: 'Scope of Estimated Work', visible: true, order: 5, settings: { style: 'card' } },
+    { id: 'est_tasks', type: 'tasks_packages', title: 'Labour & Packages', visible: true, order: 6, settings: { showPrices: true, style: 'standard' } },
+    { id: 'est_parts', type: 'parts_items', title: 'Estimated Parts & Materials', visible: true, order: 7, settings: { showPrices: true, showPartNumbers: true, style: 'standard' } },
+    { id: 'est_totals', type: 'financial_totals', title: 'Estimate Totals', visible: true, order: 8, settings: { showVatBreakdown: true, style: 'highlight' } },
+    { id: 'est_signoff', type: 'terms_signoff', title: 'Estimate Terms & Authorisation', visible: true, order: 9, settings: { showCustomerSignature: true, showTechnicianSignature: false, style: 'minimal' } },
+    { id: 'est_footer', type: 'footer_legal', title: 'Legal Footer', visible: true, order: 10, settings: { style: 'minimal' } }
+];
+
+const DEFAULT_SOR_CONTRACT_BLOCKS: DocumentBlockConfig[] = [
+    { id: 'sor_header', type: 'header_logo', title: 'Company Header', visible: true, order: 1, settings: { logoPosition: 'right', logoHeight: 65, showVatNumber: true, showCompanyNumber: true, style: 'minimal' } },
+    { id: 'sor_meta', type: 'document_meta', title: 'Sale or Return Reference', visible: true, order: 2, settings: { style: 'banner' } },
+    { id: 'sor_customer', type: 'customer_details', title: 'Vehicle Owner Details', visible: true, order: 3, settings: { style: 'boxed', showCustomerName: true, showCompanyName: true, showCustomerAddress: true, showCustomerPhone: true, showCustomerEmail: true } },
+    { id: 'sor_vehicle', type: 'vehicle_details', title: 'Consigned Vehicle Details', visible: true, order: 4, settings: { style: 'boxed' } },
+    { id: 'sor_financials', type: 'financial_totals', title: 'Agreed Financial Terms (List & Return Price)', visible: true, order: 5, settings: { showVatBreakdown: false, style: 'highlight' } },
+    { id: 'sor_excess', type: 'excess_liability', title: 'Insurance & SORN Notice', visible: true, order: 6, settings: { style: 'card', customNarrativeText: 'While your vehicle is in our care, it is comprehensively insured under our Motor Trade policy. You may wish to inform your insurer and declare SORN with the DVLA.' } },
+    { id: 'sor_signoff', type: 'terms_signoff', title: 'SOR Terms, Conditions & Signatures', visible: true, order: 7, settings: { showCustomerSignature: true, showTechnicianSignature: true, style: 'standard' } },
+    { id: 'sor_footer', type: 'footer_legal', title: 'Legal Footer', visible: true, order: 8, settings: { style: 'minimal' } }
+];
+
+const DEFAULT_TEST_RIDE_WAIVER_BLOCKS: DocumentBlockConfig[] = [
+    { id: 'trw_header', type: 'header_logo', title: 'Company Header', visible: true, order: 1, settings: { logoPosition: 'right', logoHeight: 65, showVatNumber: true, showCompanyNumber: true, style: 'minimal' } },
+    { id: 'trw_meta', type: 'document_meta', title: 'Test Drive / Ride Reference', visible: true, order: 2, settings: { style: 'banner' } },
+    { id: 'trw_customer', type: 'customer_details', title: 'Driver / Rider Details', visible: true, order: 3, settings: { style: 'boxed', showCustomerName: true, showCompanyName: false, showCustomerAddress: true, showCustomerPhone: true, showCustomerEmail: true } },
+    { id: 'trw_licence', type: 'driver_licence', title: 'Licence & DVLA Verification', visible: true, order: 4, settings: { style: 'boxed' } },
+    { id: 'trw_vehicle', type: 'vehicle_details', title: 'Demonstration Vehicle / Motorcycle', visible: true, order: 5, settings: { style: 'boxed' } },
+    { id: 'trw_excess', type: 'excess_liability', title: 'Insurance Excess & Damage Liability', visible: true, order: 6, settings: { style: 'highlight', customNarrativeText: 'By signing this agreement, the driver/rider accepts full financial liability for any accidental damage, theft, or loss up to the stated insurance excess, plus uninsured damage or penalty fees.' } },
+    { id: 'trw_signoff', type: 'terms_signoff', title: 'Waiver Terms & E-Signature', visible: true, order: 7, settings: { showCustomerSignature: true, showTechnicianSignature: true, style: 'standard' } },
+    { id: 'trw_footer', type: 'footer_legal', title: 'Legal Footer', visible: true, order: 8, settings: { style: 'minimal' } }
+];
+
+const DEFAULT_STORAGE_AGREEMENT_BLOCKS: DocumentBlockConfig[] = [
+    { id: 'str_header', type: 'header_logo', title: 'Company Header', visible: true, order: 1, settings: { logoPosition: 'right', logoHeight: 65, showVatNumber: true, showCompanyNumber: true, style: 'minimal' } },
+    { id: 'str_meta', type: 'document_meta', title: 'Storage Contract Reference', visible: true, order: 2, settings: { style: 'banner' } },
+    { id: 'str_customer', type: 'customer_details', title: 'Vehicle Owner Details', visible: true, order: 3, settings: { style: 'boxed', showCustomerName: true, showCompanyName: true, showCustomerAddress: true, showCustomerPhone: true, showCustomerEmail: true } },
+    { id: 'str_vehicle', type: 'vehicle_details', title: 'Stored Vehicle Details', visible: true, order: 4, settings: { style: 'boxed' } },
+    { id: 'str_inspection', type: 'inspection_summary', title: 'Check-In Condition & Storage Care', visible: true, order: 5, settings: { style: 'card' } },
+    { id: 'str_excess', type: 'excess_liability', title: 'Storage Insurance, Battery Care & Access Notice', visible: true, order: 6, settings: { style: 'highlight', customNarrativeText: 'Vehicles are stored indoors in a monitored facility. Minimum 48 hours notice is required prior to collection.' } },
+    { id: 'str_signoff', type: 'terms_signoff', title: 'Storage Terms & Signatures', visible: true, order: 7, settings: { showCustomerSignature: true, showTechnicianSignature: true, style: 'standard' } },
+    { id: 'str_footer', type: 'footer_legal', title: 'Legal Footer', visible: true, order: 8, settings: { style: 'minimal' } }
+];
+
+const DEFAULT_COURTESY_CAR_BLOCKS: DocumentBlockConfig[] = [
+    { id: 'ccv_header', type: 'header_logo', title: 'Company Header', visible: true, order: 1, settings: { logoPosition: 'right', logoHeight: 65, showVatNumber: true, showCompanyNumber: true, style: 'minimal' } },
+    { id: 'ccv_meta', type: 'document_meta', title: 'Courtesy Loan Reference', visible: true, order: 2, settings: { style: 'banner' } },
+    { id: 'ccv_customer', type: 'customer_details', title: 'Borrower Details', visible: true, order: 3, settings: { style: 'boxed', showCustomerName: true, showCompanyName: true, showCustomerAddress: true, showCustomerPhone: true, showCustomerEmail: true } },
+    { id: 'ccv_licence', type: 'driver_licence', title: 'Driver Licence & Verification', visible: true, order: 4, settings: { style: 'boxed' } },
+    { id: 'ccv_vehicle', type: 'vehicle_details', title: 'Courtesy Vehicle Details', visible: true, order: 5, settings: { style: 'boxed' } },
+    { id: 'ccv_excess', type: 'excess_liability', title: 'Insurance Excess, Fuel & Penalty Liability', visible: true, order: 6, settings: { style: 'highlight', customNarrativeText: 'Vehicle must be returned with the same fuel level. Hirer is responsible for all parking, speeding, toll, and congestion charges plus insurance excess.' } },
+    { id: 'ccv_signoff', type: 'terms_signoff', title: 'Loan Terms & Signatures', visible: true, order: 7, settings: { showCustomerSignature: true, showTechnicianSignature: true, style: 'standard' } },
+    { id: 'ccv_footer', type: 'footer_legal', title: 'Legal Footer', visible: true, order: 8, settings: { style: 'minimal' } }
+];
+
+const DEFAULT_RENTAL_AGREEMENT_BLOCKS: DocumentBlockConfig[] = [
+    { id: 'rnt_header', type: 'header_logo', title: 'Company Header', visible: true, order: 1, settings: { logoPosition: 'right', logoHeight: 65, showVatNumber: true, showCompanyNumber: true, style: 'minimal' } },
+    { id: 'rnt_meta', type: 'document_meta', title: 'Rental Agreement Reference', visible: true, order: 2, settings: { style: 'banner' } },
+    { id: 'rnt_customer', type: 'customer_details', title: 'Hirer Details', visible: true, order: 3, settings: { style: 'boxed', showCustomerName: true, showCompanyName: true, showCustomerAddress: true, showCustomerPhone: true, showCustomerEmail: true } },
+    { id: 'rnt_licence', type: 'driver_licence', title: 'Hirer Licence & DVLA Check', visible: true, order: 4, settings: { style: 'boxed' } },
+    { id: 'rnt_vehicle', type: 'vehicle_details', title: 'Rental Vehicle Details', visible: true, order: 5, settings: { style: 'boxed' } },
+    { id: 'rnt_totals', type: 'financial_totals', title: 'Hire Charges & Security Deposit', visible: true, order: 6, settings: { showVatBreakdown: true, style: 'highlight' } },
+    { id: 'rnt_excess', type: 'excess_liability', title: 'Damage Excess & Mileage Terms', visible: true, order: 7, settings: { style: 'card', customNarrativeText: 'The hirer accepts responsibility for the agreed insurance excess, fuel replenishment, and any traffic or toll penalties incurred during the hire period.' } },
+    { id: 'rnt_signoff', type: 'terms_signoff', title: 'Rental Terms & Signatures', visible: true, order: 8, settings: { showCustomerSignature: true, showTechnicianSignature: true, style: 'standard' } },
+    { id: 'rnt_footer', type: 'footer_legal', title: 'Legal Footer', visible: true, order: 9, settings: { style: 'minimal' } }
+];
+
 export const getDefaultJobCardBlocks = (): DocumentBlockConfig[] => JSON.parse(JSON.stringify(DEFAULT_JOB_CARD_BLOCKS));
 export const getDefaultInvoiceBlocks = (): DocumentBlockConfig[] => JSON.parse(JSON.stringify(DEFAULT_INVOICE_BLOCKS));
+
+export const getDefaultBlocksForDocType = (docType: ConfigurableDocumentType): DocumentBlockConfig[] => {
+    switch (docType) {
+        case 'job_card': return getDefaultJobCardBlocks();
+        case 'invoice': return getDefaultInvoiceBlocks();
+        case 'estimate': return JSON.parse(JSON.stringify(DEFAULT_ESTIMATE_BLOCKS));
+        case 'sor_contract': return JSON.parse(JSON.stringify(DEFAULT_SOR_CONTRACT_BLOCKS));
+        case 'test_ride_waiver': return JSON.parse(JSON.stringify(DEFAULT_TEST_RIDE_WAIVER_BLOCKS));
+        case 'storage_agreement': return JSON.parse(JSON.stringify(DEFAULT_STORAGE_AGREEMENT_BLOCKS));
+        case 'courtesy_car': return JSON.parse(JSON.stringify(DEFAULT_COURTESY_CAR_BLOCKS));
+        case 'rental_agreement': return JSON.parse(JSON.stringify(DEFAULT_RENTAL_AGREEMENT_BLOCKS));
+        default: return getDefaultJobCardBlocks();
+    }
+};
 
 export const PRESET_TEMPLATES: Record<string, { name: string; documentType: 'job_card' | 'invoice'; description: string; blocks: DocumentBlockConfig[] }> = {
     'workshop_standard_job': {

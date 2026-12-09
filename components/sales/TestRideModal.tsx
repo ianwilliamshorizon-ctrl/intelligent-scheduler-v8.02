@@ -234,6 +234,13 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
     const buildContractHtml = (b: TestRideBooking) => {
         const company = entity?.name || 'Brookspeed';
         const activity = b.assetCategory === 'motorcycle' ? 'Motorcycle Test Ride' : 'Vehicle Test Drive';
+        const waiverBlocks = entity?.testRideWaiverLayout?.blocks;
+        const hasBlock = (type: string) => !waiverBlocks || waiverBlocks.length === 0 || waiverBlocks.some(blk => blk.type === type && blk.visible);
+        const getBlock = (type: string) => waiverBlocks?.find(blk => blk.type === type);
+        const excessBlock = getBlock('excess_liability');
+        const termsBlock = getBlock('terms_signoff');
+        const customTerms = termsBlock?.settings?.customTermsText || entity?.testDriveWaiverTerms;
+
         return `
             <!DOCTYPE html>
             <html>
@@ -252,41 +259,46 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                 </style>
             </head>
             <body>
-                <h1>${company} — ${activity} Agreement &amp; Damage Waiver</h1>
-                <div className="sub">Contract Ref: ${b.id} • Date: ${b.scheduledDate} at ${b.scheduledTime}</div>
+                ${hasBlock('header_logo') ? `<h1>${company} — ${activity} Agreement &amp; Damage Waiver</h1>` : ''}
+                ${hasBlock('document_meta') ? `<div class="sub">Contract Ref: ${b.id} • Date: ${b.scheduledDate} at ${b.scheduledTime}</div>` : ''}
 
                 <div class="box">
                     <div class="grid">
-                        <div><strong>Driver / Rider:</strong> ${b.customerName}</div>
-                        <div><strong>Phone / Email:</strong> ${b.customerPhone || '—'} / ${b.customerEmail || '—'}</div>
-                        <div><strong>Vehicle:</strong> ${b.vehicleLabel || '—'}</div>
-                        <div><strong>Reg / VIN:</strong> ${b.registration || '—'} ${b.vin ? `(${b.vin})` : ''}</div>
-                        <div><strong>Licence Verified:</strong> ${b.licenceNumber || 'Photocard captured'} ${b.dvlaCheckCode ? `(DVLA: ${b.dvlaCheckCode})` : ''}</div>
-                        <div><strong>Mileage Out / In:</strong> ${b.mileageOut ?? '—'} / ${b.mileageIn ?? '—'}</div>
+                        ${hasBlock('customer_details') ? `<div><strong>Driver / Rider:</strong> ${b.customerName}</div><div><strong>Phone / Email:</strong> ${b.customerPhone || '—'} / ${b.customerEmail || '—'}</div>` : ''}
+                        ${hasBlock('vehicle_details') ? `<div><strong>Vehicle:</strong> ${b.vehicleLabel || '—'}</div><div><strong>Reg / VIN:</strong> ${b.registration || '—'} ${b.vin ? `(${b.vin})` : ''}</div>` : ''}
+                        ${hasBlock('driver_licence') ? `<div><strong>Licence Verified:</strong> ${b.licenceNumber || 'Photocard captured'} ${b.dvlaCheckCode ? `(DVLA: ${b.dvlaCheckCode})` : ''}</div><div><strong>Mileage Out / In:</strong> ${b.mileageOut ?? '—'} / ${b.mileageIn ?? '—'}</div>` : ''}
                     </div>
                 </div>
 
+                ${hasBlock('excess_liability') ? `
                 <div class="excess">
-                    INSURANCE EXCESS &amp; DAMAGE LIABILITY: By signing this agreement, you accept full financial liability for any accidental damage, theft, or loss up to the insurance excess of ${formatCurrency(b.insuranceExcessAmount)}, plus any repair fees not covered by insurance due to negligence or breach of terms.
+                    ${excessBlock?.title || 'INSURANCE EXCESS & DAMAGE LIABILITY'}: ${excessBlock?.settings?.customNarrativeText
+                        ? excessBlock.settings.customNarrativeText
+                        : `By signing this agreement, you accept full financial liability for any accidental damage, theft, or loss up to the insurance excess of ${formatCurrency(b.insuranceExcessAmount)}, plus any repair fees not covered by insurance due to negligence or breach of terms.`}
                 </div>
+                ` : ''}
 
-                ${entity?.testDriveWaiverTerms?.trim()
-                    ? `<div class="terms" style="white-space:pre-line;margin-bottom:12px;">${entity.testDriveWaiverTerms}</div>`
-                    : `<ol class="terms">
-                        <li>I confirm I hold a full, valid UK/EU driving licence for the vehicle/motorcycle category being operated and have disclosed any endorsements or disqualifications.</li>
-                        <li>I accept responsibility for all road traffic offences, speeding fines, parking charges, and congestion/toll fees incurred during the test period.</li>
-                        <li>For motorcycles, I confirm I am wearing an approved safety helmet and appropriate protective riding gear.</li>
-                        <li>I will return the vehicle by the agreed time in the same condition as handed over (notes: ${b.conditionNotesOut || 'Clean / undamaged'}).</li>
-                        <li><strong>UK GDPR Notice:</strong> Driving licence photographs and DVLA check codes are held solely for insurance &amp; fraud verification and are automatically purged 14 days after return.</li>
-                    </ol>`
-                }
+                ${hasBlock('terms_signoff') ? `
+                    ${customTerms?.trim()
+                        ? `<div class="terms" style="white-space:pre-line;margin-bottom:12px;">${customTerms}</div>`
+                        : `<ol class="terms">
+                            <li>I confirm I hold a full, valid UK/EU driving licence for the vehicle/motorcycle category being operated and have disclosed any endorsements or disqualifications.</li>
+                            <li>I accept responsibility for all road traffic offences, speeding fines, parking charges, and congestion/toll fees incurred during the test period.</li>
+                            <li>For motorcycles, I confirm I am wearing an approved safety helmet and appropriate protective riding gear.</li>
+                            <li>I will return the vehicle by the agreed time in the same condition as handed over (notes: ${b.conditionNotesOut || 'Clean / undamaged'}).</li>
+                            <li><strong>UK GDPR Notice:</strong> Driving licence photographs and DVLA check codes are held solely for insurance &amp; fraud verification and are automatically purged 14 days after return.</li>
+                        </ol>`
+                    }
 
-                <div class="sig-box">
-                    <div style="font-size:12px;color:#475569;margin-bottom:6px;">
-                        <strong>Customer Signature:</strong> ${b.waiverSignedAt ? `Signed digitally on ${new Date(b.waiverSignedAt).toLocaleString()}` : 'Not yet signed'}
+                    ${termsBlock?.settings?.showCustomerSignature !== false ? `
+                    <div class="sig-box">
+                        <div style="font-size:12px;color:#475569;margin-bottom:6px;">
+                            <strong>Customer Signature:</strong> ${b.waiverSignedAt ? `Signed digitally on ${new Date(b.waiverSignedAt).toLocaleString()}` : 'Not yet signed'}
+                        </div>
+                        ${b.waiverSignatureDataUrl ? `<img src="${b.waiverSignatureDataUrl}" style="max-height:90px;border-bottom:1px solid #94a3b8;" />` : '<div style="height:50px;border-bottom:1px solid #94a3b8;"></div>'}
                     </div>
-                    ${b.waiverSignatureDataUrl ? `<img src="${b.waiverSignatureDataUrl}" style="max-height:90px;border-bottom:1px solid #94a3b8;" />` : '<div style="height:50px;border-bottom:1px solid #94a3b8;"></div>'}
-                </div>
+                    ` : ''}
+                ` : ''}
             </body>
             </html>
         `;

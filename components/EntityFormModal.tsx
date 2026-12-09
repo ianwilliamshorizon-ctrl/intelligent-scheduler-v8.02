@@ -62,7 +62,7 @@ const EntityFormModal: React.FC<EntityFormModalProps> = ({ isOpen, onClose, onSa
     const [formData, setFormData] = useState<Partial<BusinessEntity> & { tempLogoUrl?: string }>({});
     const [previewType, setPreviewType] = useState<'job_card' | 'invoice' | null>(null);
     const [isSubDesignerOpen, setIsSubDesignerOpen] = useState(false);
-    const [subDesignerDocType, setSubDesignerDocType] = useState<'job_card' | 'invoice'>('job_card');
+    const [subDesignerDocType, setSubDesignerDocType] = useState<T.ConfigurableDocumentType>('job_card');
 
     const printRef = React.useRef<HTMLDivElement>(null);
     const handlePrint = useReactToPrint({
@@ -138,7 +138,7 @@ const EntityFormModal: React.FC<EntityFormModalProps> = ({ isOpen, onClose, onSa
         onClose();
     };
 
-    const handleOpenDesigner = (docType: 'job_card' | 'invoice') => {
+    const handleOpenDesigner = (docType: T.ConfigurableDocumentType) => {
         setSubDesignerDocType(docType);
         setIsSubDesignerOpen(true);
     };
@@ -378,53 +378,78 @@ const EntityFormModal: React.FC<EntityFormModalProps> = ({ isOpen, onClose, onSa
                                 </p>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                                 {/* Job Card Layout Card */}
-                                <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs hover:shadow-md transition-all space-y-4">
+                                <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs hover:shadow-md transition-all space-y-4">
                                     <div className="flex items-center gap-3">
                                         <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl">
-                                            <FileText size={22} />
+                                            <FileText size={20} />
                                         </div>
                                         <div>
-                                            <h4 className="font-black text-slate-900 uppercase text-xs tracking-tight">Workshop Job Card Layout</h4>
-                                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Technician Work Sheet & Signoff</p>
+                                            <h4 className="font-black text-slate-900 uppercase text-xs tracking-tight">Workshop Job Card</h4>
+                                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Technician Work Sheet</p>
                                         </div>
                                     </div>
                                     <p className="text-xs text-slate-600">
-                                        Configure vehicle details, technician instructions, parts & labour lists, labour tracking, and customer signature sign-off.
+                                        Configure vehicle details, technician instructions, parts &amp; labour lists, and signature sign-off.
                                     </p>
-                                    <div className="pt-2">
+                                    <div className="pt-1">
                                         <button
                                             type="button"
                                             onClick={() => handleOpenDesigner('job_card')}
                                             className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-2 cursor-pointer"
                                         >
-                                            <Layout size={14} /> Open Job Card Form Builder
+                                            <Layout size={14} /> Open Job Card Builder
                                         </button>
                                     </div>
                                 </div>
 
                                 {/* Invoice Layout Card */}
-                                <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs hover:shadow-md transition-all space-y-4">
+                                <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs hover:shadow-md transition-all space-y-4">
                                     <div className="flex items-center gap-3">
                                         <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl">
-                                            <Building2 size={22} />
+                                            <Building2 size={20} />
                                         </div>
                                         <div>
-                                            <h4 className="font-black text-slate-900 uppercase text-xs tracking-tight">Customer Invoice Layout</h4>
-                                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Billing & Remittance Statement</p>
+                                            <h4 className="font-black text-slate-900 uppercase text-xs tracking-tight">Customer Invoice</h4>
+                                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Billing &amp; Remittance</p>
                                         </div>
                                     </div>
                                     <p className="text-xs text-slate-600">
-                                        Configure billing details, line items table, financial VAT totals, bank remittance information, and legal footers.
+                                        Configure billing details, line items, financial VAT totals, bank remittance, and legal footers.
                                     </p>
-                                    <div className="pt-2">
+                                    <div className="pt-1">
                                         <button
                                             type="button"
                                             onClick={() => handleOpenDesigner('invoice')}
                                             className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-2 cursor-pointer"
                                         >
-                                            <Layout size={14} /> Open Invoice Form Builder
+                                            <Layout size={14} /> Open Invoice Builder
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Estimate Layout Card */}
+                                <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs hover:shadow-md transition-all space-y-4">
+                                    <div className="flex items-center gap-3">
+                                        <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl">
+                                            <FileText size={20} />
+                                        </div>
+                                        <div>
+                                            <h4 className="font-black text-slate-900 uppercase text-xs tracking-tight">Estimate / Quote</h4>
+                                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pre-Work Quotation</p>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-slate-600">
+                                        Configure scope of work blocks, estimated parts/labour, VAT summary, and customer authorisation.
+                                    </p>
+                                    <div className="pt-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOpenDesigner('estimate')}
+                                            className="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+                                        >
+                                            <Layout size={14} /> Open Estimate Builder
                                         </button>
                                     </div>
                                 </div>
@@ -502,22 +527,86 @@ const EntityFormModal: React.FC<EntityFormModalProps> = ({ isOpen, onClose, onSa
                                         rows={3} 
                                         placeholder="I hereby authorize the repair work and acknowledge receipt of vehicle in satisfactory condition. All parts replaced remain the property of the workshop until invoice is paid in full."
                                     />
-                                    <EntityFormTextarea label="Sale or Return (SOR) & Vehicle Order Contract Terms" name="sorTermsAndConditions" value={formData.sorTermsAndConditions || ''} onChange={handleChange} rows={3} />
-                                    <EntityFormTextarea label="Test Drive / Ride Liability & Waiver Terms" name="testDriveWaiverTerms" value={formData.testDriveWaiverTerms || ''} onChange={handleChange} rows={3} placeholder="Custom clauses for Test Drive / Test Ride waivers (optional — defaults to standard UK licence, excess & penalty terms)." />
-                                    <div>
-                                        <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Default Test Drive / Ride Insurance Excess (£)</label>
-                                        <input
-                                            type="number"
-                                            name="defaultTestDriveExcess"
-                                            value={formData.defaultTestDriveExcess ?? ''}
-                                            onChange={e => setFormData(p => ({ ...p, defaultTestDriveExcess: e.target.value ? parseFloat(e.target.value) : undefined }))}
-                                            placeholder="1000"
-                                            className="w-48 p-2.5 border border-slate-300 rounded-lg text-sm font-bold"
-                                        />
+                                    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-xs font-black uppercase text-slate-700">Sale or Return (SOR) &amp; Vehicle Order Contract</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenDesigner('sor_contract')}
+                                                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                                            >
+                                                <Layout size={13} /> Build Blocks &amp; Layout
+                                            </button>
+                                        </div>
+                                        <EntityFormTextarea label="Contract Terms & Conditions" name="sorTermsAndConditions" value={formData.sorTermsAndConditions || ''} onChange={handleChange} rows={3} />
                                     </div>
-                                    <EntityFormTextarea label="Storage Terms & Conditions" name="storageTermsAndConditions" value={formData.storageTermsAndConditions || ''} onChange={handleChange} rows={3} />
-                                    <EntityFormTextarea label="Courtesy Car Agreement Terms" name="courtesyCarTermsAndConditions" value={formData.courtesyCarTermsAndConditions || ''} onChange={handleChange} rows={3} />
-                                    <EntityFormTextarea label="Rental Vehicle Agreement Terms" name="rentalTermsAndConditions" value={formData.rentalTermsAndConditions || ''} onChange={handleChange} rows={3} />
+
+                                    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-xs font-black uppercase text-slate-700">Test Drive / Ride Liability &amp; Waiver</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenDesigner('test_ride_waiver')}
+                                                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                                            >
+                                                <Layout size={13} /> Build Blocks &amp; Layout
+                                            </button>
+                                        </div>
+                                        <EntityFormTextarea label="Waiver Clauses" name="testDriveWaiverTerms" value={formData.testDriveWaiverTerms || ''} onChange={handleChange} rows={3} placeholder="Custom clauses for Test Drive / Test Ride waivers (optional — defaults to standard UK licence, excess & penalty terms)." />
+                                        <div>
+                                            <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Default Test Drive / Ride Insurance Excess (£)</label>
+                                            <input
+                                                type="number"
+                                                name="defaultTestDriveExcess"
+                                                value={formData.defaultTestDriveExcess ?? ''}
+                                                onChange={e => setFormData(p => ({ ...p, defaultTestDriveExcess: e.target.value ? parseFloat(e.target.value) : undefined }))}
+                                                placeholder="1000"
+                                                className="w-48 p-2.5 border border-slate-300 rounded-lg text-sm font-bold bg-white"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-xs font-black uppercase text-slate-700">Storage Agreement</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenDesigner('storage_agreement')}
+                                                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                                            >
+                                                <Layout size={13} /> Build Blocks &amp; Layout
+                                            </button>
+                                        </div>
+                                        <EntityFormTextarea label="Storage Terms & Conditions" name="storageTermsAndConditions" value={formData.storageTermsAndConditions || ''} onChange={handleChange} rows={3} />
+                                    </div>
+
+                                    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-xs font-black uppercase text-slate-700">Courtesy Vehicle Agreement</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenDesigner('courtesy_car')}
+                                                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                                            >
+                                                <Layout size={13} /> Build Blocks &amp; Layout
+                                            </button>
+                                        </div>
+                                        <EntityFormTextarea label="Courtesy Car Agreement Terms" name="courtesyCarTermsAndConditions" value={formData.courtesyCarTermsAndConditions || ''} onChange={handleChange} rows={3} />
+                                    </div>
+
+                                    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-xs font-black uppercase text-slate-700">Rental Vehicle Agreement</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenDesigner('rental_agreement')}
+                                                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                                            >
+                                                <Layout size={13} /> Build Blocks &amp; Layout
+                                            </button>
+                                        </div>
+                                        <EntityFormTextarea label="Rental Vehicle Agreement Terms" name="rentalTermsAndConditions" value={formData.rentalTermsAndConditions || ''} onChange={handleChange} rows={3} />
+                                    </div>
                                 </div>
                             </div>
 

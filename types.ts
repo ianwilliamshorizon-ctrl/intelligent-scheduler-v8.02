@@ -653,7 +653,9 @@ export type DocumentBlockType =
     | 'bank_details'
     | 'terms_signoff'
     | 'footer_legal'
-    | 'inspection_summary';
+    | 'inspection_summary'
+    | 'excess_liability'
+    | 'driver_licence';
 
 export type DocumentContainerStyle = 'standard' | 'boxed' | 'highlight' | 'card' | 'banner' | 'minimal';
 export type DocumentContainerColor = 'default' | 'slate' | 'indigo' | 'blue' | 'sky' | 'emerald' | 'amber' | 'rose' | 'purple' | 'dark';
@@ -701,10 +703,20 @@ export interface DocumentBlockConfig {
     };
 }
 
+export type ConfigurableDocumentType =
+    | 'job_card'
+    | 'invoice'
+    | 'estimate'
+    | 'sor_contract'
+    | 'test_ride_waiver'
+    | 'storage_agreement'
+    | 'courtesy_car'
+    | 'rental_agreement';
+
 export interface DocumentTemplateConfig {
     id?: string;
     name?: string;
-    documentType: 'job_card' | 'invoice' | 'estimate';
+    documentType: ConfigurableDocumentType;
     blocks: DocumentBlockConfig[];
     accentColor?: string;
     fontFamily?: string;
@@ -793,6 +805,11 @@ export interface BusinessEntity {
     jobCardLayout?: DocumentTemplateConfig;
     invoiceLayout?: DocumentTemplateConfig;
     estimateLayout?: DocumentTemplateConfig;
+    sorContractLayout?: DocumentTemplateConfig;
+    testRideWaiverLayout?: DocumentTemplateConfig;
+    storageAgreementLayout?: DocumentTemplateConfig;
+    courtesyCarLayout?: DocumentTemplateConfig;
+    rentalAgreementLayout?: DocumentTemplateConfig;
     enableLaborTracking?: boolean;
 }
 
