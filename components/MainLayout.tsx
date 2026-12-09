@@ -146,6 +146,22 @@ const MainLayout: React.FC<{
                     </div>
                 </nav>
 
+                {onToggleMobileMode && (
+                    <div className="px-2 pb-2">
+                        <button
+                            onClick={() => {
+                                setIsSidebarOpen(false);
+                                onToggleMobileMode();
+                            }}
+                            className="w-full flex items-center justify-center lg:justify-start px-3 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-colors shadow-sm"
+                            title="Switch to Mobile / Bay Mode"
+                        >
+                            <Smartphone size={18} className="min-w-[18px]" />
+                            {(isSidebarOpen || window.innerWidth < 1024) && <span className="ml-3">Back to Mobile View</span>}
+                        </button>
+                    </div>
+                )}
+
                 <div 
                     className="p-3 border-t border-slate-800 text-[11px] text-slate-400 text-center font-mono select-none hidden lg:flex items-center justify-center gap-1.5 hover:text-white transition-colors cursor-pointer"
                     onClick={() => {
@@ -234,7 +250,7 @@ const MainLayout: React.FC<{
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 lg:gap-4 ml-2">
+                    <div className="flex items-center gap-1 sm:gap-2 lg:gap-4 ml-2 flex-shrink-0 overflow-x-auto max-w-[62vw] sm:max-w-none">
                         {onOpenAssistant && (
                             <button 
                                 onClick={onOpenAssistant} 
@@ -261,10 +277,10 @@ const MainLayout: React.FC<{
                             <button 
                                 onClick={onToggleMobileMode} 
                                 title="Switch to Mobile / Bay Mode"
-                                className="p-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-full transition-colors flex items-center gap-1.5 font-bold text-xs"
+                                className="flex-shrink-0 px-2.5 py-1.5 sm:p-2 text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 rounded-full transition-colors flex items-center gap-1.5 font-bold text-xs"
                             >
-                                <Smartphone size={20} className="text-indigo-600" />
-                                <span className="hidden lg:inline">Mobile Mode</span>
+                                <Smartphone size={16} className="text-indigo-600 sm:w-5 sm:h-5" />
+                                <span className="text-[11px] lg:text-xs">Mobile</span>
                             </button>
                         )}
 

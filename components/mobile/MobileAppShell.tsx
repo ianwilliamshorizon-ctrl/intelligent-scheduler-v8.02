@@ -75,6 +75,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
     const [searchFilter, setSearchFilter] = useState('');
     const [cockpitFilter, setCockpitFilter] = useState<'on-ramps' | 'all-onsite' | 'checked-in' | 'in-workshop' | 'awaiting-parts' | 'complete' | 'ready-invoice' | 'invoiced'>('on-ramps');
     const [cockpitSearch, setCockpitSearch] = useState('');
+    const [findingSearch, setFindingSearch] = useState('');
     const [activeFindingJob, setActiveFindingJob] = useState<Job | null>(null);
     const [activeInspectionJob, setActiveInspectionJob] = useState<Job | null>(null);
     const [activeCheckInJob, setActiveCheckInJob] = useState<Job | null>(null);
@@ -1371,37 +1372,88 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                             Snap immediate vehicle defect photos, assign severity, and notify front desk.
                         </p>
 
-                        <div className="mt-4 space-y-2 text-left">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
-                                Select Vehicle / Job:
-                            </span>
-                            {jobs.filter(j => {
-                                if (selectedEntityId && selectedEntityId !== 'all' && j.entityId !== selectedEntityId) return false;
-                                return j.status === 'In Progress' || j.status === 'Allocated';
-                            }).map(j => {
-                                const veh = vehicles.find(v => v.id === j.vehicleId);
-                                return (
+                        <div className="mt-4 space-y-2.5 text-left">
+                            <div className="relative">
+                                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                <input
+                                    type="text"
+                                    value={findingSearch}
+                                    onChange={(e) => setFindingSearch(e.target.value)}
+                                    placeholder="Search reg, customer, or job #..."
+                                    className="w-full pl-9 pr-8 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                                />
+                                {findingSearch && (
                                     <button
-                                        key={j.id}
                                         type="button"
-                                        onClick={() => setActiveFindingJob(j)}
-                                        className="w-full p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 flex items-center justify-between active:scale-95 transition text-left cursor-pointer"
+                                        onClick={() => setFindingSearch('')}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
                                     >
-                                        <div className="flex items-center gap-2">
-                                            {renderUKPlate(veh?.registration || j.vehicleRegistration || '')}
-                                            <div>
-                                                <span className="text-xs font-bold text-white block">
-                                                    {veh?.make} {veh?.model}
-                                                </span>
-                                                <span className="text-[10px] text-slate-400">
-                                                    {j.description}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <ChevronRight size={16} className="text-slate-500" />
+                                        <X size={14} />
                                     </button>
-                                );
-                            })}
+                                )}
+                            </div>
+
+                            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                                Select Job Card to Associate Photos:
+                            </span>
+                            {jobs
+                                .filter(j => {
+                                    if (selectedEntityId && selectedEntityId !== 'all' && j.entityId !== selectedEntityId) return false;
+                                    if (j.status === 'Closed' || j.status === 'Cancelled' || j.status === 'Archived' || j.status === 'Invoiced') return false;
+                                    const q = findingSearch.trim().toLowerCase();
+                                    if (!q) return true;
+                                    const veh = vehicles.find(v => v.id === j.vehicleId);
+                                    const cust = customers.find(c => c.id === j.customerId);
+                                    const custName = cust ? `${cust.forename || ''} ${cust.surname || ''} ${cust.companyName || ''}` : '';
+                                    return (
+                                        j.id.toLowerCase().includes(q) ||
+                                        (veh?.registration || j.vehicleRegistration || '').toLowerCase().includes(q) ||
+                                        `${veh?.make || ''} ${veh?.model || ''}`.toLowerCase().includes(q) ||
+                                        custName.toLowerCase().includes(q) ||
+                                        (j.description || '').toLowerCase().includes(q)
+                                    );
+                                })
+                                .sort((a, b) => {
+                                    const score = (j: Job) =>
+                                        (j.status === 'In Progress' ? 0 : j.vehicleStatus === 'On Site' ? 1 : j.status === 'Allocated' ? 2 : 3);
+                                    return score(a) - score(b);
+                                })
+                                .map(j => {
+                                    const veh = vehicles.find(v => v.id === j.vehicleId);
+                                    const cust = customers.find(c => c.id === j.customerId);
+                                    return (
+                                        <button
+                                            key={j.id}
+                                            type="button"
+                                            onClick={() => setActiveFindingJob(j)}
+                                            className="w-full p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 flex items-center justify-between gap-2 active:scale-95 transition text-left cursor-pointer"
+                                        >
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                {renderUKPlate(veh?.registration || j.vehicleRegistration || '')}
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                                        <span className="text-xs font-bold text-white truncate">
+                                                            {veh?.make} {veh?.model}
+                                                        </span>
+                                                        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${
+                                                            j.status === 'In Progress'
+                                                                ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
+                                                                : j.vehicleStatus === 'On Site'
+                                                                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                                                    : 'bg-slate-700 text-slate-300 border-slate-600'
+                                                        }`}>
+                                                            {j.status}
+                                                        </span>
+                                                    </div>
+                                                    <span className="text-[10px] text-slate-400 block truncate">
+                                                        #{j.id}{cust ? ` • ${cust.forename} ${cust.surname}` : ''} • {j.description}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <ChevronRight size={16} className="text-slate-500 shrink-0" />
+                                        </button>
+                                    );
+                                })}
                         </div>
                     </div>
                 </main>
@@ -1603,9 +1655,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                 <button
                     type="button"
                     onClick={() => {
-                        if (inProgressJob) {
-                            setActiveFindingJob(inProgressJob);
-                        } else if (jobs.length > 0) {
+                        if (jobs.length > 0) {
                             setActiveTab('finding');
                         } else {
                             toast.info('No jobs available to log defect');
