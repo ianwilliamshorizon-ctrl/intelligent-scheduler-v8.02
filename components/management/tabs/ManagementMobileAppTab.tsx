@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { 
     Smartphone, Download, QrCode, Copy, Check, ExternalLink, 
     ShieldCheck, RefreshCw, Sparkles, Info, HelpCircle, Share2, 
-    Printer, Apple, ChevronRight, CheckCircle2, ArrowRight, Radio
+    Printer, Apple, ChevronRight, CheckCircle2, ArrowRight, Radio, X
 } from 'lucide-react';
 
 interface ManagementMobileAppTabProps {
@@ -22,6 +22,7 @@ export const ManagementMobileAppTab: React.FC<ManagementMobileAppTabProps> = ({ 
     });
     const [isEditingApkUrl, setIsEditingApkUrl] = useState(false);
     const [apkInput, setApkInput] = useState(customApkUrl);
+    const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
     // Compute active URLs
     const liveAppUrl = typeof window !== 'undefined' 
@@ -177,15 +178,14 @@ export const ManagementMobileAppTab: React.FC<ManagementMobileAppTabProps> = ({ 
                         <Printer size={15} />
                         Print Guide
                     </button>
-                    <a
-                        href={currentUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white rounded-xl text-xs font-bold border border-indigo-400/50 transition-all flex items-center gap-1.5 shadow-sm"
+                    <button
+                        type="button"
+                        onClick={() => setIsPreviewOpen(true)}
+                        className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white rounded-xl text-xs font-bold border border-indigo-400/50 transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
                     >
-                        <ExternalLink size={15} />
+                        <Smartphone size={15} />
                         Open Preview
-                    </a>
+                    </button>
                 </div>
             </div>
 
@@ -498,6 +498,49 @@ export const ManagementMobileAppTab: React.FC<ManagementMobileAppTabProps> = ({ 
                     </div>
                 </div>
             </div>
+
+            {/* In-App Phone-Frame Live Preview Modal */}
+            {isPreviewOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4">
+                    <div className="flex flex-col items-center gap-3 max-h-full">
+                        <div className="flex items-center justify-between w-[390px] max-w-[92vw] px-2 text-white">
+                            <div className="flex items-center gap-2">
+                                <Smartphone size={16} className="text-indigo-400" />
+                                <span className="text-xs font-black uppercase tracking-wider">
+                                    Mobile App Live Preview
+                                </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <a
+                                    href={liveAppUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white transition"
+                                >
+                                    <ExternalLink size={12} />
+                                    New Tab
+                                </a>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsPreviewOpen(false)}
+                                    className="p-1.5 rounded-lg bg-white/10 hover:bg-rose-600 text-white transition cursor-pointer"
+                                    title="Close Preview"
+                                >
+                                    <X size={16} />
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="w-[390px] max-w-[92vw] h-[760px] max-h-[82vh] rounded-[2.5rem] border-[10px] border-slate-900 shadow-2xl overflow-hidden bg-slate-950 ring-1 ring-white/15">
+                            <iframe
+                                src={liveAppUrl}
+                                title="BROOKSPEED Mobile App Preview"
+                                className="w-full h-full border-0 bg-slate-950"
+                            />
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
