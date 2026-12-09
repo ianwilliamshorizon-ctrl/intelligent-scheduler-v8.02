@@ -3,7 +3,7 @@ import { useApp } from '../core/state/AppContext';
 import { useData } from '../core/state/DataContext';
 import { 
     Menu, LogOut, Settings, Building2, UserCheck, LayoutDashboard, 
-    Calendar, Wrench, Briefcase, FileText, ShoppingCart, Car, 
+    Calendar, Wrench, Briefcase, FileText, ShoppingCart, Car, Bike, 
     Archive, Truck, MessageSquare, Phone, CalendarDays, GitPullRequest, Search, X, HelpCircle, Building, AlertCircle, BarChart3, Sparkles, Smartphone, MoveVertical, Headphones, Award
 } from 'lucide-react';
 import * as T from '../types';
@@ -25,8 +25,9 @@ const MainLayout: React.FC<{
         currentUser, selectedEntityId, setSelectedEntityId, 
         allWorkshops, logout, platformFeatures
     } = useApp();
-    const { roles, customers, vehicles, parts } = useData();
-    const { isAppSpacing, toggleAppSpacing, isStandalone } = useAppSpacing();
+    const { roles, customers, vehicles, parts, trainingRecords } = useData();
+    const { isAppSpacing } = useAppSpacing();
+    const cpdSummary = getUserCpdSummary(currentUser, trainingRecords);
 
     const [isSidebarOpen, setIsSidebarOpen] = useState(window.innerWidth >= 1024);
     const [searchQuery, setSearchQuery] = useState('');
@@ -74,6 +75,7 @@ const MainLayout: React.FC<{
         { id: 'purchaseOrders', label: 'Purchase Orders', icon: ShoppingCart },
         { id: 'financials', label: 'Financial Reporting', icon: BarChart3 },
         { id: 'sales', label: 'Car Sales', icon: Car },
+        { id: 'motorcycleSales', label: 'Motorcycle Sales', icon: Bike },
         { id: 'storage', label: 'Vehicle Storage', icon: Archive },
         { id: 'rentals', label: 'Rentals', icon: Truck },
         { id: 'communications', label: 'Comms', icon: MessageSquare },
@@ -82,9 +84,10 @@ const MainLayout: React.FC<{
     ];
 
     const userRoleDef = roles.find(r => r.name === currentUser.role);
+    const isSuperAdminUser = currentUser.role === 'Super Admin' || Boolean(currentUser.isSuperAdmin) || Boolean(userRoleDef?.managedDataPermissions?.isSuperAdmin);
     const allowedViews = currentUser.allowedViews || userRoleDef?.defaultAllowedViews || [];
     const visibleNavItems = navItems.filter(item =>
-        allowedViews.includes(item.id as T.ViewType) && isFeatureEnabled(item.id, platformFeatures)
+        (isSuperAdminUser || allowedViews.includes(item.id as T.ViewType)) && isFeatureEnabled(item.id, platformFeatures)
     );
 
     return (
@@ -146,8 +149,30 @@ const MainLayout: React.FC<{
                     </div>
                 </nav>
 
-                {onToggleMobileMode && (
-                    <div className="px-2 pb-2">
+                <div className="px-2 pb-2 space-y-1.5">
+                    <button
+                        onClick={() => {
+                            setIsSidebarOpen(false);
+                            onOpenHelpCentre();
+                        }}
+                        data-action="help-centre"
+                        title="Open Help & CPD Training Studio"
+                        className="w-full flex items-center justify-center lg:justify-start px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors"
+                    >
+                        <HelpCircle size={18} className="min-w-[18px] text-indigo-300" />
+                        {(isSidebarOpen || window.innerWidth < 1024) && (
+                            <span className="ml-3 flex items-center justify-between flex-1 gap-2">
+                                <span>Help &amp; CPD</span>
+                                {cpdSummary.requiredCount > 0 && (
+                                    <span className="px-1.5 py-0.5 rounded bg-slate-900/80 text-[10px] font-bold text-indigo-300">
+                                        {cpdSummary.completedCurrentCount}/{cpdSummary.requiredCount}
+                                    </span>
+                                )}
+                            </span>
+                        )}
+                    </button>
+
+                    {onToggleMobileMode && (
                         <button
                             onClick={() => {
                                 setIsSidebarOpen(false);
@@ -159,8 +184,8 @@ const MainLayout: React.FC<{
                             <Smartphone size={18} className="min-w-[18px]" />
                             {(isSidebarOpen || window.innerWidth < 1024) && <span className="ml-3">Back to Mobile View</span>}
                         </button>
-                    </div>
-                )}
+                    )}
+                </div>
 
                 <div 
                     className="p-3 border-t border-slate-800 text-[11px] text-slate-400 text-center font-mono select-none hidden lg:flex items-center justify-center gap-1.5 hover:text-white transition-colors cursor-pointer"
@@ -272,57 +297,6 @@ const MainLayout: React.FC<{
                                 <span className="hidden xl:inline">Booking Assistant</span>
                             </button>
                         )}
-
-                        {onToggleMobileMode && (
-                            <button 
-                                onClick={onToggleMobileMode} 
-                                title="Switch to Mobile / Bay Mode"
-                                className="flex-shrink-0 px-2.5 py-1.5 sm:p-2 text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 rounded-full transition-colors flex items-center gap-1.5 font-bold text-xs"
-                            >
-                                <Smartphone size={16} className="text-indigo-600 sm:w-5 sm:h-5" />
-                                <span className="text-[11px] lg:text-xs">Mobile</span>
-                            </button>
-                        )}
-
-                        <button 
-                            onClick={toggleAppSpacing} 
-                            title={isAppSpacing ? "App Screen Spacing Active: Extra top padding enabled (Click for Compact mode)" : "Compact Mode: Standard top padding (Click to enable App Screen Spacing)"}
-                            className={`p-2 rounded-full transition-colors flex items-center gap-1.5 font-bold text-xs ${
-                                isAppSpacing 
-                                    ? 'text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 shadow-xs' 
-                                    : 'text-gray-400 hover:text-indigo-600 hover:bg-indigo-50'
-                            }`}
-                        >
-                            <MoveVertical size={18} className={isAppSpacing ? "text-indigo-600" : "text-gray-400"} />
-                            <span className="hidden xl:inline text-[11px] font-semibold">{isAppSpacing ? 'App Spacing' : 'Compact'}</span>
-                        </button>
-
-                         {(() => {
-                            const { trainingRecords } = useData();
-                            const cpd = getUserCpdSummary(currentUser, trainingRecords);
-                            const badgeClasses =
-                                cpd.refresherDueCount > 0
-                                    ? 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-                                    : cpd.percentComplete === 100
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                                        : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100';
-                            return (
-                                <button
-                                    onClick={onOpenHelpCentre}
-                                    data-action="help-centre"
-                                    title="Open Help & CPD Training Studio"
-                                    className={`px-2.5 py-1.5 rounded-full border transition-colors flex items-center gap-1.5 text-xs font-bold cursor-pointer ${badgeClasses}`}
-                                >
-                                    <HelpCircle size={16} />
-                                    {cpd.requiredCount > 0 && (
-                                        <span className="hidden md:inline-flex items-center gap-1 text-[11px]">
-                                            <Award size={12} />
-                                            CPD {cpd.completedCurrentCount}/{cpd.requiredCount}
-                                        </span>
-                                    )}
-                                </button>
-                            );
-                        })()}
 
                         <div className="hidden sm:flex items-center gap-3">
                             <div className="flex flex-col items-end">

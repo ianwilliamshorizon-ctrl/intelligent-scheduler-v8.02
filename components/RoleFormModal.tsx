@@ -12,7 +12,7 @@ interface RoleFormModalProps {
 
 const ALL_VIEWS: ViewType[] = [
     'dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 
-    'estimates', 'invoices', 'purchaseOrders', 'jobs', 'sales', 'storage', 
+    'estimates', 'invoices', 'purchaseOrders', 'jobs', 'sales', 'motorcycleSales', 'storage', 
     'rentals', 'absence', 'management'
 ];
 

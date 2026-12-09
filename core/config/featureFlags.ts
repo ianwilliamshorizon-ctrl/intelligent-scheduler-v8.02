@@ -34,6 +34,7 @@ export const PLATFORM_FEATURES: PlatformFeatureDef[] = [
     { id: 'inquiries', label: 'Inquiries', category: 'Commercial & Add-Ons', description: 'Inbound booking leads and email/phone inquiry triage.' },
     { id: 'communications', label: 'Comms', category: 'Commercial & Add-Ons', description: 'MOT/Tax reminders, AI flyers, and customer correspondence.' },
     { id: 'sales', label: 'Car Sales', category: 'Commercial & Add-Ons', description: 'Vehicle sales stock, SOR contracts, and prospect tracking.' },
+    { id: 'motorcycleSales', label: 'Motorcycle Sales', category: 'Commercial & Add-Ons', description: 'New & used motorcycle dealership CRM, demo stock, brochures, and sales pipeline.' },
     { id: 'storage', label: 'Vehicle Storage', category: 'Commercial & Add-Ons', description: 'Long-term vehicle storage bays, chargers, and billing.' },
     { id: 'rentals', label: 'Rentals', category: 'Commercial & Add-Ons', description: 'Courtesy and rental fleet bookings, check-in/out reports.' },
 ];

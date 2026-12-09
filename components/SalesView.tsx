@@ -2,17 +2,20 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useData } from '../core/state/DataContext';
 import { useApp } from '../core/state/AppContext';
-import { BusinessEntity, SaleVehicle, Vehicle, Customer, Prospect, SalesPipelineStage, SalesBrochure } from '../types';
-import { Car, Tag, CheckCircle, Clock, MoreHorizontal, User, BatteryCharging, KeyRound, PlusCircle, Search, X, FileText, Users, Link as LinkIcon, Edit, UserCheck, Flame, TrendingUp, BookOpen } from 'lucide-react';
+import { BusinessEntity, SaleVehicle, Vehicle, Customer, Prospect, SalesPipelineStage, SalesBrochure, TestRideBooking } from '../types';
+import { Car, Bike, Tag, CheckCircle, Clock, MoreHorizontal, User, BatteryCharging, KeyRound, PlusCircle, Search, X, FileText, Users, Link as LinkIcon, Edit, UserCheck, Flame, TrendingUp, BookOpen, ShieldCheck } from 'lucide-react';
 import { formatCurrency } from '../utils/formatUtils';
 import { getCustomerDisplayName } from '../core/utils/customerUtils';
 import { getInvoiceGrossTotal, getInvoicePaymentStatus } from '../core/utils/invoiceCalculations';
 import { SalesCrmPipeline } from './sales/SalesCrmPipeline';
 import { SalesBrochureModal } from './sales/SalesBrochureModal';
+import { TestRideModal } from './sales/TestRideModal';
+import { getTestRideBookings } from '../core/services/testRideService';
 import { saveDocument } from '../core/db/index';
 
 interface SalesViewProps {
     entity: BusinessEntity;
+    defaultCategory?: 'all' | 'car' | 'motorcycle';
     onManageSaleVehicle: (saleVehicle: SaleVehicle) => void;
     onAddSaleVehicle: () => void;
     onGenerateReport: () => void;
@@ -22,18 +25,39 @@ interface SalesViewProps {
     onPrintProspects: () => void;
 }
 
-const SalesView: React.FC<SalesViewProps> = ({ entity, onManageSaleVehicle, onAddSaleVehicle, onGenerateReport, onAddProspect, onEditProspect, onViewCustomer, onPrintProspects }) => {
+const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', onManageSaleVehicle, onAddSaleVehicle, onGenerateReport, onAddProspect, onEditProspect, onViewCustomer, onPrintProspects }) => {
     const { saleVehicles, vehicles, customers, prospects, setProspects, invoices, taxRates, businessEntities = [] } = useData();
     const { selectedEntityId, currentUser } = useApp();
-    const [activeTab, setActiveTab] = useState<'crm' | 'forSale' | 'prospects'>('crm');
+    const [activeTab, setActiveTab] = useState<'crm' | 'testRides' | 'forSale' | 'prospects'>('crm');
     const [searchTerm, setSearchTerm] = useState('');
     const [salesEntityFilter, setSalesEntityFilter] = useState<string>(selectedEntityId || 'all');
-    const [categoryFilter, setCategoryFilter] = useState<'all' | 'car' | 'motorcycle'>('all');
+    const [categoryFilter, setCategoryFilter] = useState<'all' | 'car' | 'motorcycle'>(defaultCategory);
     const [brochureModalState, setBrochureModalState] = useState<{ isOpen: boolean; prospect: Prospect | null }>({ isOpen: false, prospect: null });
+    const [testRides, setTestRides] = useState<TestRideBooking[]>([]);
+    const [testRideModalState, setTestRideModalState] = useState<{ isOpen: boolean; booking: TestRideBooking | null; prospect: Prospect | null }>({ isOpen: false, booking: null, prospect: null });
 
     useEffect(() => {
-        setSalesEntityFilter(selectedEntityId || 'all');
-    }, [selectedEntityId]);
+        getTestRideBookings().then(setTestRides).catch(() => {});
+    }, []);
+
+    useEffect(() => {
+        setCategoryFilter(defaultCategory);
+        if (defaultCategory === 'motorcycle') {
+            const motoEnt = businessEntities.find(e => {
+                const n = (e.name || '').toLowerCase();
+                return e.dealershipAssetType === 'motorcycle' || n.includes('motor') || n.includes('bike');
+            });
+            setSalesEntityFilter(motoEnt ? motoEnt.id : (selectedEntityId || 'all'));
+        } else if (defaultCategory === 'car') {
+            const carEnt = businessEntities.find(e => {
+                const n = (e.name || '').toLowerCase();
+                return e.dealershipAssetType === 'car' || (n.includes('car') && n.includes('sale'));
+            });
+            setSalesEntityFilter(carEnt ? carEnt.id : (selectedEntityId || 'all'));
+        } else {
+            setSalesEntityFilter(selectedEntityId || 'all');
+        }
+    }, [selectedEntityId, defaultCategory, businessEntities]);
     
     const vehiclesById = useMemo(() => new Map(vehicles.map(v => [v.id, v])), [vehicles]);
     const customersById = useMemo(() => new Map(customers.map(c => [c.id, c])), [customers]);
@@ -80,6 +104,19 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, onManageSaleVehicle, onAd
             (p.desiredVehicle || '').toLowerCase().includes(lowerSearch)
         );
     }, [entityScopedProspects, lowerSearch, searchTerm]);
+
+    const filteredTestRides = useMemo(() => {
+        return testRides.filter(tr => {
+            if (salesEntityFilter !== 'all' && tr.entityId && tr.entityId !== salesEntityFilter) return false;
+            if (categoryFilter !== 'all' && tr.assetCategory !== categoryFilter) return false;
+            if (!searchTerm.trim()) return true;
+            return (
+                tr.customerName.toLowerCase().includes(lowerSearch) ||
+                tr.vehicleLabel.toLowerCase().includes(lowerSearch) ||
+                (tr.registration || '').toLowerCase().includes(lowerSearch)
+            );
+        });
+    }, [testRides, salesEntityFilter, categoryFilter, searchTerm, lowerSearch]);
 
     const handleAdvanceStage = async (prospect: Prospect, nextStage: SalesPipelineStage) => {
         const now = new Date().toISOString();
@@ -367,7 +404,9 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, onManageSaleVehicle, onAd
     return (
         <div className="w-full h-full overflow-y-auto p-6 space-y-6">
             <header className="flex justify-between items-center mb-6 flex-shrink-0">
-                <h2 className="text-2xl font-bold text-gray-800">Vehicle Sales</h2>
+                <h2 className="text-2xl font-bold text-gray-800">
+                    {categoryFilter === 'motorcycle' ? 'Motorcycle Sales' : categoryFilter === 'car' ? 'Car Sales' : 'Vehicle Sales'}
+                </h2>
                  <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16}/>
                     <input 
@@ -400,6 +439,10 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, onManageSaleVehicle, onAd
                     <button onClick={() => setActiveTab('crm')} className={`px-4 py-2 text-sm font-semibold rounded-lg transition flex items-center gap-1.5 ${activeTab === 'crm' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}>
                         <TrendingUp size={15} />
                         CRM Pipeline ({filteredProspects.filter(p => (p.pipelineStage || 'Enquiry') !== 'Won' && (p.pipelineStage || 'Enquiry') !== 'Lost').length})
+                    </button>
+                    <button onClick={() => setActiveTab('testRides')} className={`px-4 py-2 text-sm font-semibold rounded-lg transition flex items-center gap-1.5 ${activeTab === 'testRides' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}>
+                        <ShieldCheck size={15} />
+                        {categoryFilter === 'motorcycle' ? 'Test Rides' : categoryFilter === 'car' ? 'Test Drives' : 'Test Drives / Rides'} ({filteredTestRides.length})
                     </button>
                     <button onClick={() => setActiveTab('forSale')} className={`px-4 py-2 text-sm font-semibold rounded-lg transition ${activeTab === 'forSale' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}>Vehicles ({forSaleVehicles.length + soldVehicles.length})</button>
                     <button onClick={() => setActiveTab('prospects')} className={`px-4 py-2 text-sm font-semibold rounded-lg transition ${activeTab === 'prospects' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}>Prospects Table ({filteredProspects.length})</button>
@@ -448,7 +491,80 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, onManageSaleVehicle, onAd
                     onManageSaleVehicle={onManageSaleVehicle}
                     onViewCustomer={onViewCustomer}
                     onSendBrochure={(p) => setBrochureModalState({ isOpen: true, prospect: p })}
+                    onBookTestRide={(p) => setTestRideModalState({ isOpen: true, booking: null, prospect: p })}
                 />
+            )}
+
+            {activeTab === 'testRides' && (
+                <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 className="text-xl font-bold text-gray-800">
+                                {categoryFilter === 'motorcycle' ? 'Test Rides & Liability Waivers' : 'Test Drives / Rides & Liability Waivers'} ({filteredTestRides.length})
+                            </h2>
+                            <p className="text-xs text-gray-500">
+                                Capture driving licence (front &amp; back), DVLA check code, e-signed damage excess waiver, and vehicle check-out/return.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setTestRideModalState({ isOpen: true, booking: null, prospect: null })}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm cursor-pointer"
+                        >
+                            <PlusCircle size={15} />
+                            <span>{categoryFilter === 'motorcycle' ? 'Book Test Ride' : 'Book Test Drive / Ride'}</span>
+                        </button>
+                    </div>
+
+                    {filteredTestRides.length === 0 ? (
+                        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-slate-500 text-sm">
+                            No test drives or rides booked yet. Click <strong>Book Test Drive / Ride</strong> to schedule one and capture driving licence &amp; waiver.
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {filteredTestRides.map(tr => (
+                                <div
+                                    key={tr.id}
+                                    onClick={() => setTestRideModalState({ isOpen: true, booking: tr, prospect: null })}
+                                    className="bg-white border-2 border-slate-200 hover:border-indigo-400 rounded-2xl p-4 shadow-xs cursor-pointer transition space-y-2.5"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div>
+                                            <div className="font-black text-slate-900 text-sm flex items-center gap-1.5">
+                                                {tr.assetCategory === 'motorcycle' ? <Bike size={15} className="text-amber-600" /> : <Car size={15} className="text-indigo-600" />}
+                                                {tr.customerName}
+                                            </div>
+                                            <div className="text-xs font-semibold text-slate-700 mt-0.5">
+                                                {tr.vehicleLabel} {tr.registration ? `(${tr.registration})` : ''}
+                                            </div>
+                                        </div>
+                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                                            tr.status === 'Checked Out'
+                                                ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
+                                                : tr.status === 'Returned'
+                                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                                    : 'bg-amber-100 text-amber-800 border-amber-200'
+                                        }`}>
+                                            {tr.status}
+                                        </span>
+                                    </div>
+                                    <div className="text-xs text-slate-500 flex flex-wrap items-center gap-3">
+                                        <span>{tr.scheduledDate} • {tr.scheduledTime}</span>
+                                        <span>Excess: <strong>{formatCurrency(tr.insuranceExcessAmount)}</strong></span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                                        <span className={`px-2 py-0.5 rounded-full ${tr.licenceFrontUrl && tr.licenceBackUrl ? 'bg-emerald-50 text-emerald-700' : tr.licencePurgedAt ? 'bg-slate-100 text-slate-600' : 'bg-rose-50 text-rose-700'}`}>
+                                            {tr.licencePurgedAt ? 'Licence Purged (GDPR)' : tr.licenceFrontUrl && tr.licenceBackUrl ? 'Licence Front+Back OK' : 'Licence Missing'}
+                                        </span>
+                                        <span className={`px-2 py-0.5 rounded-full ${tr.waiverSignedAt ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                                            {tr.waiverSignedAt ? 'Waiver Signed' : 'Waiver Pending'}
+                                        </span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
             )}
 
             {activeTab === 'forSale' && (
@@ -484,6 +600,26 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, onManageSaleVehicle, onAd
                 prospect={brochureModalState.prospect}
                 entity={businessEntities.find(e => e.id === (brochureModalState.prospect?.entityId || (salesEntityFilter !== 'all' ? salesEntityFilter : entity?.id))) || entity}
                 onBrochuresSent={handleBrochuresSent}
+            />
+
+            <TestRideModal
+                isOpen={testRideModalState.isOpen}
+                onClose={() => setTestRideModalState({ isOpen: false, booking: null, prospect: null })}
+                booking={testRideModalState.booking}
+                prospect={testRideModalState.prospect}
+                entity={businessEntities.find(e => e.id === (testRideModalState.prospect?.entityId || (salesEntityFilter !== 'all' ? salesEntityFilter : entity?.id))) || entity}
+                defaultCategory={categoryFilter === 'car' ? 'car' : 'motorcycle'}
+                saleVehicles={saleVehicles}
+                vehicles={vehicles}
+                onSaved={(list, saved) => {
+                    setTestRides(list);
+                    if (saved.leadId) {
+                        const lead = prospects.find(p => p.id === saved.leadId);
+                        if (lead && (lead.pipelineStage === 'Enquiry' || !lead.pipelineStage)) {
+                            handleAdvanceStage(lead, 'Test Drive / Ride Booked');
+                        }
+                    }
+                }}
             />
         </div>
     );

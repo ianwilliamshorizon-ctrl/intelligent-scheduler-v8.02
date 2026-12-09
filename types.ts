@@ -1240,6 +1240,46 @@ export interface SalesBrochure {
     uploadedByUserId?: string;
 }
 
+export interface TestRideBooking {
+    id: string;
+    entityId?: string;
+    assetCategory: 'car' | 'motorcycle';
+    leadId?: string;
+    customerId?: string;
+    customerName: string;
+    customerPhone?: string;
+    customerEmail?: string;
+    saleVehicleId?: string;
+    vehicleLabel: string;
+    registration?: string;
+    vin?: string;
+    scheduledDate: string;
+    scheduledTime: string;
+    durationMinutes: number;
+    status: 'Booked' | 'Checked Out' | 'Returned' | 'Cancelled';
+    dvlaCheckCode?: string;
+    licenceNumber?: string;
+    licenceFrontUrl?: string;
+    licenceFrontPath?: string;
+    licenceBackUrl?: string;
+    licenceBackPath?: string;
+    licenceMediaExpiresAt?: string;
+    licencePurgedAt?: string;
+    insuranceExcessAmount: number;
+    mileageOut?: number;
+    mileageIn?: number;
+    conditionNotesOut?: string;
+    conditionNotesIn?: string;
+    damageReportedOnReturn?: boolean;
+    damageFeeCharged?: number;
+    waiverAccepted: boolean;
+    waiverSignatureDataUrl?: string;
+    waiverSignedAt?: string;
+    checkedOutAt?: string;
+    returnedAt?: string;
+    createdAt: string;
+}
+
 export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | string;
 
 export interface AuditLogEntry {

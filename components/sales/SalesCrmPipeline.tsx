@@ -42,6 +42,7 @@ interface SalesCrmPipelineProps {
     onManageSaleVehicle: (saleVehicle: SaleVehicle) => void;
     onViewCustomer: (customerId: string) => void;
     onSendBrochure?: (prospect: Prospect) => void;
+    onBookTestRide?: (prospect: Prospect) => void;
 }
 
 const STAGES: SalesPipelineStage[] = [
@@ -88,6 +89,7 @@ export const SalesCrmPipeline: React.FC<SalesCrmPipelineProps> = ({
     onManageSaleVehicle,
     onViewCustomer,
     onSendBrochure,
+    onBookTestRide,
 }) => {
     const [stageFilter, setStageFilter] = useState<'all_active' | SalesPipelineStage>('all_active');
     const [dueOnly, setDueOnly] = useState(false);
@@ -430,6 +432,17 @@ export const SalesCrmPipeline: React.FC<SalesCrmPipelineProps> = ({
                                             >
                                                 <Mail size={13} />
                                                 <span>Brochure</span>
+                                            </button>
+                                        )}
+                                        {onBookTestRide && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onBookTestRide(prospect)}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold cursor-pointer"
+                                                title="Book Test Drive/Ride, Capture Licence & Sign Waiver"
+                                            >
+                                                {isMoto ? <Bike size={13} /> : <Car size={13} />}
+                                                <span>{isMoto ? 'Test Ride' : 'Test Drive'}</span>
                                             </button>
                                         )}
                                         {stage !== 'Lost' && stage !== 'Won' && (

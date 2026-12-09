@@ -37,7 +37,7 @@ export const SUPER_ADMIN_ROLE: Role = {
     name: 'Super Admin',
     baseRole: 'Admin',
     description: 'Full platform control including module visibility & licensing toggles.',
-    defaultAllowedViews: ['dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'storage', 'rentals', 'absence'],
+    defaultAllowedViews: ['dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'motorcycleSales', 'storage', 'rentals', 'absence'],
     managedDataPermissions: {
         isSuperAdmin: true,
         canSeeDirectorsDashboard: true,
@@ -69,12 +69,12 @@ export const SUPER_ADMIN_ROLE: Role = {
 
 export const getInitialRoles = (): Role[] => ([
     SUPER_ADMIN_ROLE,
-    { id: 'role_admin', name: 'Admin', baseRole: 'Admin', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'storage', 'rentals', 'absence'] },
+    { id: 'role_admin', name: 'Admin', baseRole: 'Admin', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'motorcycleSales', 'storage', 'rentals', 'absence'] },
     { id: 'role_dispatcher', name: 'Dispatcher', baseRole: 'Dispatcher', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'storage', 'rentals', 'absence'] },
     { id: 'role_engineer', name: 'Engineer', baseRole: 'Engineer', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'concierge', 'workflow', 'absence', 'inquiries'] },
-    { id: 'role_sales', name: 'Sales', baseRole: 'Sales', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'sales', 'estimates', 'absence', 'inquiries'] },
+    { id: 'role_sales', name: 'Sales', baseRole: 'Sales', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'sales', 'motorcycleSales', 'estimates', 'absence', 'inquiries'] },
     { id: 'role_concierge', name: 'Garage Concierge', baseRole: 'Garage Concierge', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'concierge', 'inquiries', 'invoices', 'financials', 'absence'] },
-    { id: 'role_director', name: 'Director', baseRole: 'Admin', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'storage', 'rentals', 'absence'] },
+    { id: 'role_director', name: 'Director', baseRole: 'Admin', defaultAllowedViews: ['dashboard', 'directors-dashboard', 'dispatch', 'workflow', 'concierge', 'inquiries', 'communications', 'estimates', 'invoices', 'financials', 'purchaseOrders', 'jobs', 'sales', 'motorcycleSales', 'storage', 'rentals', 'absence'] },
 ]);
 
 // --- Users ---
