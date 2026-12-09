@@ -1,16 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
     Headphones, Save, RotateCcw, Volume2, Sparkles, Mail, Plus, Trash2, 
-    Check, Info, HelpCircle, Layers, DollarSign, ShieldAlert, FileText, CheckCircle2 
+    Check, Info, HelpCircle, Layers, DollarSign, ShieldAlert, FileText, CheckCircle2, Building2
 } from 'lucide-react';
 import { 
     BookingAssistantConfig, 
+    BookingContextType,
+    BookingQuickRequirement,
+    BOOKING_CONTEXT_PRESETS,
     DEFAULT_BOOKING_ASSISTANT_CONFIG, 
+    EntityBookingProfile,
     getBookingAssistantConfig, 
+    inferBookingContextFromEntityName,
+    resolveBookingConfigForEntity,
     saveBookingAssistantConfig, 
     interpolateScript,
     BookingScriptAddon 
 } from '../../../core/services/bookingAssistantConfigService';
+import { useData } from '../../../core/state/DataContext';
 import { formatCurrency } from '../../../core/utils/formatUtils';
 
 interface ManagementBookingScriptsTabProps {
@@ -18,9 +25,11 @@ interface ManagementBookingScriptsTabProps {
 }
 
 export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabProps> = ({ onShowStatus }) => {
+    const { businessEntities = [] } = useData();
     const [config, setConfig] = useState<BookingAssistantConfig>(DEFAULT_BOOKING_ASSISTANT_CONFIG);
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
+    const [selectedProfileEntityId, setSelectedProfileEntityId] = useState<string>('global');
     const [activeSection, setActiveSection] = useState<'scripts' | 'bundles' | 'quickRequirements' | 'email'>('scripts');
 
     // Load initial config from database
@@ -39,7 +48,74 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
         load();
     }, []);
 
+    const activeEntityObj = useMemo(
+        () => businessEntities.find(e => e.id === selectedProfileEntityId) || null,
+        [businessEntities, selectedProfileEntityId]
+    );
+
+    const resolvedEntityView = useMemo(() => {
+        if (selectedProfileEntityId === 'global' || !activeEntityObj) {
+            return {
+                contextType: 'service' as BookingContextType,
+                showServiceTierUpgrade: true,
+                upsellSectionTitle: '"Done Together" Service Bundles',
+                upsellSectionSubtitle: 'Global default upsell bundles',
+                scripts: config.scripts,
+                bundles: config.bundles,
+                quickRequirements: config.quickRequirements,
+            };
+        }
+        return resolveBookingConfigForEntity(config, activeEntityObj);
+    }, [config, selectedProfileEntityId, activeEntityObj]);
+
+    const activeScripts = resolvedEntityView.scripts;
+    const activeBundles = resolvedEntityView.bundles;
+    const activeQuickReqs = resolvedEntityView.quickRequirements;
+
+    const updateEntityOverride = (updater: (current: EntityBookingProfile) => EntityBookingProfile) => {
+        if (selectedProfileEntityId === 'global') return;
+        setConfig(prev => {
+            const existing = prev.entityOverrides?.[selectedProfileEntityId];
+            const baseResolved = resolveBookingConfigForEntity(prev, activeEntityObj);
+            const seed: EntityBookingProfile = existing || {
+                contextType: baseResolved.contextType,
+                showServiceTierUpgrade: baseResolved.showServiceTierUpgrade,
+                upsellSectionTitle: baseResolved.upsellSectionTitle,
+                upsellSectionSubtitle: baseResolved.upsellSectionSubtitle,
+                scripts: { ...baseResolved.scripts },
+                bundles: [...baseResolved.bundles],
+                quickRequirements: [...baseResolved.quickRequirements],
+            };
+            return {
+                ...prev,
+                entityOverrides: {
+                    ...(prev.entityOverrides || {}),
+                    [selectedProfileEntityId]: updater(seed),
+                },
+            };
+        });
+    };
+
+    const handleLoadPresetForEntity = (presetKey: Exclude<BookingContextType, 'custom'>) => {
+        if (selectedProfileEntityId === 'global') return;
+        const preset = BOOKING_CONTEXT_PRESETS[presetKey];
+        updateEntityOverride(() => ({
+            ...preset,
+            scripts: { ...(preset.scripts || {}) },
+            bundles: (preset.bundles || []).map(b => ({ ...b })),
+            quickRequirements: (preset.quickRequirements || []).map(q => ({ ...q })),
+        }));
+        onShowStatus(`Loaded "${presetKey.replace('_', '/').toUpperCase()}" preset for ${activeEntityObj?.name}. Click "Save Configuration" to persist.`, 'info');
+    };
+
     const handleScriptChange = (field: keyof BookingAssistantConfig['scripts'], value: string) => {
+        if (selectedProfileEntityId !== 'global') {
+            updateEntityOverride(cur => ({
+                ...cur,
+                scripts: { ...(cur.scripts || {}), [field]: value },
+            }));
+            return;
+        }
         setConfig(prev => ({
             ...prev,
             scripts: {
@@ -60,6 +136,14 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
     };
 
     const handleBundleChange = (index: number, field: keyof BookingScriptAddon, value: any) => {
+        if (selectedProfileEntityId !== 'global') {
+            updateEntityOverride(cur => {
+                const next = [...(cur.bundles || activeBundles)];
+                next[index] = { ...next[index], [field]: value };
+                return { ...cur, bundles: next };
+            });
+            return;
+        }
         setConfig(prev => {
             const next = [...prev.bundles];
             next[index] = { ...next[index], [field]: value };
@@ -70,16 +154,23 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
     const handleAddBundle = () => {
         const newAddon: BookingScriptAddon = {
             id: `addon-${Date.now()}`,
-            name: 'New Upsell Service',
-            description: 'Description of service',
+            name: 'New Upsell / Option',
+            description: 'Description of upgrade or add-on',
             standalonePrice: 95.00,
             bundledPrice: 75.00,
             laborHours: 0.5,
             isLabor: true,
-            reason: 'Combined with scheduled service, saves labor setup time.',
-            script: 'We normally charge £95 standalone, but if we do it today with your service, we can bundle it for £75.',
-            minAgeYears: 2
+            reason: 'Bundled with booking.',
+            script: 'We normally charge £95 standalone, or £75 when added to your booking today.',
+            minAgeYears: 0
         };
+        if (selectedProfileEntityId !== 'global') {
+            updateEntityOverride(cur => ({
+                ...cur,
+                bundles: [...(cur.bundles || activeBundles), newAddon],
+            }));
+            return;
+        }
         setConfig(prev => ({
             ...prev,
             bundles: [...prev.bundles, newAddon]
@@ -87,9 +178,30 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
     };
 
     const handleRemoveBundle = (index: number) => {
+        if (selectedProfileEntityId !== 'global') {
+            updateEntityOverride(cur => ({
+                ...cur,
+                bundles: (cur.bundles || activeBundles).filter((_, i) => i !== index),
+            }));
+            return;
+        }
         setConfig(prev => ({
             ...prev,
             bundles: prev.bundles.filter((_, i) => i !== index)
+        }));
+    };
+
+    const updateQuickReqsList = (updater: (list: BookingQuickRequirement[]) => BookingQuickRequirement[]) => {
+        if (selectedProfileEntityId !== 'global') {
+            updateEntityOverride(cur => ({
+                ...cur,
+                quickRequirements: updater(cur.quickRequirements || activeQuickReqs),
+            }));
+            return;
+        }
+        setConfig(prev => ({
+            ...prev,
+            quickRequirements: updater(prev.quickRequirements || []),
         }));
     };
 
@@ -159,6 +271,90 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                 </div>
             </div>
 
+            {/* Context / Business Entity Profile Switcher */}
+            <div className="bg-indigo-50/60 border border-indigo-200 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-indigo-950">
+                        <Building2 size={16} className="text-indigo-600" />
+                        <span>Division / Context Profile</span>
+                    </div>
+                    {selectedProfileEntityId !== 'global' && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] font-bold text-slate-600 mr-1">Load Preset:</span>
+                            {([
+                                { key: 'audi_vw', label: 'Audi / VW' },
+                                { key: 'porsche', label: 'Porsche & Perf' },
+                                { key: 'trimming', label: 'Trimming' },
+                                { key: 'storage', label: 'Storage' },
+                                { key: 'service', label: 'Standard Service' },
+                            ] as const).map(p => (
+                                <button
+                                    key={p.key}
+                                    type="button"
+                                    onClick={() => handleLoadPresetForEntity(p.key)}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                        resolvedEntityView.contextType === p.key
+                                            ? 'bg-indigo-600 text-white border-indigo-600'
+                                            : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-100'
+                                    }`}
+                                >
+                                    {p.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setSelectedProfileEntityId('global')}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                            selectedProfileEntityId === 'global'
+                                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                    >
+                        Global Default
+                    </button>
+                    {businessEntities.map(ent => {
+                        const isSelected = selectedProfileEntityId === ent.id;
+                        const ctx = config.entityOverrides?.[ent.id]?.contextType || inferBookingContextFromEntityName(ent.name);
+                        return (
+                            <button
+                                key={ent.id}
+                                type="button"
+                                onClick={() => setSelectedProfileEntityId(ent.id)}
+                                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
+                                    isSelected
+                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                                }`}
+                            >
+                                <span>{ent.name}</span>
+                                <span className={`text-[10px] px-1.5 py-0.2 rounded uppercase font-black ${
+                                    isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                                }`}>
+                                    {ctx.replace('_', '/')}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {selectedProfileEntityId !== 'global' && (
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 pt-1 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            checked={resolvedEntityView.showServiceTierUpgrade !== false}
+                            onChange={e => updateEntityOverride(cur => ({ ...cur, showServiceTierUpgrade: e.target.checked }))}
+                            className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                        />
+                        <span>Show &ldquo;Switch Base Service to Silver / Gold&rdquo; upgrade card on Step 3 (recommended for Servicing only; uncheck for Trimming &amp; Storage)</span>
+                    </label>
+                )}
+            </div>
+
             {/* Navigation Sub-Tabs */}
             <div className="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200 w-fit">
                 <button
@@ -179,7 +375,7 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                     }`}
                 >
                     <Sparkles size={16} />
-                    Upsell Bundles & Pitches ({config.bundles.length})
+                    Upsell Bundles & Pitches ({activeBundles.length})
                 </button>
                 <button
                     type="button"
@@ -189,7 +385,7 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                     }`}
                 >
                     <Layers size={16} />
-                    Quick Packages ({(config.quickRequirements || []).length})
+                    Quick Packages ({(activeQuickReqs || []).length})
                 </button>
                 <button
                     type="button"
@@ -233,7 +429,7 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                                 </label>
                                 <textarea
                                     rows={2}
-                                    value={config.scripts.step1GreetingNew}
+                                    value={activeScripts.step1GreetingNew}
                                     onChange={e => handleScriptChange('step1GreetingNew', e.target.value)}
                                     className="w-full p-3 border border-slate-300 rounded-xl text-sm font-serif italic outline-none focus:ring-2 focus:ring-indigo-500"
                                 />
@@ -245,7 +441,7 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                                 </label>
                                 <textarea
                                     rows={2}
-                                    value={config.scripts.step1GreetingExisting}
+                                    value={activeScripts.step1GreetingExisting}
                                     onChange={e => handleScriptChange('step1GreetingExisting', e.target.value)}
                                     className="w-full p-3 border border-slate-300 rounded-xl text-sm font-serif italic outline-none focus:ring-2 focus:ring-indigo-500"
                                 />
@@ -257,7 +453,7 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                                 </label>
                                 <textarea
                                     rows={2}
-                                    value={config.scripts.step1ActionNotes}
+                                    value={activeScripts.step1ActionNotes}
                                     onChange={e => handleScriptChange('step1ActionNotes', e.target.value)}
                                     className="w-full p-3 border border-slate-300 rounded-xl text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500"
                                 />
@@ -278,7 +474,7 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                             </label>
                             <textarea
                                 rows={3}
-                                value={config.scripts.step2Presentation}
+                                value={activeScripts.step2Presentation}
                                 onChange={e => handleScriptChange('step2Presentation', e.target.value)}
                                 className="w-full p-3 border border-slate-300 rounded-xl text-sm font-serif italic outline-none focus:ring-2 focus:ring-indigo-500"
                             />
@@ -298,7 +494,7 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                             </label>
                             <textarea
                                 rows={3}
-                                value={config.scripts.step4Closing}
+                                value={activeScripts.step4Closing}
                                 onChange={e => handleScriptChange('step4Closing', e.target.value)}
                                 className="w-full p-3 border border-slate-300 rounded-xl text-sm font-serif italic outline-none focus:ring-2 focus:ring-indigo-500"
                             />
@@ -326,7 +522,7 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                     </div>
 
                     <div className="space-y-4">
-                        {config.bundles.map((bundle, index) => (
+                        {activeBundles.map((bundle, index) => (
                             <div key={bundle.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                                     <div className="flex items-center gap-2.5">
@@ -470,13 +666,10 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                         <button
                             type="button"
                             onClick={() =>
-                                setConfig(prev => ({
-                                    ...prev,
-                                    quickRequirements: [
-                                        ...(prev.quickRequirements || []),
-                                        { id: `qr_${Date.now()}`, label: 'New Service Package', tag: 'New Service Package' }
-                                    ]
-                                }))
+                                updateQuickReqsList(list => [
+                                    ...list,
+                                    { id: `qr_${Date.now()}`, label: 'New Option', tag: 'New Option' }
+                                ])
                             }
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition"
                         >
@@ -486,7 +679,7 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                     </div>
 
                     <div className="space-y-2.5">
-                        {(config.quickRequirements || []).map((item, idx) => (
+                        {(activeQuickReqs || []).map((item, idx) => (
                             <div key={item.id || idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
                                 <div className="sm:col-span-5">
                                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Button Label</label>
@@ -495,10 +688,10 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                                         value={item.label}
                                         onChange={e => {
                                             const val = e.target.value;
-                                            setConfig(prev => {
-                                                const next = [...(prev.quickRequirements || [])];
+                                            updateQuickReqsList(list => {
+                                                const next = [...list];
                                                 next[idx] = { ...next[idx], label: val };
-                                                return { ...prev, quickRequirements: next };
+                                                return next;
                                             });
                                         }}
                                         className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
@@ -511,10 +704,10 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                                         value={item.tag}
                                         onChange={e => {
                                             const val = e.target.value;
-                                            setConfig(prev => {
-                                                const next = [...(prev.quickRequirements || [])];
+                                            updateQuickReqsList(list => {
+                                                const next = [...list];
                                                 next[idx] = { ...next[idx], tag: val };
-                                                return { ...prev, quickRequirements: next };
+                                                return next;
                                             });
                                         }}
                                         className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
@@ -525,10 +718,7 @@ export const ManagementBookingScriptsTab: React.FC<ManagementBookingScriptsTabPr
                                         type="button"
                                         title="Remove chip"
                                         onClick={() =>
-                                            setConfig(prev => ({
-                                                ...prev,
-                                                quickRequirements: (prev.quickRequirements || []).filter((_, i) => i !== idx)
-                                            }))
+                                            updateQuickReqsList(list => list.filter((_, i) => i !== idx))
                                         }
                                         className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
                                     >

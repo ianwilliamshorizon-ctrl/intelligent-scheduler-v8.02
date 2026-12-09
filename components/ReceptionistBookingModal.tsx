@@ -25,6 +25,7 @@ import {
     getBookingAssistantConfig, 
     saveBookingAssistantConfig,
     interpolateScript, 
+    resolveBookingConfigForEntity,
     BookingAssistantConfig, 
     DEFAULT_BOOKING_ASSISTANT_CONFIG, 
     BookingScriptAddon,
@@ -130,10 +131,20 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
 }) => {
     const { customers, vehicles, servicePackages, jobs, estimates, businessEntities, taxRates, absenceRequests } = useData();
     const { selectedEntityId, currentUser } = useApp();
+    const [activeBookingEntityId, setActiveBookingEntityId] = useState<string>(selectedEntityId || '');
+
+    useEffect(() => {
+        if (isOpen) {
+            setActiveBookingEntityId(selectedEntityId || '');
+        }
+    }, [isOpen, selectedEntityId]);
 
     const selectedEntity = useMemo(() => 
-        businessEntities.find(e => e.id === selectedEntityId) || businessEntities[0] || { id: 'default', name: 'Brookspeed', shortCode: 'BRK', laborRate: 95, dailyCapacityHours: 40 },
-        [businessEntities, selectedEntityId]
+        businessEntities.find(e => e.id === activeBookingEntityId) ||
+        businessEntities.find(e => e.id === selectedEntityId) ||
+        businessEntities[0] ||
+        { id: 'default', name: 'Brookspeed', shortCode: 'BRK', laborRate: 95, dailyCapacityHours: 40 },
+        [businessEntities, activeBookingEntityId, selectedEntityId]
     );
 
     const resolvedEntityLogoUrl = useMemo(() => {
@@ -243,11 +254,16 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
     const [newQuickReqTag, setNewQuickReqTag] = useState<string>('');
     const [isSavingQuickReqs, setIsSavingQuickReqs] = useState<boolean>(false);
 
+    const effectiveConfig = useMemo(
+        () => resolveBookingConfigForEntity(scriptConfig, selectedEntity),
+        [scriptConfig, selectedEntity]
+    );
+
     const activeQuickRequirements = useMemo(() => {
-        return scriptConfig.quickRequirements && scriptConfig.quickRequirements.length > 0
-            ? scriptConfig.quickRequirements
+        return effectiveConfig.quickRequirements && effectiveConfig.quickRequirements.length > 0
+            ? effectiveConfig.quickRequirements
             : DEFAULT_BOOKING_ASSISTANT_CONFIG.quickRequirements;
-    }, [scriptConfig.quickRequirements]);
+    }, [effectiveConfig.quickRequirements]);
 
     const persistQuickRequirements = async (nextList: BookingQuickRequirement[], successMsg: string) => {
         setIsSavingQuickReqs(true);
@@ -759,9 +775,21 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
         };
     }, [isCustomManualPackage, customManualName, customManualPrice, customManualHours, selectedPackages, activeVehicle]);
 
+    const availableUpsellBundles = useMemo(() => {
+        const baseList = effectiveConfig.bundles && effectiveConfig.bundles.length > 0
+            ? effectiveConfig.bundles
+            : BUNDLE_ADDONS;
+        const contextText = `${activeVehicle.make || ''} ${activeVehicle.model || ''} ${clientRequirement || ''}`.toLowerCase();
+        return [...baseList].sort((a, b) => {
+            const aMatch = (a as BookingScriptAddon).matchKeywords?.some(kw => contextText.includes(kw.toLowerCase())) ? 1 : 0;
+            const bMatch = (b as BookingScriptAddon).matchKeywords?.some(kw => contextText.includes(kw.toLowerCase())) ? 1 : 0;
+            return bMatch - aMatch;
+        });
+    }, [effectiveConfig.bundles, activeVehicle.make, activeVehicle.model, clientRequirement]);
+
     const activeAddons = useMemo(() => 
-        (scriptConfig.bundles && scriptConfig.bundles.length > 0 ? scriptConfig.bundles : BUNDLE_ADDONS).filter(addon => selectedAddonIds.includes(addon.id)),
-        [scriptConfig.bundles, selectedAddonIds]
+        availableUpsellBundles.filter(addon => selectedAddonIds.includes(addon.id)),
+        [availableUpsellBundles, selectedAddonIds]
     );
 
     // Pricing calculation
@@ -1007,10 +1035,10 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
         return { subject, body: htmlBody };
     }, [selectedCustomer, newTitle, newForename, newSurname, activeVehicle, vrmInput, bookingDate, currentTierData, activeAddons, pricingSummary, selectedEntity, bookingNotes, scriptConfig, prospectiveEstimateNumber, customerConfirmationEmail, newAddressLine1, newCity, newPostcode, newPhone, newMobile, newEmail, currentMileage, standardTaxRate]);
 
-    // Computed Spoken Call Scripts from Managed Data
+    // Computed Spoken Call Scripts from Managed Data (Entity Context-Aware)
     const step1SpokenScript = useMemo(() => {
         if (selectedCustomer) {
-            return interpolateScript(scriptConfig.scripts?.step1GreetingExisting || DEFAULT_BOOKING_ASSISTANT_CONFIG.scripts.step1GreetingExisting, {
+            return interpolateScript(effectiveConfig.scripts?.step1GreetingExisting || DEFAULT_BOOKING_ASSISTANT_CONFIG.scripts.step1GreetingExisting, {
                 companyName: selectedEntity.name,
                 staffName: currentUser.name || 'Reception',
                 customerName: getCustomerDisplayName(selectedCustomer),
@@ -1019,32 +1047,34 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                 customerAddress: selectedCustomer.address || selectedCustomer.postcode || ''
             });
         }
-        return interpolateScript(scriptConfig.scripts?.step1GreetingNew || DEFAULT_BOOKING_ASSISTANT_CONFIG.scripts.step1GreetingNew, {
+        return interpolateScript(effectiveConfig.scripts?.step1GreetingNew || DEFAULT_BOOKING_ASSISTANT_CONFIG.scripts.step1GreetingNew, {
             companyName: selectedEntity.name,
             staffName: currentUser.name || 'Reception'
         });
-    }, [selectedCustomer, scriptConfig, selectedEntity, currentUser, activeVehicle]);
+    }, [selectedCustomer, effectiveConfig, selectedEntity, currentUser, activeVehicle]);
 
     const step2SpokenScript = useMemo(() => {
-        return interpolateScript(scriptConfig.scripts?.step2Presentation || DEFAULT_BOOKING_ASSISTANT_CONFIG.scripts.step2Presentation, {
+        return interpolateScript(effectiveConfig.scripts?.step2Presentation || DEFAULT_BOOKING_ASSISTANT_CONFIG.scripts.step2Presentation, {
             companyName: selectedEntity.name,
             vehicleMake: activeVehicle.make || 'vehicle',
+            vehicleModel: activeVehicle.model || '',
             tierName: currentTierData.name,
             tierPrice: formatCurrency(currentTierData.priceGross),
             mileage: currentMileage.toLocaleString()
         });
-    }, [scriptConfig, selectedEntity, activeVehicle, currentTierData, currentMileage]);
+    }, [effectiveConfig, selectedEntity, activeVehicle, currentTierData, currentMileage]);
 
     const step4SpokenScript = useMemo(() => {
-        return interpolateScript(scriptConfig.scripts?.step4Closing || DEFAULT_BOOKING_ASSISTANT_CONFIG.scripts.step4Closing, {
+        return interpolateScript(effectiveConfig.scripts?.step4Closing || DEFAULT_BOOKING_ASSISTANT_CONFIG.scripts.step4Closing, {
             companyName: selectedEntity.name,
             bookingDate: formatReadableDate(bookingDate),
             vehicleMake: activeVehicle.make || 'vehicle',
+            vehicleModel: activeVehicle.model || '',
             tierName: currentTierData.name,
             bundleList: activeAddons.length > 0 ? ` with the bundled ${activeAddons.map(a => a.name).join(', ')}` : '',
             communicationPreference
         });
-    }, [scriptConfig, selectedEntity, bookingDate, activeVehicle, currentTierData, activeAddons, communicationPreference]);
+    }, [effectiveConfig, selectedEntity, bookingDate, activeVehicle, currentTierData, activeAddons, communicationPreference]);
 
     const recommendedTier = useMemo(() => {
         if (vehicleAge >= 4 || currentMileage >= 40000) return 'gold';
@@ -1634,6 +1664,37 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                     {/* ======================================================== */}
                     {currentStep === 1 && (
                         <div className="space-y-4 max-w-[1440px] mx-auto">
+                            {businessEntities.length > 1 && (
+                                <div className="bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-600">
+                                        <Layers size={14} className="text-indigo-600" />
+                                        <span>Booking Division / Context:</span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {businessEntities.map(ent => {
+                                            const isActive = ent.id === selectedEntity.id;
+                                            return (
+                                                <button
+                                                    key={ent.id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setActiveBookingEntityId(ent.id);
+                                                        setSelectedPackageIds([]);
+                                                        setSelectedAddonIds([]);
+                                                    }}
+                                                    className={`px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                                                        isActive
+                                                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                                                    }`}
+                                                >
+                                                    {ent.name}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
                             <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
                                 <div className="xl:col-span-5 space-y-4">
 
@@ -2974,7 +3035,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                             )}
 
                             {/* DIRECT SILVER / GOLD UPGRADE SWITCHER ON STEP 3 */}
-                            {tierUpgradeOptions.length > 0 && (
+                            {effectiveConfig.showServiceTierUpgrade && tierUpgradeOptions.length > 0 && (
                                 <div className="bg-amber-50/90 border-2 border-amber-300 rounded-3xl p-4 sm:p-5 shadow-sm space-y-2.5">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <span className="text-xs font-black uppercase tracking-wider text-amber-950 flex items-center gap-2">
@@ -3064,10 +3125,10 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                                     <div>
                                         <h3 className="font-black text-slate-900 text-xl flex items-center gap-2.5">
                                             <Sparkles size={24} className="text-amber-500" />
-                                            &ldquo;Done Together&rdquo; Service Bundles
+                                            {effectiveConfig.upsellSectionTitle}
                                         </h3>
                                         <p className="text-sm text-slate-500 mt-0.5">
-                                            Save time and money by combining essential maintenance while the vehicle is already elevated on the ramp.
+                                            {effectiveConfig.upsellSectionSubtitle}
                                         </p>
                                     </div>
                                     {pricingSummary.totalSavings > 0 && (
@@ -3078,9 +3139,11 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                                 </div>
 
                                 <div className="grid grid-cols-1 gap-3.5">
-                                    {(scriptConfig.bundles && scriptConfig.bundles.length > 0 ? scriptConfig.bundles : BUNDLE_ADDONS).map(addon => {
+                                    {availableUpsellBundles.map(addon => {
                                         const isSelected = selectedAddonIds.includes(addon.id);
-                                        const isRecommended = addon.recommendedIf ? addon.recommendedIf(vehicleAge, currentMileage, activeVehicle.fuelType) : false;
+                                        const contextText = `${activeVehicle.make || ''} ${activeVehicle.model || ''} ${clientRequirement || ''}`.toLowerCase();
+                                        const matchesKeyword = Boolean((addon as BookingScriptAddon).matchKeywords?.some(kw => contextText.includes(kw.toLowerCase())));
+                                        const isRecommended = matchesKeyword || ('recommendedIf' in addon && typeof addon.recommendedIf === 'function' ? addon.recommendedIf(vehicleAge, currentMileage, activeVehicle.fuelType) : false);
 
                                         return (
                                             <div 
