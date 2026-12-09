@@ -153,7 +153,7 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
         };
         
         onSave(newSaleVehicle);
-        logEvent('CREATE', 'SaleVehicle', newSaleVehicle.id, `Listed ${vehicle.registration} for sale. Type: ${newSaleVehicle.saleType}, Price: ${formatCurrency(parseFloat(listPrice))}.`);
+        logEvent('CREATE', 'SaleVehicle', newSaleVehicle.id, `Listed ${vehicle.registration || vehicle.vin || 'Unregistered'}${newSaleVehicle.keyNumber ? ` (Key #${newSaleVehicle.keyNumber})` : ''} for sale. Type: ${newSaleVehicle.saleType}, Price: ${formatCurrency(parseFloat(listPrice))}.`);
         onClose();
     };
 
@@ -213,8 +213,8 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                     </div>
                 )}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1.5"><KeyRound size={14}/> Key Number (1-50)</label>
-                    <input type="number" value={keyNumber} onChange={(e) => setKeyNumber(e.target.value)} min="1" max="50" className="w-full p-2 border border-gray-300 rounded-lg" placeholder="Optional" />
+                    <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1.5"><KeyRound size={14}/> Key Number (1-200)</label>
+                    <input type="number" value={keyNumber} onChange={(e) => setKeyNumber(e.target.value)} min="1" max="200" className="w-full p-2 border border-gray-300 rounded-lg" placeholder="Recommended for unregistered stock" />
                 </div>
             </div>
             <div className="flex justify-end space-x-2 mt-6 pt-4 border-t flex-shrink-0">

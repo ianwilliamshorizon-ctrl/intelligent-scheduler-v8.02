@@ -169,7 +169,7 @@ export const TestRideCalendar: React.FC<TestRideCalendarProps> = ({
                                                                 <span className="truncate">{b.scheduledTime} {b.customerName}</span>
                                                             </div>
                                                             <div className="truncate opacity-85 font-normal">
-                                                                {b.registration || b.vehicleLabel}
+                                                                {b.registration || (b.keyNumber ? `Key #${b.keyNumber}` : b.vehicleLabel)}
                                                             </div>
                                                         </button>
                                                     ))}

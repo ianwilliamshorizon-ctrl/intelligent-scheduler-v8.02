@@ -1272,6 +1272,7 @@ export interface TestRideBooking {
     vehicleLabel: string;
     registration?: string;
     vin?: string;
+    keyNumber?: number;
     scheduledDate: string;
     scheduledTime: string;
     durationMinutes: number;

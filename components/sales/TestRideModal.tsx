@@ -115,6 +115,7 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                     : (prospect?.desiredVehicle || ''),
                 registration: linkedVeh?.registration || linkedSale?.registration || '',
                 vin: linkedVeh?.vin || linkedSale?.vin || '',
+                keyNumber: linkedSale?.keyNumber,
                 scheduledDate: initialDate || new Date().toISOString().split('T')[0],
                 scheduledTime: initialTime || '10:00',
                 durationMinutes: 45,
@@ -137,8 +138,13 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
             vehicleLabel: veh ? `${veh.make} ${veh.model}` : (sv ? `${sv.make || ''} ${sv.model || ''}`.trim() : prev.vehicleLabel),
             registration: veh?.registration || sv?.registration || '',
             vin: veh?.vin || sv?.vin || '',
+            keyNumber: sv?.keyNumber,
             insuranceExcessAmount: sv?.insuranceExcessAmount || prev.insuranceExcessAmount,
         }));
+        if (sv) {
+            const label = veh ? `${veh.make} ${veh.model}` : `${sv.make || ''} ${sv.model || ''}`.trim();
+            toast.info(`Selected ${label}${sv.keyNumber ? ` (Key #${sv.keyNumber})` : ''}`);
+        }
     };
 
     const handleLicenceUpload = async (side: 'front' | 'back', e: React.ChangeEvent<HTMLInputElement>) => {
@@ -215,6 +221,7 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                 waiverSignedAt: new Date().toISOString(),
                 waiverAccepted: true,
             }));
+            toast.success('Customer e-signature captured');
         }
     };
 
@@ -229,6 +236,7 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
             waiverSignatureDataUrl: undefined,
             waiverSignedAt: undefined,
         }));
+        toast.info('Signature cleared');
     };
 
     const buildContractHtml = (b: TestRideBooking) => {
@@ -265,7 +273,7 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                 <div class="box">
                     <div class="grid">
                         ${hasBlock('customer_details') ? `<div><strong>Driver / Rider:</strong> ${b.customerName}</div><div><strong>Phone / Email:</strong> ${b.customerPhone || '—'} / ${b.customerEmail || '—'}</div>` : ''}
-                        ${hasBlock('vehicle_details') ? `<div><strong>Vehicle:</strong> ${b.vehicleLabel || '—'}</div><div><strong>Reg / VIN:</strong> ${b.registration || '—'} ${b.vin ? `(${b.vin})` : ''}</div>` : ''}
+                        ${hasBlock('vehicle_details') ? `<div><strong>Vehicle:</strong> ${b.vehicleLabel || '—'}</div><div><strong>Reg / VIN:</strong> ${b.registration || 'UNREGISTERED'} ${b.vin ? `(${b.vin})` : ''}</div><div><strong>Key Number:</strong> ${b.keyNumber ? `#${b.keyNumber}` : '—'}</div>` : ''}
                         ${hasBlock('driver_licence') ? `<div><strong>Licence Verified:</strong> ${b.licenceNumber || 'Photocard captured'} ${b.dvlaCheckCode ? `(DVLA: ${b.dvlaCheckCode})` : ''}</div><div><strong>Mileage Out / In:</strong> ${b.mileageOut ?? '—'} / ${b.mileageIn ?? '—'}</div>` : ''}
                     </div>
                 </div>
@@ -313,6 +321,7 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
         win.document.write(buildContractHtml(form));
         win.document.close();
         win.print();
+        toast.success('Contract print view opened');
     };
 
     const handleEmailContract = async () => {
@@ -416,6 +425,7 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                         </h3>
                         <p className="text-xs text-slate-300 mt-0.5">
                             Status: <strong>{form.status}</strong> • Insurance Excess Liability: <strong>{formatCurrency(form.insuranceExcessAmount)}</strong>
+                            {form.keyNumber ? <> • Key #: <strong>#{form.keyNumber}</strong></> : null}
                         </p>
                     </div>
                     <button type="button" onClick={onClose} className="p-2 rounded-full hover:bg-white/10 text-slate-300">
@@ -452,7 +462,7 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                                         const v = sv.vehicleId ? vehiclesById.get(sv.vehicleId) : undefined;
                                         return (
                                             <option key={sv.id} value={sv.id}>
-                                                {v?.registration || sv.registration || 'STOCK'} — {v ? `${v.make} ${v.model}` : `${sv.make || ''} ${sv.model || ''}`} ({sv.stockClass || sv.saleType || 'Stock'})
+                                                {v?.registration || sv.registration || (sv.keyNumber ? `KEY #${sv.keyNumber}` : 'UNREGISTERED')} — {v ? `${v.make} ${v.model}` : `${sv.make || ''} ${sv.model || ''}`} ({sv.stockClass || sv.saleType || 'Stock'}){sv.keyNumber && (v?.registration || sv.registration) ? ` [Key #${sv.keyNumber}]` : ''}
                                             </option>
                                         );
                                     })}
@@ -497,14 +507,28 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                                 placeholder="e.g. Ducati Multistrada V4"
                             />
                         </div>
-                        <div>
-                            <label className="block text-[10px] font-black uppercase text-slate-500 mb-1">Registration / VIN</label>
-                            <input
-                                value={form.registration || ''}
-                                onChange={e => setForm(p => ({ ...p, registration: e.target.value.toUpperCase() }))}
-                                className="w-full p-2 border rounded-lg bg-white text-xs font-mono uppercase"
-                                placeholder="Reg plate"
-                            />
+                        <div className="grid grid-cols-2 gap-2">
+                            <div>
+                                <label className="block text-[10px] font-black uppercase text-slate-500 mb-1">Registration / VIN</label>
+                                <input
+                                    value={form.registration || ''}
+                                    onChange={e => setForm(p => ({ ...p, registration: e.target.value.toUpperCase() }))}
+                                    className="w-full p-2 border rounded-lg bg-white text-xs font-mono uppercase"
+                                    placeholder="Reg or Unreg"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-[10px] font-black uppercase text-slate-500 mb-1">Key Number</label>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max="200"
+                                    value={form.keyNumber ?? ''}
+                                    onChange={e => setForm(p => ({ ...p, keyNumber: e.target.value ? parseInt(e.target.value, 10) : undefined }))}
+                                    className="w-full p-2 border rounded-lg bg-white text-xs font-bold"
+                                    placeholder="e.g. 14"
+                                />
+                            </div>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                             <div>
@@ -754,7 +778,7 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                         </button>
                         <button
                             type="button"
-                            disabled={isEmailing || !form.customerEmail}
+                            disabled={isEmailing}
                             onClick={handleEmailContract}
                             className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-indigo-200 hover:bg-indigo-50 rounded-xl text-xs font-bold text-indigo-700 disabled:opacity-50 cursor-pointer"
                         >
