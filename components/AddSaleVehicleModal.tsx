@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { SaleVehicle, Vehicle, SaleVersion, Customer } from '../types';
-import { X, Save, Car, Tag, DollarSign, Repeat, KeyRound, Search, ArrowLeft } from 'lucide-react';
+import { X, Save, Car, Bike, Tag, DollarSign, Repeat, KeyRound, Search, ArrowLeft, PlusCircle } from 'lucide-react';
 import AddNewVehicleForm from './AddNewVehicleForm';
 import { useAuditLogger } from '../core/hooks/useAuditLogger';
+import { useData } from '../core/state/DataContext';
 import { formatCurrency } from '../utils/formatUtils';
 
 interface AddSaleVehicleModalProps {
@@ -24,15 +25,28 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
     customers, 
     onAddCustomerAndVehicle 
 }) => {
+    const { businessEntities = [] } = useData();
+    const activeEntity = businessEntities.find(e => e.id === entityId);
+    const defaultIsMoto = Boolean(
+        activeEntity &&
+        (activeEntity.dealershipAssetType === 'motorcycle' ||
+            (activeEntity.name || '').toLowerCase().includes('motor') ||
+            (activeEntity.name || '').toLowerCase().includes('bike'))
+    );
+
     const [step, setStep] = useState<'lookup' | 'details'>('lookup');
     const [registration, setRegistration] = useState('');
     const [vehicle, setVehicle] = useState<Vehicle | null>(null);
     const [isNewVehicleFlow, setIsNewVehicleFlow] = useState(false);
+    const [isUnregisteredFlow, setIsUnregisteredFlow] = useState(false);
     const [error, setError] = useState('');
+    const [assetCategory, setAssetCategory] = useState<'car' | 'motorcycle'>(defaultIsMoto ? 'motorcycle' : 'car');
+    const [stockClass, setStockClass] = useState<'New' | 'Used' | 'Demo' | 'SOR'>('SOR');
     const [saleType, setSaleType] = useState<'Sale or Return' | 'Stock'>('Sale or Return');
     const [listPrice, setListPrice] = useState<string>('');
     const [purchasePrice, setPurchasePrice] = useState<string>('');
     const [sorReturnPrice, setSorReturnPrice] = useState<string>('');
+    const [otrCharges, setOtrCharges] = useState<string>('');
     const [keyNumber, setKeyNumber] = useState<string>('');
     const { logEvent } = useAuditLogger();
 
@@ -42,14 +56,20 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
             setRegistration('');
             setVehicle(null);
             setIsNewVehicleFlow(false);
+            setIsUnregisteredFlow(false);
             setError('');
+            setAssetCategory(defaultIsMoto ? 'motorcycle' : 'car');
+            setStockClass('SOR');
             setSaleType('Sale or Return');
             setListPrice('');
             setPurchasePrice('');
             setSorReturnPrice('');
+            setOtrCharges('');
             setKeyNumber('');
+        } else {
+            setAssetCategory(defaultIsMoto ? 'motorcycle' : 'car');
         }
-    }, [isOpen]);
+    }, [isOpen, defaultIsMoto]);
 
     const handleLookup = () => {
         if (!registration.trim()) {
@@ -68,11 +88,24 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
         setStep('details');
     };
 
+    const handleStartUnregistered = (category: 'car' | 'motorcycle') => {
+        setError('');
+        setRegistration('');
+        setVehicle(null);
+        setAssetCategory(category);
+        setStockClass('New');
+        setSaleType('Stock');
+        setIsUnregisteredFlow(true);
+        setIsNewVehicleFlow(true);
+        setStep('details');
+    };
+
     const handleBackToLookup = () => {
         setStep('lookup');
         setRegistration('');
         setVehicle(null);
         setIsNewVehicleFlow(false);
+        setIsUnregisteredFlow(false);
         setError('');
     };
 
@@ -92,9 +125,12 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
         const versionId = crypto.randomUUID();
         const newSaleVehicle: SaleVehicle = {
             id: crypto.randomUUID(),
-            entityId: entityId, // Update this to match the new variable name
+            entityId: entityId,
             vehicleId: vehicle.id,
             status: 'For Sale',
+            assetCategory,
+            stockClass,
+            otrCharges: otrCharges ? parseFloat(otrCharges) : undefined,
             saleType,
             purchasePrice: saleType === 'Stock' && purchasePrice ? parseFloat(purchasePrice) : undefined,
             prepCosts: [],
@@ -130,6 +166,23 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                     <p className="font-bold text-green-800">Vehicle Selected:</p>
                     <p className="text-sm text-gray-700">{vehicle?.make} {vehicle?.model} (<span className="font-mono">{vehicle?.registration}</span>)</p>
                 </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Category</label>
+                        <div className="flex gap-2 rounded-lg bg-gray-200 p-1">
+                            <button type="button" onClick={() => setAssetCategory('car')} className={`w-full py-1.5 rounded-md font-semibold text-xs transition flex items-center justify-center gap-1 ${assetCategory === 'car' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}><Car size={14}/> Car</button>
+                            <button type="button" onClick={() => setAssetCategory('motorcycle')} className={`w-full py-1.5 rounded-md font-semibold text-xs transition flex items-center justify-center gap-1 ${assetCategory === 'motorcycle' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}><Bike size={14}/> Motorcycle</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Stock Class</label>
+                        <div className="flex gap-1 rounded-lg bg-gray-200 p-1">
+                            {(['New', 'Used', 'Demo', 'SOR'] as const).map(sc => (
+                                <button key={sc} type="button" onClick={() => { setStockClass(sc); if (sc === 'SOR') setSaleType('Sale or Return'); else setSaleType('Stock'); }} className={`w-full py-1.5 rounded-md font-semibold text-xs transition ${stockClass === sc ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}>{sc}</button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
                 <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Sale Type</label>
                     <div className="flex gap-2 rounded-lg bg-gray-200 p-1">
@@ -141,6 +194,12 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                     <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1.5"><Tag size={14}/> List Price (£)</label>
                     <input type="number" value={listPrice} onChange={(e) => setListPrice(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg" placeholder="e.g. 25000" required />
                 </div>
+                {stockClass === 'New' && (
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">OTR / Prep Charges (£, optional)</label>
+                        <input type="number" value={otrCharges} onChange={(e) => setOtrCharges(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg" placeholder="e.g. 250 (First Reg, VED, Plate, PDI)" />
+                    </div>
+                )}
                 {saleType === 'Sale or Return' && (
                      <div className="animate-fade-in">
                         <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1.5"><Repeat size={14}/> Return Price to Customer (£)</label>
@@ -198,9 +257,33 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                                 />
                                 {error && <p className="text-red-600 text-sm mt-2">{error}</p>}
                             </div>
-                            <button onClick={handleLookup} className="mt-4 flex items-center justify-center py-3 px-6 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition">
+                            <button onClick={handleLookup} className="mt-4 flex items-center justify-center py-3 px-6 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition cursor-pointer">
                                 <Search size={20} className="mr-2"/> Find Vehicle
                             </button>
+
+                            <div className="mt-6 pt-5 border-t border-gray-200 w-full max-w-md space-y-2">
+                                <p className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                                    Brand New / Unregistered Stock (No Reg Plate Yet)?
+                                </p>
+                                <div className="flex flex-wrap items-center justify-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleStartUnregistered('motorcycle')}
+                                        className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold rounded-lg text-xs transition cursor-pointer"
+                                    >
+                                        <Bike size={16} />
+                                        <span>New Unregistered Motorcycle</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleStartUnregistered('car')}
+                                        className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold rounded-lg text-xs transition cursor-pointer"
+                                    >
+                                        <PlusCircle size={16} />
+                                        <span>New Unregistered Car</span>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     )}
 
@@ -208,6 +291,8 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                         isNewVehicleFlow ? (
                             <AddNewVehicleForm 
                                 initialRegistration={registration}
+                                initialUnregistered={isUnregisteredFlow}
+                                defaultVehicleType={assetCategory === 'motorcycle' ? 'Motorcycle' : 'Car'}
                                 onSave={handleNewVehicleSave}
                                 onCancel={handleBackToLookup}
                                 customers={customers}

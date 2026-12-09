@@ -12,6 +12,8 @@ import SearchableSelect from './SearchableSelect';
 interface AddNewVehicleFormProps {
     initialRegistration: string;
     initialCustomerId?: string | null;
+    initialUnregistered?: boolean;
+    defaultVehicleType?: string;
     onSave: (customer: Customer, vehicle: Vehicle) => void;
     onCancel: () => void;
     customers: Customer[];
@@ -36,12 +38,15 @@ const FormSelect = ({ label, children, ...props }: any) => (
 const AddNewVehicleForm: React.FC<AddNewVehicleFormProps> = ({ 
     initialRegistration, 
     initialCustomerId = null,
+    initialUnregistered = false,
+    defaultVehicleType = 'Car',
     onSave, 
     onCancel, 
     customers, 
     vehicles, 
     saveButtonText = "Save & Continue" 
 }) => {
+    const [isUnregistered, setIsUnregistered] = useState(Boolean(initialUnregistered));
     const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(initialCustomerId);
     const [customerData, setCustomerData] = useState({
         title: '',
@@ -68,7 +73,7 @@ const AddNewVehicleForm: React.FC<AddNewVehicleFormProps> = ({
         registration: (initialRegistration || '').toUpperCase(),
         make: '',
         model: '',
-        type: 'Car',
+        type: defaultVehicleType || 'Car',
         vin: '',
         wheelbaseType: '',
         nextServiceDate: '',
@@ -350,8 +355,10 @@ const AddNewVehicleForm: React.FC<AddNewVehicleFormProps> = ({
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         
-        if (!vehicleData.registration || !vehicleData.make || !vehicleData.model) {
-            alert("Please fill in all vehicle details (Registration, Make, Model).");
+        if ((!isUnregistered && !vehicleData.registration.trim()) || !vehicleData.make.trim() || !vehicleData.model.trim()) {
+            alert(isUnregistered
+                ? "Please fill in Make and Model (and VIN if available)."
+                : "Please fill in all vehicle details (Registration, Make, Model).");
             return;
         }
 
@@ -397,7 +404,9 @@ const AddNewVehicleForm: React.FC<AddNewVehicleFormProps> = ({
         const newVehicle: Vehicle = { 
             id: vehicleData.id || crypto.randomUUID(), 
             customerId: customerToSave.id, 
-            registration: vehicleData.registration.toUpperCase().replace(/\s/g, ''), 
+            registration: isUnregistered && !vehicleData.registration.trim()
+                ? 'UNREG'
+                : vehicleData.registration.toUpperCase().replace(/\s/g, ''), 
             make: formatTitleCase(vehicleData.make || ''), 
             model: formatTitleCase(vehicleData.model || ''),
             type: vehicleData.type,
@@ -461,7 +470,20 @@ const AddNewVehicleForm: React.FC<AddNewVehicleFormProps> = ({
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="relative">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Registration / VRM*</label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                            <label className="block text-sm font-medium text-gray-700">
+                                Registration / VRM{isUnregistered ? ' (Optional)' : '*'}
+                            </label>
+                            <label className="flex items-center gap-1 text-[11px] font-semibold text-indigo-700 cursor-pointer whitespace-nowrap">
+                                <input
+                                    type="checkbox"
+                                    checked={isUnregistered}
+                                    onChange={(e) => setIsUnregistered(e.target.checked)}
+                                    className="h-3.5 w-3.5 rounded border-gray-300 text-indigo-600"
+                                />
+                                <span>No Reg Yet</span>
+                            </label>
+                        </div>
                         <div className="relative">
                             <input 
                                 name="registration" 
@@ -473,9 +495,9 @@ const AddNewVehicleForm: React.FC<AddNewVehicleFormProps> = ({
                                         handleLookup(vehicleData.registration);
                                     }
                                 }}
-                                placeholder="e.g. AB12 CDE"
+                                placeholder={isUnregistered ? 'Leave blank or Stock #' : 'e.g. AB12 CDE'}
                                 className="w-full p-2 border border-gray-300 rounded-lg font-bold uppercase tracking-wider pr-10"
-                                required 
+                                required={!isUnregistered} 
                             />
                             <button
                                 type="button"
