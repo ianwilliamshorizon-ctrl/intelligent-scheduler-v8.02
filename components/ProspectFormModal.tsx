@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Prospect, SaleVehicle, Vehicle, Customer } from '../types';
-import { X, Save, User, Link as LinkIcon, UserPlus, UserCheck, TrendingUp, Sparkles, Bot, Loader2, Repeat, Volume2, VolumeX } from 'lucide-react';
+import { Prospect, SaleVehicle, Vehicle, Customer, SalesPipelineStage, ProspectActivityType, ProspectActivityEntry } from '../types';
+import { X, Save, User, Link as LinkIcon, UserPlus, UserCheck, TrendingUp, Sparkles, Bot, Loader2, Repeat, Volume2, VolumeX, Calendar, Flame, MessageSquarePlus, ArrowRightLeft } from 'lucide-react';
+import { useApp } from '../core/state/AppContext';
+import { useData } from '../core/state/DataContext';
 import FormModal from './FormModal';
 import SearchableSelect from './SearchableSelect';
 import CustomerFormModal from './CustomerFormModal';
@@ -25,7 +27,18 @@ interface ProspectFormModalProps {
     onSaveCustomer: (customer: Customer) => void;
 }
 
+const PIPELINE_STAGES: SalesPipelineStage[] = [
+    'Enquiry',
+    'Test Drive / Ride Booked',
+    'Quote Sent',
+    'Deposit Taken',
+    'Won',
+    'Lost',
+];
+
 const ProspectFormModal: React.FC<ProspectFormModalProps> = ({ isOpen, onClose, onSave, prospect, entityId, saleVehicles, vehicles, customers, onSaveCustomer }) => {
+    const { currentUser } = useApp();
+    const { businessEntities = [] } = useData();
     const [formData, setFormData] = useState<Partial<Prospect>>({});
     const [showCustomerLinker, setShowCustomerLinker] = useState(false);
     const [isCreatingCustomer, setIsCreatingCustomer] = useState(false);
@@ -33,28 +46,47 @@ const ProspectFormModal: React.FC<ProspectFormModalProps> = ({ isOpen, onClose, 
     const [aiInput, setAiInput] = useState('');
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [isSpeaking, setIsSpeaking] = useState(false);
+    const [newActivityType, setNewActivityType] = useState<ProspectActivityType>('Call');
+    const [newActivityText, setNewActivityText] = useState('');
 
     useEffect(() => {
         if (isOpen) {
-            setFormData(prospect ? { ...prospect } : {
-                entityId,
+            const activeEntity = businessEntities.find(e => e.id === (prospect?.entityId || entityId));
+            const inferredCategory: 'car' | 'motorcycle' =
+                (activeEntity?.name || '').toLowerCase().includes('motor') || (activeEntity?.name || '').toLowerCase().includes('bike')
+                    ? 'motorcycle'
+                    : 'car';
+
+            setFormData(prospect ? {
+                pipelineStage: 'Enquiry',
+                interestLevel: 'Warm',
+                assetCategory: inferredCategory,
+                ...prospect
+            } : {
+                entityId: entityId !== 'all' ? entityId : (businessEntities[0]?.id || entityId),
+                assetCategory: inferredCategory,
                 name: '',
                 phone: '',
                 email: '',
                 status: 'Active',
+                pipelineStage: 'Enquiry',
+                interestLevel: 'Warm',
                 desiredVehicle: '',
                 notes: '',
                 linkedSaleVehicleId: null,
                 customerId: null,
+                hasPartExchange: false,
+                activityLog: [],
             });
             setShowCustomerLinker(false);
             setIsCreatingCustomer(false);
             setAiMessages([]);
             setAiInput('');
+            setNewActivityText('');
             cloudSpeechSynthesis.cancel();
             setIsSpeaking(false);
         }
-    }, [isOpen, prospect, entityId]);
+    }, [isOpen, prospect, entityId, businessEntities]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         setFormData(p => ({ ...p, [e.target.name]: e.target.value }));
@@ -75,16 +107,60 @@ const ProspectFormModal: React.FC<ProspectFormModalProps> = ({ isOpen, onClose, 
         setIsCreatingCustomer(false);
     };
 
+    const handleAddActivity = () => {
+        if (!newActivityText.trim()) return;
+        const entry: ProspectActivityEntry = {
+            id: `act_${Date.now()}`,
+            timestamp: new Date().toISOString(),
+            userId: currentUser?.id,
+            userName: currentUser?.name || 'Staff',
+            type: newActivityType,
+            summary: newActivityText.trim(),
+        };
+        setFormData(p => ({
+            ...p,
+            lastContactedAt: entry.timestamp,
+            activityLog: [entry, ...(p.activityLog || [])],
+        }));
+        setNewActivityText('');
+    };
+
+    const setQuickFollowUpDays = (days: number) => {
+        const d = new Date();
+        d.setDate(d.getDate() + days);
+        setFormData(p => ({ ...p, nextFollowUpDate: d.toISOString().split('T')[0] }));
+    };
+
     const handleSave = () => {
         if (!formData.name || !formData.phone) {
             alert('Prospect name and phone number are required.');
             return;
         }
 
+        const nextStage = formData.pipelineStage || 'Enquiry';
+        let nextStatus = formData.status || 'Active';
+        if (nextStage === 'Won') nextStatus = 'Converted';
+        else if (nextStage === 'Lost') nextStatus = 'Lost';
+
+        let updatedLog = [...(formData.activityLog || [])];
+        if (prospect && prospect.pipelineStage !== nextStage) {
+            updatedLog = [{
+                id: `act_${Date.now()}`,
+                timestamp: new Date().toISOString(),
+                userId: currentUser?.id,
+                userName: currentUser?.name || 'Staff',
+                type: 'Stage Change',
+                summary: `Moved pipeline stage from "${prospect.pipelineStage || 'Enquiry'}" to "${nextStage}"`,
+            }, ...updatedLog];
+        }
+
         const prospectToSave: Prospect = {
             id: formData.id || crypto.randomUUID(),
             createdAt: formData.createdAt || new Date().toISOString(),
-            ...formData
+            ...formData,
+            pipelineStage: nextStage,
+            status: nextStatus,
+            activityLog: updatedLog,
         } as Prospect;
         
         onSave(prospectToSave);
@@ -107,17 +183,20 @@ const ProspectFormModal: React.FC<ProspectFormModalProps> = ({ isOpen, onClose, 
             const linkedSale = formData.linkedSaleVehicleId ? saleVehicles.find(sv => sv.id === formData.linkedSaleVehicleId) : null;
             const linkedVehicle = linkedSale ? vehicles.find(v => v.id === linkedSale.vehicleId) : null;
             
-            const systemContext = `You are a luxury car sales psychologist and conversion expert. 
+            const systemContext = `You are a specialist ${formData.assetCategory === 'motorcycle' ? 'motorcycle' : 'luxury car'} sales psychologist and conversion expert. 
             Prospect Details:
             - Name: ${formData.name}
             - Phone/Email: ${formData.phone} / ${formData.email || 'N/A'}
-            - Interest: ${formData.desiredVehicle || 'General interest'}
+            - Interest: ${formData.desiredVehicle || 'General interest'} (${formData.assetCategory || 'car'})
+            - Pipeline Stage: ${formData.pipelineStage || 'Enquiry'} | Interest Level: ${formData.interestLevel || 'Warm'}
+            - Budget Max: ${formData.budgetMax ? formatCurrency(formData.budgetMax) : 'Not stated'}
+            - Part Exchange: ${formData.hasPartExchange ? `${formData.partExchangeSummary || 'Yes'} (Est. ${formData.partExchangeEstimatedValue ? formatCurrency(formData.partExchangeEstimatedValue) : 'TBC'})` : 'None'}
             - Status: ${formData.status}
             - Prospecting Score: ${formData.prospectingScore || 0}%
             - Notes: ${formData.notes || 'No specific notes'}
             ${linkedVehicle ? `- Linked Stock: ${linkedVehicle.make} ${linkedVehicle.model} (${linkedVehicle.registration})` : ''}
 
-            ${!isFollowUp ? "Provide a psychological sales report and conversion strategy for this prospect." : "Respond to the user's specific question about converting this prospect."}`;
+            ${!isFollowUp ? "Provide a psychological sales report, next best action to advance the pipeline stage, and conversion strategy for this prospect." : "Respond to the user's specific question about converting this prospect."}`;
 
             const fullPrompt = `${systemContext}\n\nConversation History:\n${newMessages.map(m => `${m.role.toUpperCase()}: ${m.text}`).join('\n')}\n\n${!isFollowUp ? 'INITIAL ANALYSIS REQUEST' : `USER QUESTION: ${userPrompt}`}`;
 
@@ -179,6 +258,98 @@ const ProspectFormModal: React.FC<ProspectFormModalProps> = ({ isOpen, onClose, 
                 />
             ) : (
                 <div className="space-y-4">
+                    {/* Entity & Asset Category */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                        <div>
+                            <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Sales Business Entity</label>
+                            <select
+                                name="entityId"
+                                value={formData.entityId || ''}
+                                onChange={handleChange}
+                                className="w-full p-2 border rounded-lg bg-white text-sm font-semibold"
+                            >
+                                {businessEntities.map(ent => (
+                                    <option key={ent.id} value={ent.id}>{ent.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Vehicle Category</label>
+                            <div className="grid grid-cols-2 gap-2">
+                                {(['car', 'motorcycle'] as const).map(cat => (
+                                    <button
+                                        key={cat}
+                                        type="button"
+                                        onClick={() => setFormData(p => ({ ...p, assetCategory: cat }))}
+                                        className={`py-2 px-3 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                                            (formData.assetCategory || 'car') === cat
+                                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                                        }`}
+                                    >
+                                        {cat === 'car' ? 'Car Sales' : 'Motorcycle Sales'}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* CRM Pipeline Stage, Interest Level & Budget */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div>
+                            <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Pipeline Stage</label>
+                            <select
+                                name="pipelineStage"
+                                value={formData.pipelineStage || 'Enquiry'}
+                                onChange={handleChange}
+                                className="w-full p-2 border rounded-lg bg-white text-sm font-bold text-indigo-900"
+                            >
+                                {PIPELINE_STAGES.map(stage => (
+                                    <option key={stage} value={stage}>{stage}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold uppercase text-slate-500 mb-1 flex items-center gap-1">
+                                <Flame size={12} className="text-orange-500" /> Interest Temperature
+                            </label>
+                            <select
+                                name="interestLevel"
+                                value={formData.interestLevel || 'Warm'}
+                                onChange={handleChange}
+                                className="w-full p-2 border rounded-lg bg-white text-sm font-bold"
+                            >
+                                <option value="Hot">Hot (Ready to Buy)</option>
+                                <option value="Warm">Warm (Comparing)</option>
+                                <option value="Cold">Cold (Browsing)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Max Budget (£)</label>
+                            <input
+                                type="number"
+                                name="budgetMax"
+                                value={formData.budgetMax ?? ''}
+                                onChange={(e) => setFormData(p => ({ ...p, budgetMax: e.target.value ? parseFloat(e.target.value) : undefined }))}
+                                placeholder="e.g. 18500"
+                                className="w-full p-2 border rounded-lg text-sm"
+                            />
+                        </div>
+                    </div>
+
+                    {formData.pipelineStage === 'Lost' && (
+                        <div>
+                            <label className="block text-xs font-bold uppercase text-rose-600 mb-1">Lost Reason</label>
+                            <input
+                                name="lostReason"
+                                value={formData.lostReason || ''}
+                                onChange={handleChange}
+                                placeholder="e.g. Bought elsewhere, price, finance declined..."
+                                className="w-full p-2 border border-rose-200 bg-rose-50/40 rounded-lg text-sm"
+                            />
+                        </div>
+                    )}
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">Name*</label>
@@ -217,6 +388,66 @@ const ProspectFormModal: React.FC<ProspectFormModalProps> = ({ isOpen, onClose, 
                             placeholder="Link to a vehicle for sale..."
                         />
                     </div>
+
+                    {/* Part-Exchange & Next Follow-Up */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-amber-50/60 p-3.5 rounded-xl border border-amber-200/80">
+                        <div className="space-y-2">
+                            <label className="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(formData.hasPartExchange)}
+                                    onChange={(e) => setFormData(p => ({ ...p, hasPartExchange: e.target.checked }))}
+                                    className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                                />
+                                <ArrowRightLeft size={13} className="text-amber-600" />
+                                <span>Has Part-Exchange / Trade-In</span>
+                            </label>
+                            {formData.hasPartExchange && (
+                                <div className="space-y-2 pt-1">
+                                    <input
+                                        name="partExchangeSummary"
+                                        value={formData.partExchangeSummary || ''}
+                                        onChange={handleChange}
+                                        placeholder="Trade-in Reg, Make & Model..."
+                                        className="w-full p-2 border rounded-lg bg-white text-xs"
+                                    />
+                                    <input
+                                        type="number"
+                                        value={formData.partExchangeEstimatedValue ?? ''}
+                                        onChange={(e) => setFormData(p => ({ ...p, partExchangeEstimatedValue: e.target.value ? parseFloat(e.target.value) : undefined }))}
+                                        placeholder="Est. Part-Ex Value (£)"
+                                        className="w-full p-2 border rounded-lg bg-white text-xs"
+                                    />
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="space-y-2">
+                            <label className="block text-xs font-bold uppercase text-slate-600 flex items-center gap-1.5">
+                                <Calendar size={13} className="text-indigo-600" />
+                                <span>Next Follow-Up Reminder</span>
+                            </label>
+                            <input
+                                type="date"
+                                name="nextFollowUpDate"
+                                value={formData.nextFollowUpDate || ''}
+                                onChange={handleChange}
+                                className="w-full p-2 border rounded-lg bg-white text-xs font-semibold"
+                            />
+                            <div className="flex items-center gap-1.5">
+                                {[1, 3, 7].map(d => (
+                                    <button
+                                        key={d}
+                                        type="button"
+                                        onClick={() => setQuickFollowUpDays(d)}
+                                        className="px-2 py-1 rounded bg-white border border-slate-200 hover:bg-indigo-50 text-[10px] font-bold text-slate-700 cursor-pointer"
+                                    >
+                                        +{d}d
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
                         <div className="relative">
@@ -254,6 +485,65 @@ const ProspectFormModal: React.FC<ProspectFormModalProps> = ({ isOpen, onClose, 
                             <span>Certain</span>
                         </div>
                     </div>
+                    {/* Activity & Follow-Up Log */}
+                    <div className="pt-4 border-t space-y-2.5">
+                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                            <MessageSquarePlus size={14} className="text-indigo-600" />
+                            <span>Sales Activity & Follow-Up Log ({(formData.activityLog || []).length})</span>
+                        </label>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                            <select
+                                value={newActivityType}
+                                onChange={(e) => setNewActivityType(e.target.value as ProspectActivityType)}
+                                className="p-2 border rounded-lg bg-white text-xs font-bold"
+                            >
+                                <option value="Call">Call</option>
+                                <option value="Email">Email</option>
+                                <option value="Test Drive/Ride">Test Drive/Ride</option>
+                                <option value="Quote">Quote</option>
+                                <option value="Deposit">Deposit</option>
+                                <option value="Note">Note</option>
+                            </select>
+                            <input
+                                type="text"
+                                value={newActivityText}
+                                onChange={(e) => setNewActivityText(e.target.value)}
+                                placeholder="Log call outcome, test ride feedback, or quote sent..."
+                                className="flex-1 p-2 border rounded-lg text-xs"
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        handleAddActivity();
+                                    }
+                                }}
+                            />
+                            <button
+                                type="button"
+                                onClick={handleAddActivity}
+                                className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-bold cursor-pointer"
+                            >
+                                Log
+                            </button>
+                        </div>
+                        {(formData.activityLog || []).length > 0 && (
+                            <div className="max-h-36 overflow-y-auto space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                                {(formData.activityLog || []).map(act => (
+                                    <div key={act.id} className="text-xs flex items-start justify-between gap-2 bg-white p-2 rounded-lg border border-slate-100">
+                                        <div>
+                                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px] mr-1.5">
+                                                {act.type}
+                                            </span>
+                                            <span className="text-slate-800">{act.summary}</span>
+                                        </div>
+                                        <span className="text-[10px] text-slate-400 whitespace-nowrap">
+                                            {new Date(act.timestamp).toLocaleDateString()}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
                     <div className="pt-4 border-t">
                          <label className="block text-sm font-medium text-gray-700 mb-2">Customer Link</label>
                          {linkedCustomer ? (

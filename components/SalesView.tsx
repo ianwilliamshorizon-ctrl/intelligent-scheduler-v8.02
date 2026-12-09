@@ -1,11 +1,15 @@
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useData } from '../core/state/DataContext';
-import { BusinessEntity, SaleVehicle, Vehicle, Customer, Prospect } from '../types';
-import { Car, Tag, CheckCircle, Clock, MoreHorizontal, User, BatteryCharging, KeyRound, PlusCircle, Search, X, FileText, Users, Link as LinkIcon, Edit, UserCheck } from 'lucide-react';
+import { useApp } from '../core/state/AppContext';
+import { BusinessEntity, SaleVehicle, Vehicle, Customer, Prospect, SalesPipelineStage, SalesBrochure } from '../types';
+import { Car, Tag, CheckCircle, Clock, MoreHorizontal, User, BatteryCharging, KeyRound, PlusCircle, Search, X, FileText, Users, Link as LinkIcon, Edit, UserCheck, Flame, TrendingUp, BookOpen } from 'lucide-react';
 import { formatCurrency } from '../utils/formatUtils';
 import { getCustomerDisplayName } from '../core/utils/customerUtils';
 import { getInvoiceGrossTotal, getInvoicePaymentStatus } from '../core/utils/invoiceCalculations';
+import { SalesCrmPipeline } from './sales/SalesCrmPipeline';
+import { SalesBrochureModal } from './sales/SalesBrochureModal';
+import { saveDocument } from '../core/db/index';
 
 interface SalesViewProps {
     entity: BusinessEntity;
@@ -19,18 +23,34 @@ interface SalesViewProps {
 }
 
 const SalesView: React.FC<SalesViewProps> = ({ entity, onManageSaleVehicle, onAddSaleVehicle, onGenerateReport, onAddProspect, onEditProspect, onViewCustomer, onPrintProspects }) => {
-    const { saleVehicles, vehicles, customers, prospects, invoices, taxRates } = useData();
-    const [activeTab, setActiveTab] = useState<'forSale' | 'prospects'>('forSale');
+    const { saleVehicles, vehicles, customers, prospects, setProspects, invoices, taxRates, businessEntities = [] } = useData();
+    const { selectedEntityId, currentUser } = useApp();
+    const [activeTab, setActiveTab] = useState<'crm' | 'forSale' | 'prospects'>('crm');
     const [searchTerm, setSearchTerm] = useState('');
+    const [salesEntityFilter, setSalesEntityFilter] = useState<string>(selectedEntityId || 'all');
+    const [categoryFilter, setCategoryFilter] = useState<'all' | 'car' | 'motorcycle'>('all');
+    const [brochureModalState, setBrochureModalState] = useState<{ isOpen: boolean; prospect: Prospect | null }>({ isOpen: false, prospect: null });
+
+    useEffect(() => {
+        setSalesEntityFilter(selectedEntityId || 'all');
+    }, [selectedEntityId]);
     
     const vehiclesById = useMemo(() => new Map(vehicles.map(v => [v.id, v])), [vehicles]);
     const customersById = useMemo(() => new Map(customers.map(c => [c.id, c])), [customers]);
 
     const lowerSearch = searchTerm.toLowerCase();
 
-    const filteredSaleVehicles = useMemo(() => {
-        if (!searchTerm.trim() || activeTab !== 'forSale') return saleVehicles;
+    const entityScopedSaleVehicles = useMemo(() => {
         return saleVehicles.filter(sv => {
+            if (salesEntityFilter !== 'all' && sv.entityId && sv.entityId !== salesEntityFilter) return false;
+            if (categoryFilter !== 'all' && (sv.assetCategory || 'car') !== categoryFilter) return false;
+            return true;
+        });
+    }, [saleVehicles, salesEntityFilter, categoryFilter]);
+
+    const filteredSaleVehicles = useMemo(() => {
+        if (!searchTerm.trim() || activeTab !== 'forSale') return entityScopedSaleVehicles;
+        return entityScopedSaleVehicles.filter(sv => {
             const vehicle = vehiclesById.get(sv.vehicleId);
             if (!vehicle) return false;
             return (
@@ -39,19 +59,102 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, onManageSaleVehicle, onAd
                 String(vehicle.model || '').toLowerCase().includes(lowerSearch)
             );
         });
-    }, [saleVehicles, lowerSearch, vehiclesById, activeTab]);
+    }, [entityScopedSaleVehicles, lowerSearch, vehiclesById, activeTab, searchTerm]);
     
     const forSaleVehicles = useMemo(() => filteredSaleVehicles.filter(sv => sv.status === 'For Sale'), [filteredSaleVehicles]);
     const soldVehicles = useMemo(() => filteredSaleVehicles.filter(sv => sv.status === 'Sold'), [filteredSaleVehicles]);
 
+    const entityScopedProspects = useMemo(() => {
+        return prospects.filter(p => {
+            if (salesEntityFilter !== 'all' && p.entityId && p.entityId !== salesEntityFilter) return false;
+            if (categoryFilter !== 'all' && (p.assetCategory || 'car') !== categoryFilter) return false;
+            return true;
+        });
+    }, [prospects, salesEntityFilter, categoryFilter]);
+
     const filteredProspects = useMemo(() => {
-        if (!searchTerm.trim() || activeTab !== 'prospects') return prospects;
-        return prospects.filter(p => 
+        if (!searchTerm.trim()) return entityScopedProspects;
+        return entityScopedProspects.filter(p => 
             p.name.toLowerCase().includes(lowerSearch) ||
             String(p.phone || '').toLowerCase().includes(lowerSearch) ||
-            p.desiredVehicle.toLowerCase().includes(lowerSearch)
+            (p.desiredVehicle || '').toLowerCase().includes(lowerSearch)
         );
-    }, [prospects, lowerSearch, activeTab]);
+    }, [entityScopedProspects, lowerSearch, searchTerm]);
+
+    const handleAdvanceStage = async (prospect: Prospect, nextStage: SalesPipelineStage) => {
+        const now = new Date().toISOString();
+        const prevStage = prospect.pipelineStage || 'Enquiry';
+        let nextStatus = prospect.status;
+        if (nextStage === 'Won') nextStatus = 'Converted';
+        else if (nextStage === 'Lost') nextStatus = 'Lost';
+        else if (nextStage !== 'Enquiry') nextStatus = 'Qualified';
+
+        const updated: Prospect = {
+            ...prospect,
+            pipelineStage: nextStage,
+            status: nextStatus,
+            lastContactedAt: now,
+            activityLog: [
+                {
+                    id: `act_${Date.now()}`,
+                    timestamp: now,
+                    userId: currentUser?.id,
+                    userName: currentUser?.name || 'Staff',
+                    type: 'Stage Change',
+                    summary: `Advanced stage from "${prevStage}" to "${nextStage}"`,
+                },
+                ...(prospect.activityLog || []),
+            ],
+        };
+
+        setProspects(prev => prev.map(p => (p.id === updated.id ? updated : p)));
+        try {
+            await saveDocument('brooks_prospects', updated);
+        } catch (err) {
+            console.error('Failed to update prospect stage:', err);
+        }
+    };
+
+    const handleUpdateInterest = async (prospect: Prospect, level: 'Hot' | 'Warm' | 'Cold') => {
+        const score = level === 'Hot' ? Math.max(prospect.prospectingScore || 0, 85) : level === 'Warm' ? 55 : 25;
+        const updated: Prospect = {
+            ...prospect,
+            interestLevel: level,
+            prospectingScore: score,
+        };
+        setProspects(prev => prev.map(p => (p.id === updated.id ? updated : p)));
+        try {
+            await saveDocument('brooks_prospects', updated);
+        } catch (err) {
+            console.error('Failed to update prospect interest level:', err);
+        }
+    };
+
+    const handleBrochuresSent = async (prospect: Prospect, brochures: SalesBrochure[]) => {
+        const now = new Date().toISOString();
+        const updated: Prospect = {
+            ...prospect,
+            lastContactedAt: now,
+            status: prospect.status === 'Active' || prospect.status === 'New' ? 'Contacted' : prospect.status,
+            activityLog: [
+                {
+                    id: `act_${Date.now()}`,
+                    timestamp: now,
+                    userId: currentUser?.id,
+                    userName: currentUser?.name || 'Staff',
+                    type: 'Email',
+                    summary: `Sent brochure(s): ${brochures.map(b => b.title).join(', ')}`,
+                },
+                ...(prospect.activityLog || []),
+            ],
+        };
+        setProspects(prev => prev.map(p => (p.id === updated.id ? updated : p)));
+        try {
+            await saveDocument('brooks_prospects', updated);
+        } catch (err) {
+            console.error('Failed to log sent brochures on prospect:', err);
+        }
+    };
 
 
     const renderVehicleCard = (saleVehicle: SaleVehicle) => {
@@ -280,6 +383,9 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, onManageSaleVehicle, onAd
                     )}
                 </div>
                  <div className="flex items-center gap-2">
+                    <button onClick={() => setBrochureModalState({ isOpen: true, prospect: null })} className="flex items-center gap-2 py-2 px-4 bg-white text-indigo-700 border border-indigo-200 font-semibold rounded-lg shadow-xs hover:bg-indigo-50 cursor-pointer">
+                        <BookOpen size={16}/> Brochures
+                    </button>
                     <button onClick={onGenerateReport} className="flex items-center gap-2 py-2 px-4 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:bg-gray-700">
                         <FileText size={16}/> Generate Sales Report
                     </button>
@@ -289,10 +395,61 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, onManageSaleVehicle, onAd
                 </div>
             </header>
 
-            <div className="flex gap-1 p-1 bg-gray-200 rounded-lg self-start">
-                <button onClick={() => setActiveTab('forSale')} className={`px-4 py-2 text-sm font-semibold rounded-lg transition ${activeTab === 'forSale' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}>Vehicles ({forSaleVehicles.length + soldVehicles.length})</button>
-                <button onClick={() => setActiveTab('prospects')} className={`px-4 py-2 text-sm font-semibold rounded-lg transition ${activeTab === 'prospects' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}>Prospects ({prospects.length})</button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex gap-1 p-1 bg-gray-200 rounded-lg self-start">
+                    <button onClick={() => setActiveTab('crm')} className={`px-4 py-2 text-sm font-semibold rounded-lg transition flex items-center gap-1.5 ${activeTab === 'crm' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}>
+                        <TrendingUp size={15} />
+                        CRM Pipeline ({filteredProspects.filter(p => (p.pipelineStage || 'Enquiry') !== 'Won' && (p.pipelineStage || 'Enquiry') !== 'Lost').length})
+                    </button>
+                    <button onClick={() => setActiveTab('forSale')} className={`px-4 py-2 text-sm font-semibold rounded-lg transition ${activeTab === 'forSale' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}>Vehicles ({forSaleVehicles.length + soldVehicles.length})</button>
+                    <button onClick={() => setActiveTab('prospects')} className={`px-4 py-2 text-sm font-semibold rounded-lg transition ${activeTab === 'prospects' ? 'bg-white shadow text-indigo-700' : 'text-gray-600'}`}>Prospects Table ({filteredProspects.length})</button>
+                </div>
+
+                {/* Multi-Entity & Asset Category Filter (Car Sales vs Motorcycle Sales) */}
+                <div className="flex flex-wrap items-center gap-2">
+                    <select
+                        value={salesEntityFilter}
+                        onChange={(e) => setSalesEntityFilter(e.target.value)}
+                        className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-bold text-gray-700"
+                    >
+                        <option value="all">All Sales Entities</option>
+                        {businessEntities.map(ent => (
+                            <option key={ent.id} value={ent.id}>{ent.name}</option>
+                        ))}
+                    </select>
+                    <div className="flex bg-gray-200 p-0.5 rounded-lg text-xs font-bold">
+                        {(['all', 'car', 'motorcycle'] as const).map(cat => (
+                            <button
+                                key={cat}
+                                type="button"
+                                onClick={() => setCategoryFilter(cat)}
+                                className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                                    categoryFilter === cat ? 'bg-white text-indigo-700 shadow-xs' : 'text-gray-600'
+                                }`}
+                            >
+                                {cat === 'all' ? 'All Types' : cat === 'car' ? 'Cars' : 'Motorcycles'}
+                            </button>
+                        ))}
+                    </div>
+                </div>
             </div>
+
+            {activeTab === 'crm' && (
+                <SalesCrmPipeline
+                    prospects={filteredProspects}
+                    saleVehicles={entityScopedSaleVehicles}
+                    vehiclesById={vehiclesById}
+                    customersById={customersById}
+                    businessEntities={businessEntities}
+                    onAddProspect={onAddProspect}
+                    onEditProspect={onEditProspect}
+                    onAdvanceStage={handleAdvanceStage}
+                    onUpdateInterest={handleUpdateInterest}
+                    onManageSaleVehicle={onManageSaleVehicle}
+                    onViewCustomer={onViewCustomer}
+                    onSendBrochure={(p) => setBrochureModalState({ isOpen: true, prospect: p })}
+                />
+            )}
 
             {activeTab === 'forSale' && (
                 <>
@@ -320,6 +477,14 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, onManageSaleVehicle, onAd
             )}
             
             {activeTab === 'prospects' && renderProspects()}
+
+            <SalesBrochureModal
+                isOpen={brochureModalState.isOpen}
+                onClose={() => setBrochureModalState({ isOpen: false, prospect: null })}
+                prospect={brochureModalState.prospect}
+                entity={businessEntities.find(e => e.id === (brochureModalState.prospect?.entityId || (salesEntityFilter !== 'all' ? salesEntityFilter : entity?.id))) || entity}
+                onBrochuresSent={handleBrochuresSent}
+            />
         </div>
     );
 };

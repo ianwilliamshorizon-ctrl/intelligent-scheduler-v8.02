@@ -750,6 +750,8 @@ export interface BusinessEntity {
     companyNumber?: string;
     logoUrl?: string;
     type?: 'Workshop' | 'Sales' | 'Storage' | 'Rentals';
+    dealershipAssetType?: 'car' | 'motorcycle' | 'both';
+    defaultWorkshopEntityId?: string;
     dailyCapacityHours?: number;
     bankAccountName?: string;
     bankSortCode?: string;
@@ -1133,6 +1135,10 @@ export interface SaleVehicle {
     vin?: string;
     price?: number;
     status: 'Available' | 'Reserved' | 'Sold' | 'Internal' | 'For Sale';
+    assetCategory?: 'car' | 'motorcycle';
+    stockClass?: 'New' | 'Used' | 'Demo' | 'SOR';
+    otrCharges?: number;
+    insuranceExcessAmount?: number;
     // Add these missing fields:
     vehicleId?: string; 
     entityId?: string;
@@ -1169,6 +1175,19 @@ export interface SaleVersion {
     sorReturnPrice?: number;
 }
 
+export type SalesPipelineStage = 'Enquiry' | 'Test Drive / Ride Booked' | 'Quote Sent' | 'Deposit Taken' | 'Won' | 'Lost';
+
+export type ProspectActivityType = 'Note' | 'Call' | 'Email' | 'Test Drive/Ride' | 'Quote' | 'Deposit' | 'Stage Change';
+
+export interface ProspectActivityEntry {
+    id: string;
+    timestamp: string;
+    userId?: string;
+    userName?: string;
+    type: ProspectActivityType;
+    summary: string;
+}
+
 export interface Prospect {
     id: string;
     name: string;
@@ -1176,6 +1195,17 @@ export interface Prospect {
     phone?: string;
     source?: string;
     status: 'Active' | 'New' | 'Contacted' | 'Qualified' | 'Lost' | 'Converted' | 'Archived';
+    pipelineStage?: SalesPipelineStage;
+    assetCategory?: 'car' | 'motorcycle';
+    interestLevel?: 'Hot' | 'Warm' | 'Cold';
+    budgetMax?: number;
+    hasPartExchange?: boolean;
+    partExchangeSummary?: string;
+    partExchangeEstimatedValue?: number;
+    nextFollowUpDate?: string;
+    lastContactedAt?: string;
+    lostReason?: string;
+    activityLog?: ProspectActivityEntry[];
     notes?: string;
     desiredVehicle: string;
     interestedVehicleId?: string;
@@ -1191,6 +1221,23 @@ export interface SaleOverheadPackage {
     id: string;
     name: string;
     cost?: number;
+}
+
+export interface SalesBrochure {
+    id: string;
+    title: string;
+    make?: string;
+    model?: string;
+    assetCategory: 'car' | 'motorcycle' | 'both';
+    entityId?: string;
+    fileName: string;
+    mimeType: string;
+    fileSizeBytes: number;
+    downloadUrl: string;
+    storagePath: string;
+    description?: string;
+    createdAt: string;
+    uploadedByUserId?: string;
 }
 
 export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | string;
