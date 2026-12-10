@@ -212,9 +212,9 @@ const FinancialReporting: React.FC<FinancialReportingProps> = ({ initialMode = '
     };
 
     return (
-        <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 no-print">
-                <div className="flex items-center gap-4 w-full lg:w-auto">
+        <div className="p-4 md:p-6 w-full max-w-[1600px] mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <header className="flex flex-wrap justify-between items-center gap-4 bg-white p-5 rounded-2xl shadow-sm border border-gray-100 no-print">
+                <div className="flex items-center gap-4 shrink-0">
                     <div className="p-3 bg-indigo-600 rounded-2xl text-white shadow-lg shadow-indigo-100 flex-shrink-0">
                         <FileText size={28} />
                     </div>
@@ -233,41 +233,41 @@ const FinancialReporting: React.FC<FinancialReportingProps> = ({ initialMode = '
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 p-1 bg-gray-100 rounded-xl border border-gray-200 w-full lg:w-auto overflow-x-auto">
+                <div className="flex flex-wrap items-center gap-1.5 p-1 bg-gray-100 rounded-xl border border-gray-200">
                     <button 
                         onClick={() => setReportMode('aged')}
-                        className={`flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-bold text-xs md:text-sm transition-all whitespace-nowrap ${reportMode === 'aged' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                        className={`flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs md:text-sm transition-all whitespace-nowrap ${reportMode === 'aged' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
                     >
                         <Wallet size={16} />
                         Aged Debtors
                     </button>
                     <button 
                         onClick={() => setReportMode('all')}
-                        className={`flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-bold text-xs md:text-sm transition-all whitespace-nowrap ${reportMode === 'all' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                        className={`flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs md:text-sm transition-all whitespace-nowrap ${reportMode === 'all' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
                     >
                         <ListFilter size={16} />
                         All Transactions
                     </button>
                     <button 
                         onClick={() => setReportMode('purchases')}
-                        className={`flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-bold text-xs md:text-sm transition-all whitespace-nowrap ${reportMode === 'purchases' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                        className={`flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg font-bold text-xs md:text-sm transition-all whitespace-nowrap ${reportMode === 'purchases' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
                     >
                         <ShoppingCart size={16} />
                         Purchase Reports
                     </button>
                 </div>
 
-                <div className="flex gap-2 w-full lg:w-auto overflow-x-auto">
-                    <button onClick={() => setGroupBy(groupBy === 'entity' ? 'method' : 'entity')} className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-white text-gray-700 rounded-xl font-bold hover:bg-gray-50 transition-all border border-gray-200 whitespace-nowrap">
-                        <Group size={18} className="text-indigo-600" />
+                <div className="flex flex-wrap gap-2">
+                    <button onClick={() => setGroupBy(groupBy === 'entity' ? 'method' : 'entity')} className="flex items-center justify-center gap-2 px-3.5 py-2 bg-white text-gray-700 rounded-xl font-bold hover:bg-gray-50 transition-all border border-gray-200 whitespace-nowrap text-xs md:text-sm">
+                        <Group size={16} className="text-indigo-600" />
                         Group by {groupBy === 'entity' ? (reportMode === 'purchases' ? 'Supplier' : 'Method') : 'Entity'}
                     </button>
-                    <button onClick={() => handlePrint()} className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-50 text-gray-700 rounded-xl font-bold hover:bg-gray-100 transition-all border border-gray-200 whitespace-nowrap">
-                        <Printer size={18} />
+                    <button onClick={() => handlePrint()} className="flex items-center justify-center gap-2 px-3.5 py-2 bg-gray-50 text-gray-700 rounded-xl font-bold hover:bg-gray-100 transition-all border border-gray-200 whitespace-nowrap text-xs md:text-sm">
+                        <Printer size={16} />
                         Print
                     </button>
-                    <button onClick={handleExport} className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 whitespace-nowrap">
-                        <Download size={18} />
+                    <button onClick={handleExport} className="flex items-center justify-center gap-2 px-3.5 py-2 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 whitespace-nowrap text-xs md:text-sm">
+                        <Download size={16} />
                         Export
                     </button>
                 </div>
