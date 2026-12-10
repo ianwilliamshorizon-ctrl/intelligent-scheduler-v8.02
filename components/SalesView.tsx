@@ -2,17 +2,20 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useData } from '../core/state/DataContext';
 import { useApp } from '../core/state/AppContext';
-import { BusinessEntity, SaleVehicle, Vehicle, Customer, Prospect, SalesPipelineStage, SalesBrochure, TestRideBooking } from '../types';
-import { Car, Bike, Tag, CheckCircle, Clock, MoreHorizontal, User, BatteryCharging, KeyRound, PlusCircle, Search, X, FileText, Users, Link as LinkIcon, Edit, UserCheck, Flame, TrendingUp, BookOpen, ShieldCheck } from 'lucide-react';
+import { BusinessEntity, SaleVehicle, Vehicle, Customer, Prospect, SalesPipelineStage, SalesBrochure, TestRideBooking, SalesCatalogModel } from '../types';
+import { Car, Bike, Tag, CheckCircle, Clock, MoreHorizontal, User, BatteryCharging, KeyRound, PlusCircle, Search, X, FileText, Users, Link as LinkIcon, Edit, UserCheck, Flame, TrendingUp, BookOpen, ShieldCheck, Camera, Layers, Loader2 } from 'lucide-react';
+import { toast } from 'react-toastify';
 import { formatCurrency } from '../utils/formatUtils';
 import { getCustomerDisplayName } from '../core/utils/customerUtils';
 import { getInvoiceGrossTotal, getInvoicePaymentStatus } from '../core/utils/invoiceCalculations';
 import { SalesCrmPipeline } from './sales/SalesCrmPipeline';
 import { SalesBrochureModal } from './sales/SalesBrochureModal';
+import { SalesCatalogModal } from './sales/SalesCatalogModal';
 import { SalesMessageModal, SalesMessageChannel } from './sales/SalesMessageModal';
 import { TestRideModal } from './sales/TestRideModal';
 import { TestRideCalendar } from './sales/TestRideCalendar';
 import { getTestRideBookings } from '../core/services/testRideService';
+import { getSalesCatalog, resolveSaleVehicleVisual, uploadSalesImage } from '../core/services/salesCatalogService';
 import { saveDocument } from '../core/db/index';
 
 interface SalesViewProps {
@@ -28,19 +31,23 @@ interface SalesViewProps {
 }
 
 const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', onManageSaleVehicle, onAddSaleVehicle, onGenerateReport, onAddProspect, onEditProspect, onViewCustomer, onPrintProspects }) => {
-    const { saleVehicles, vehicles, customers, prospects, setProspects, invoices, taxRates, businessEntities = [] } = useData();
+    const { saleVehicles, setSaleVehicles, vehicles, customers, prospects, setProspects, invoices, taxRates, businessEntities = [] } = useData();
     const { selectedEntityId, currentUser } = useApp();
     const [activeTab, setActiveTab] = useState<'crm' | 'testRides' | 'forSale' | 'prospects'>('crm');
     const [searchTerm, setSearchTerm] = useState('');
     const [salesEntityFilter, setSalesEntityFilter] = useState<string>(selectedEntityId || 'all');
     const [categoryFilter, setCategoryFilter] = useState<'all' | 'car' | 'motorcycle'>(defaultCategory);
     const [brochureModalState, setBrochureModalState] = useState<{ isOpen: boolean; prospect: Prospect | null }>({ isOpen: false, prospect: null });
+    const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+    const [salesCatalog, setSalesCatalog] = useState<SalesCatalogModel[]>([]);
+    const [uploadingCardId, setUploadingCardId] = useState<string | null>(null);
     const [messageModalState, setMessageModalState] = useState<{ isOpen: boolean; prospect: Prospect | null; channel: SalesMessageChannel }>({ isOpen: false, prospect: null, channel: 'whatsapp' });
     const [testRides, setTestRides] = useState<TestRideBooking[]>([]);
     const [testRideModalState, setTestRideModalState] = useState<{ isOpen: boolean; booking: TestRideBooking | null; prospect: Prospect | null; initialDate?: string; initialTime?: string }>({ isOpen: false, booking: null, prospect: null });
 
     useEffect(() => {
         getTestRideBookings().then(setTestRides).catch(() => { });
+        getSalesCatalog().then(setSalesCatalog).catch(() => { });
     }, []);
 
     useEffect(() => {
@@ -258,17 +265,91 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
 
         const activeVersion = (saleVehicle.versions || []).find(v => v.versionId === saleVehicle.activeVersionId);
         const listPrice = activeVersion?.listPrice ?? (saleVehicle.versions?.[saleVehicle.versions.length - 1]?.listPrice || 0);
+        const visual = resolveSaleVehicleVisual(saleVehicle, vehicle, salesCatalog);
+        const isMoto = (saleVehicle.assetCategory || (motorcycleEntityIds.has(saleVehicle.entityId || '') ? 'motorcycle' : 'car')) === 'motorcycle';
+
+        const handleCardImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            e.target.value = '';
+            setUploadingCardId(saleVehicle.id);
+            try {
+                const { url } = await uploadSalesImage(`saleVehicles/${saleVehicle.id}`, file);
+                const updated: SaleVehicle = {
+                    ...saleVehicle,
+                    heroImageUrl: url,
+                    images: [url, ...(saleVehicle.images || []).filter(i => i !== url)],
+                    updatedAt: new Date().toISOString(),
+                };
+                setSaleVehicles(prev => prev.map(sv => (sv.id === updated.id ? updated : sv)));
+                await saveDocument('brooks_saleVehicles', updated);
+                toast.success(`Photo updated for ${vehicle.make} ${vehicle.model}`);
+            } catch {
+                toast.error('Failed to upload vehicle photo');
+            } finally {
+                setUploadingCardId(null);
+            }
+        };
 
         return (
             <div
                 key={saleVehicle.id}
                 onClick={() => onManageSaleVehicle(saleVehicle)}
-                className={`border-2 rounded-lg p-4 shadow-md flex flex-col cursor-pointer transition-all duration-200 ${cardClass}`}
+                className={`border-2 rounded-xl overflow-hidden shadow-md flex flex-col cursor-pointer transition-all duration-200 ${cardClass}`}
             >
+                {/* Hero Image Banner + Front-of-Card Upload */}
+                <div className="relative h-40 w-full bg-slate-100 flex items-center justify-center overflow-hidden border-b border-slate-200">
+                    {visual.imageUrl ? (
+                        <img
+                            src={visual.imageUrl}
+                            alt={`${vehicle.make} ${vehicle.model}`}
+                            className="w-full h-full object-cover"
+                        />
+                    ) : (
+                        <div
+                            className="w-full h-full flex flex-col items-center justify-center gap-1.5"
+                            style={{ background: `linear-gradient(135deg, ${visual.tintHex}18 0%, ${visual.tintHex}35 100%)` }}
+                        >
+                            {isMoto ? (
+                                <Bike size={52} style={{ color: visual.tintHex }} />
+                            ) : (
+                                <Car size={52} style={{ color: visual.tintHex }} />
+                            )}
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                                {visual.colourLabel || 'No Photo Uploaded'}
+                            </span>
+                        </div>
+                    )}
+
+                    {/* Colour & Source Pill */}
+                    {visual.colourLabel && (
+                        <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-[10px] font-bold text-slate-800 shadow-xs border border-slate-200">
+                            <span className="w-2.5 h-2.5 rounded-full border border-slate-300" style={{ backgroundColor: visual.tintHex }} />
+                            {visual.colourLabel}
+                        </span>
+                    )}
+
+                    {/* Front-of-Card Quick Photo Upload */}
+                    <label
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-900 text-white text-[10px] font-bold shadow cursor-pointer backdrop-blur-xs"
+                        title="Upload vehicle photo onto card"
+                    >
+                        {uploadingCardId === saleVehicle.id ? (
+                            <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                            <Camera size={12} />
+                        )}
+                        <span>{visual.source === 'vehicle' ? 'Change Photo' : 'Upload Photo'}</span>
+                        <input type="file" accept="image/*" className="hidden" onChange={handleCardImageUpload} />
+                    </label>
+                </div>
+
+                <div className="p-4 flex flex-col flex-grow">
                 <div className="flex justify-between items-start">
                     <div>
                         <h3 className="font-bold text-lg text-gray-800">{vehicle.make} {vehicle.model}</h3>
-                        <p className="font-mono bg-gray-200 px-2 py-0.5 rounded text-sm text-gray-700 inline-block">{vehicle.registration}</p>
+                        <p className="font-mono bg-gray-200 px-2 py-0.5 rounded text-sm text-gray-700 inline-block">{vehicle.registration || vehicle.vin || 'UNREGISTERED'}</p>
                     </div>
                     <div className={`text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1 ${isSold ? 'bg-gray-300 text-gray-700' : 'bg-green-100 text-green-800'}`}>
                         {isSold ? <CheckCircle size={14} /> : <Clock size={14} />}
@@ -361,6 +442,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                     <button className="flex items-center justify-center gap-1.5 py-2 px-4 bg-indigo-100 text-indigo-800 font-semibold rounded-lg hover:bg-indigo-200">
                         <MoreHorizontal size={16} /> Manage Sale
                     </button>
+                </div>
                 </div>
             </div>
         );
@@ -469,7 +551,10 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                         </button>
                     )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    <button onClick={() => setIsCatalogOpen(true)} className="flex items-center gap-2 py-2 px-4 bg-white text-amber-800 border border-amber-300 font-semibold rounded-lg shadow-xs hover:bg-amber-50 cursor-pointer">
+                        <Layers size={16} /> Model Catalogue
+                    </button>
                     <button onClick={() => setBrochureModalState({ isOpen: true, prospect: null })} className="flex items-center gap-2 py-2 px-4 bg-white text-indigo-700 border border-indigo-200 font-semibold rounded-lg shadow-xs hover:bg-indigo-50 cursor-pointer">
                         <BookOpen size={16} /> Brochures
                     </button>
@@ -657,6 +742,14 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
             )}
 
             {activeTab === 'prospects' && renderProspects()}
+
+            <SalesCatalogModal
+                isOpen={isCatalogOpen}
+                onClose={() => setIsCatalogOpen(false)}
+                defaultCategory={categoryFilter}
+                entity={entity}
+                onCatalogUpdated={(next) => setSalesCatalog(next)}
+            />
 
             <SalesBrochureModal
                 isOpen={brochureModalState.isOpen}

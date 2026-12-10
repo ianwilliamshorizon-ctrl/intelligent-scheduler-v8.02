@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { SaleVehicle, Vehicle, SaleVersion, Customer } from '../types';
-import { X, Save, Car, Bike, Tag, DollarSign, Repeat, KeyRound, Search, ArrowLeft, PlusCircle } from 'lucide-react';
+import { SaleVehicle, Vehicle, SaleVersion, Customer, SalesCatalogModel } from '../types';
+import { X, Save, Car, Bike, Tag, DollarSign, Repeat, KeyRound, Search, ArrowLeft, PlusCircle, Layers } from 'lucide-react';
 import AddNewVehicleForm from './AddNewVehicleForm';
 import { useAuditLogger } from '../core/hooks/useAuditLogger';
 import { useData } from '../core/state/DataContext';
 import { formatCurrency } from '../utils/formatUtils';
+import { getSalesCatalog } from '../core/services/salesCatalogService';
 
 interface AddSaleVehicleModalProps {
     isOpen: boolean;
@@ -48,6 +49,12 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
     const [sorReturnPrice, setSorReturnPrice] = useState<string>('');
     const [otrCharges, setOtrCharges] = useState<string>('');
     const [keyNumber, setKeyNumber] = useState<string>('');
+    const [catalog, setCatalog] = useState<SalesCatalogModel[]>([]);
+    const [selectedCatalogId, setSelectedCatalogId] = useState<string>('');
+    const [selectedVariantId, setSelectedVariantId] = useState<string>('');
+    const [selectedHeroImageUrl, setSelectedHeroImageUrl] = useState<string | undefined>(undefined);
+    const [selectedColour, setSelectedColour] = useState<string>('');
+    const [defaultExcess, setDefaultExcess] = useState<number | undefined>(undefined);
     const { logEvent } = useAuditLogger();
 
     useEffect(() => {
@@ -66,8 +73,14 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
             setSorReturnPrice('');
             setOtrCharges('');
             setKeyNumber('');
+            setSelectedCatalogId('');
+            setSelectedVariantId('');
+            setSelectedHeroImageUrl(undefined);
+            setSelectedColour('');
+            setDefaultExcess(undefined);
         } else {
             setAssetCategory(defaultIsMoto ? 'motorcycle' : 'car');
+            getSalesCatalog().then(setCatalog).catch(() => {});
         }
     }, [isOpen, defaultIsMoto]);
 
@@ -109,6 +122,52 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
         setError('');
     };
 
+    const handleStartFromCatalog = () => {
+        const model = catalog.find(m => m.id === selectedCatalogId);
+        if (!model) return;
+        const variant = model.colourVariants.find(v => v.id === selectedVariantId) || model.colourVariants[0];
+        const colourName = variant?.colourName || '';
+        const computedPrice = (model.baseListPrice || 0) + (variant?.priceDelta || 0);
+        const heroImg = variant?.imageUrl || model.defaultImageUrl;
+
+        // Ensure an owner customer exists (internal dealership customer or first customer)
+        const dealershipCustomer: Customer = customers.find(c =>
+            (c.companyName || '').toLowerCase().includes('brookspeed') ||
+            (c.surname || '').toLowerCase().includes('stock')
+        ) || customers[0] || {
+            id: `cust_stock_${Date.now()}`,
+            forename: activeEntity?.name || 'Brookspeed',
+            surname: 'Stock',
+            phone: activeEntity?.phone || '',
+            email: activeEntity?.email || '',
+            createdDate: new Date().toISOString().split('T')[0],
+        };
+
+        const newVeh: Vehicle = {
+            id: `veh_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            customerId: dealershipCustomer.id,
+            registration: 'UNREGISTERED',
+            make: model.make,
+            model: model.model,
+            year: model.year,
+            colour: colourName,
+        };
+
+        onAddCustomerAndVehicle(dealershipCustomer, newVeh);
+        setVehicle(newVeh);
+        setAssetCategory(model.assetCategory);
+        setStockClass('New');
+        setSaleType('Stock');
+        setListPrice(String(computedPrice));
+        setOtrCharges(model.otrCharges ? String(model.otrCharges) : '');
+        setDefaultExcess(model.defaultExcessAmount);
+        setSelectedColour(colourName);
+        setSelectedHeroImageUrl(heroImg);
+        setIsNewVehicleFlow(false);
+        setIsUnregisteredFlow(true);
+        setStep('details');
+    };
+
     const handleNewVehicleSave = (customer: Customer, newVehicle: Vehicle) => {
         onAddCustomerAndVehicle(customer, newVehicle);
         setVehicle(newVehicle);
@@ -131,6 +190,11 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
             assetCategory,
             stockClass,
             otrCharges: otrCharges ? parseFloat(otrCharges) : undefined,
+            insuranceExcessAmount: defaultExcess,
+            catalogModelId: selectedCatalogId || undefined,
+            selectedColour: selectedColour || vehicle.colour || undefined,
+            heroImageUrl: selectedHeroImageUrl,
+            images: selectedHeroImageUrl ? [selectedHeroImageUrl] : undefined,
             saleType,
             purchasePrice: saleType === 'Stock' && purchasePrice ? parseFloat(purchasePrice) : undefined,
             prepCosts: [],
@@ -286,6 +350,58 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                                         </button>
                                     )}
                                 </div>
+
+                                {catalog.length > 0 && (
+                                    <div className="mt-4 pt-4 border-t border-dashed border-gray-200 text-left bg-indigo-50/50 p-3.5 rounded-xl space-y-2.5">
+                                        <div className="text-xs font-black uppercase text-indigo-900 flex items-center gap-1.5">
+                                            <Layers size={14} className="text-indigo-600" />
+                                            <span>Or Pick from Sales Model Catalogue</span>
+                                        </div>
+                                        <select
+                                            value={selectedCatalogId}
+                                            onChange={e => {
+                                                setSelectedCatalogId(e.target.value);
+                                                const m = catalog.find(x => x.id === e.target.value);
+                                                setSelectedVariantId(m?.colourVariants[0]?.id || '');
+                                            }}
+                                            className="w-full p-2 border rounded-lg bg-white text-xs font-bold"
+                                        >
+                                            <option value="">-- Select Model &amp; Price --</option>
+                                            {catalog
+                                                .filter(m => !defaultIsMoto || m.assetCategory === 'motorcycle')
+                                                .map(m => (
+                                                    <option key={m.id} value={m.id}>
+                                                        {m.year ? `${m.year} ` : ''}{m.make} {m.model} — {formatCurrency(m.baseListPrice)}
+                                                    </option>
+                                                ))}
+                                        </select>
+                                        {selectedCatalogId && (() => {
+                                            const chosen = catalog.find(x => x.id === selectedCatalogId);
+                                            if (!chosen || chosen.colourVariants.length === 0) return null;
+                                            return (
+                                                <select
+                                                    value={selectedVariantId}
+                                                    onChange={e => setSelectedVariantId(e.target.value)}
+                                                    className="w-full p-2 border rounded-lg bg-white text-xs font-semibold"
+                                                >
+                                                    {chosen.colourVariants.map(v => (
+                                                        <option key={v.id} value={v.id}>
+                                                            {v.colourName}{v.priceDelta ? ` (+${formatCurrency(v.priceDelta)})` : ''}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            );
+                                        })()}
+                                        <button
+                                            type="button"
+                                            disabled={!selectedCatalogId}
+                                            onClick={handleStartFromCatalog}
+                                            className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white rounded-lg text-xs font-bold cursor-pointer"
+                                        >
+                                            Populate New Stock from Catalogue
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}

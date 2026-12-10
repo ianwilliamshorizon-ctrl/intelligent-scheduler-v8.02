@@ -1158,6 +1158,10 @@ export interface SaleVehicle {
     stockClass?: 'New' | 'Used' | 'Demo' | 'SOR';
     otrCharges?: number;
     insuranceExcessAmount?: number;
+    catalogModelId?: string;
+    selectedColour?: string;
+    selectedOptionIds?: string[];
+    heroImageUrl?: string;
     // Add these missing fields:
     vehicleId?: string; 
     entityId?: string;
@@ -1252,6 +1256,40 @@ export interface SaleOverheadPackage {
     id: string;
     name: string;
     cost?: number;
+}
+
+export interface SalesCatalogColourVariant {
+    id: string;
+    colourName: string;
+    hexColor?: string;
+    imageUrl?: string;
+    storagePath?: string;
+    priceDelta?: number;
+}
+
+export interface SalesCatalogOption {
+    id: string;
+    name: string;
+    category?: 'Factory Option' | 'Dealer Accessory' | 'Warranty / Pack';
+    price: number;
+    costPrice?: number;
+}
+
+export interface SalesCatalogModel {
+    id: string;
+    entityId?: string;
+    assetCategory: 'car' | 'motorcycle';
+    make: string;
+    model: string;
+    year?: number;
+    baseListPrice: number;
+    otrCharges?: number;
+    defaultExcessAmount?: number;
+    specSummary?: string;
+    defaultImageUrl?: string;
+    colourVariants: SalesCatalogColourVariant[];
+    options?: SalesCatalogOption[];
+    updatedAt: string;
 }
 
 export interface SalesBrochure {
