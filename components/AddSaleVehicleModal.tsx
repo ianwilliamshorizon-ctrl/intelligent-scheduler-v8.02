@@ -5,7 +5,7 @@ import AddNewVehicleForm from './AddNewVehicleForm';
 import { useAuditLogger } from '../core/hooks/useAuditLogger';
 import { useData } from '../core/state/DataContext';
 import { formatCurrency } from '../utils/formatUtils';
-import { getSalesCatalog } from '../core/services/salesCatalogService';
+import { getSalesCatalog, importNorton2026Catalog, getColourHexFromName } from '../core/services/salesCatalogService';
 
 interface AddSaleVehicleModalProps {
     isOpen: boolean;
@@ -122,6 +122,39 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
         setError('');
     };
 
+    const applyCatalogSelection = (modelId: string, variantId?: string) => {
+        setSelectedCatalogId(modelId);
+        const model = catalog.find(m => m.id === modelId);
+        if (!model) {
+            setSelectedVariantId('');
+            return;
+        }
+        const variant = (variantId ? model.colourVariants.find(v => v.id === variantId) : undefined) || model.colourVariants[0];
+        setSelectedVariantId(variant?.id || '');
+        const colourName = variant?.colourName || '';
+        const computedPrice = (model.baseListPrice || 0) + (variant?.priceDelta || 0);
+        const heroImg = variant?.imageUrl || model.defaultImageUrl;
+
+        setAssetCategory(model.assetCategory);
+        setListPrice(String(computedPrice));
+        if (model.otrCharges !== undefined) setOtrCharges(String(model.otrCharges));
+        if (model.defaultExcessAmount !== undefined) setDefaultExcess(model.defaultExcessAmount);
+        setSelectedColour(colourName);
+        setSelectedHeroImageUrl(heroImg);
+        if (vehicle) {
+            setVehicle({ ...vehicle, make: model.make, model: model.model, year: model.year ?? vehicle.year, colour: colourName });
+        }
+    };
+
+    const handleLoadNortonRange = async () => {
+        const next = await importNorton2026Catalog(entityId);
+        setCatalog(next);
+        if (next.length > 0 && !selectedCatalogId) {
+            setSelectedCatalogId(next[0].id);
+            setSelectedVariantId(next[0].colourVariants[0]?.id || '');
+        }
+    };
+
     const handleStartFromCatalog = () => {
         const model = catalog.find(m => m.id === selectedCatalogId);
         if (!model) return;
@@ -223,12 +256,91 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
 
     if (!isOpen) return null;
 
+    const activeCatalogModel = catalog.find(m => m.id === selectedCatalogId);
+    const activeCatalogVariant = activeCatalogModel?.colourVariants.find(v => v.id === selectedVariantId) || activeCatalogModel?.colourVariants[0];
+    const previewImageUrl = selectedHeroImageUrl || activeCatalogVariant?.imageUrl || activeCatalogModel?.defaultImageUrl;
+    const previewTintHex = activeCatalogVariant?.hexColor || getColourHexFromName(selectedColour || vehicle?.colour);
+
     const renderSaleDetails = () => (
         <form onSubmit={handleSubmit} className="flex flex-col h-full">
             <div className="space-y-4 flex-grow">
-                 <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
-                    <p className="font-bold text-green-800">Vehicle Selected:</p>
-                    <p className="text-sm text-gray-700">{vehicle?.make} {vehicle?.model} (<span className="font-mono">{vehicle?.registration}</span>)</p>
+                <div className="p-3 bg-green-50 border border-green-200 rounded-xl flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                        <div className="w-20 h-14 rounded-lg bg-white border border-green-200 overflow-hidden flex items-center justify-center shrink-0">
+                            {previewImageUrl ? (
+                                <img src={previewImageUrl} alt={`${vehicle?.make} ${vehicle?.model}`} className="w-full h-full object-cover" />
+                            ) : assetCategory === 'motorcycle' ? (
+                                <Bike size={28} style={{ color: previewTintHex }} />
+                            ) : (
+                                <Car size={28} style={{ color: previewTintHex }} />
+                            )}
+                        </div>
+                        <div>
+                            <p className="font-bold text-green-800 text-xs uppercase">Vehicle Selected</p>
+                            <p className="text-sm font-bold text-gray-900">{vehicle?.make} {vehicle?.model} (<span className="font-mono text-xs">{vehicle?.registration}</span>)</p>
+                            {(selectedColour || vehicle?.colour) && (
+                                <p className="text-xs text-gray-600 flex items-center gap-1.5 mt-0.5">
+                                    <span className="w-2.5 h-2.5 rounded-full border border-gray-300 inline-block" style={{ backgroundColor: previewTintHex }} />
+                                    Colour: <strong>{selectedColour || vehicle?.colour}</strong>
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Catalogue Model & Colour Matcher */}
+                <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-black uppercase text-indigo-900 flex items-center gap-1.5">
+                            <Layers size={13} className="text-indigo-600" /> Match Catalogue Model &amp; Colour
+                        </label>
+                        {catalog.length === 0 && (
+                            <button type="button" onClick={handleLoadNortonRange} className="text-[11px] font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-lg cursor-pointer">
+                                Load Norton 2026 Range
+                            </button>
+                        )}
+                    </div>
+                    {catalog.length > 0 && (
+                        <>
+                            <select
+                                value={selectedCatalogId}
+                                onChange={e => applyCatalogSelection(e.target.value)}
+                                className="w-full p-2 border rounded-lg bg-white text-xs font-bold"
+                            >
+                                <option value="">-- Optional: Pick Catalogue Model --</option>
+                                {catalog
+                                    .filter(m => !defaultIsMoto || m.assetCategory === 'motorcycle')
+                                    .map(m => (
+                                        <option key={m.id} value={m.id}>
+                                            {m.year ? `${m.year} ` : ''}{m.make} {m.model} — {formatCurrency(m.baseListPrice)}
+                                        </option>
+                                    ))}
+                            </select>
+                            {activeCatalogModel && activeCatalogModel.colourVariants.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                    {activeCatalogModel.colourVariants.map(v => {
+                                        const isSelected = v.id === selectedVariantId;
+                                        return (
+                                            <button
+                                                key={v.id}
+                                                type="button"
+                                                onClick={() => applyCatalogSelection(activeCatalogModel.id, v.id)}
+                                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                                                    isSelected
+                                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                                                }`}
+                                            >
+                                                <span className="w-2.5 h-2.5 rounded-full border border-white/60" style={{ backgroundColor: v.hexColor || getColourHexFromName(v.colourName) }} />
+                                                <span>{v.colourName}</span>
+                                                {v.priceDelta ? <span className="opacity-80">+{formatCurrency(v.priceDelta)}</span> : null}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </>
+                    )}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -351,57 +463,95 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                                     )}
                                 </div>
 
-                                {catalog.length > 0 && (
-                                    <div className="mt-4 pt-4 border-t border-dashed border-gray-200 text-left bg-indigo-50/50 p-3.5 rounded-xl space-y-2.5">
+                                <div className="mt-4 pt-4 border-t border-dashed border-gray-200 text-left bg-indigo-50/50 p-3.5 rounded-xl space-y-2.5">
+                                    <div className="flex items-center justify-between gap-2">
                                         <div className="text-xs font-black uppercase text-indigo-900 flex items-center gap-1.5">
                                             <Layers size={14} className="text-indigo-600" />
                                             <span>Or Pick from Sales Model Catalogue</span>
                                         </div>
-                                        <select
-                                            value={selectedCatalogId}
-                                            onChange={e => {
-                                                setSelectedCatalogId(e.target.value);
-                                                const m = catalog.find(x => x.id === e.target.value);
-                                                setSelectedVariantId(m?.colourVariants[0]?.id || '');
-                                            }}
-                                            className="w-full p-2 border rounded-lg bg-white text-xs font-bold"
-                                        >
-                                            <option value="">-- Select Model &amp; Price --</option>
-                                            {catalog
-                                                .filter(m => !defaultIsMoto || m.assetCategory === 'motorcycle')
-                                                .map(m => (
-                                                    <option key={m.id} value={m.id}>
-                                                        {m.year ? `${m.year} ` : ''}{m.make} {m.model} — {formatCurrency(m.baseListPrice)}
-                                                    </option>
-                                                ))}
-                                        </select>
-                                        {selectedCatalogId && (() => {
-                                            const chosen = catalog.find(x => x.id === selectedCatalogId);
-                                            if (!chosen || chosen.colourVariants.length === 0) return null;
-                                            return (
-                                                <select
-                                                    value={selectedVariantId}
-                                                    onChange={e => setSelectedVariantId(e.target.value)}
-                                                    className="w-full p-2 border rounded-lg bg-white text-xs font-semibold"
-                                                >
-                                                    {chosen.colourVariants.map(v => (
-                                                        <option key={v.id} value={v.id}>
-                                                            {v.colourName}{v.priceDelta ? ` (+${formatCurrency(v.priceDelta)})` : ''}
+                                        {catalog.length === 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={handleLoadNortonRange}
+                                                className="text-[11px] font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-lg cursor-pointer"
+                                            >
+                                                Load Norton 2026 Range
+                                            </button>
+                                        )}
+                                    </div>
+                                    {catalog.length > 0 ? (
+                                        <>
+                                            <select
+                                                value={selectedCatalogId}
+                                                onChange={e => {
+                                                    setSelectedCatalogId(e.target.value);
+                                                    const m = catalog.find(x => x.id === e.target.value);
+                                                    setSelectedVariantId(m?.colourVariants[0]?.id || '');
+                                                }}
+                                                className="w-full p-2 border rounded-lg bg-white text-xs font-bold"
+                                            >
+                                                <option value="">-- Select Model &amp; Price --</option>
+                                                {catalog
+                                                    .filter(m => !defaultIsMoto || m.assetCategory === 'motorcycle')
+                                                    .map(m => (
+                                                        <option key={m.id} value={m.id}>
+                                                            {m.year ? `${m.year} ` : ''}{m.make} {m.model} — {formatCurrency(m.baseListPrice)}
                                                         </option>
                                                     ))}
-                                                </select>
-                                            );
-                                        })()}
-                                        <button
-                                            type="button"
-                                            disabled={!selectedCatalogId}
-                                            onClick={handleStartFromCatalog}
-                                            className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white rounded-lg text-xs font-bold cursor-pointer"
-                                        >
-                                            Populate New Stock from Catalogue
-                                        </button>
-                                    </div>
-                                )}
+                                            </select>
+                                            {selectedCatalogId && (() => {
+                                                const chosen = catalog.find(x => x.id === selectedCatalogId);
+                                                if (!chosen) return null;
+                                                const chosenVar = chosen.colourVariants.find(v => v.id === selectedVariantId) || chosen.colourVariants[0];
+                                                const chosenImg = chosenVar?.imageUrl || chosen.defaultImageUrl;
+                                                return (
+                                                    <div className="space-y-2">
+                                                        {chosenImg && (
+                                                            <div className="h-28 w-full rounded-lg bg-white border border-indigo-200 overflow-hidden flex items-center justify-center">
+                                                                <img src={chosenImg} alt={`${chosen.make} ${chosen.model}`} className="h-full w-full object-contain p-1" />
+                                                            </div>
+                                                        )}
+                                                        {chosen.colourVariants.length > 0 && (
+                                                            <div className="flex flex-wrap gap-1.5">
+                                                                {chosen.colourVariants.map(v => {
+                                                                    const isSelected = v.id === selectedVariantId;
+                                                                    return (
+                                                                        <button
+                                                                            key={v.id}
+                                                                            type="button"
+                                                                            onClick={() => setSelectedVariantId(v.id)}
+                                                                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                                                                                isSelected
+                                                                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                                                                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                                                                            }`}
+                                                                        >
+                                                                            <span className="w-2.5 h-2.5 rounded-full border border-white/60" style={{ backgroundColor: v.hexColor || getColourHexFromName(v.colourName) }} />
+                                                                            <span>{v.colourName}</span>
+                                                                            {v.priceDelta ? <span>+{formatCurrency(v.priceDelta)}</span> : null}
+                                                                        </button>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
+                                            <button
+                                                type="button"
+                                                disabled={!selectedCatalogId}
+                                                onClick={handleStartFromCatalog}
+                                                className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white rounded-lg text-xs font-bold cursor-pointer"
+                                            >
+                                                Populate New Stock from Catalogue
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <p className="text-xs text-slate-600">
+                                            No models loaded yet — click <strong>Load Norton 2026 Range</strong> above or add models in <strong>Model Catalogue</strong>.
+                                        </p>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     )}
