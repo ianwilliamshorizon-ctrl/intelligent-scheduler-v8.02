@@ -274,9 +274,9 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
             <div className="space-y-4 flex-grow">
                 <div className="p-3 bg-green-50 border border-green-200 rounded-xl flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                        <div className="w-20 h-14 rounded-lg bg-white border border-green-200 overflow-hidden flex items-center justify-center shrink-0">
+                        <div className="w-24 h-16 rounded-lg bg-white border border-green-200 overflow-hidden flex items-center justify-center shrink-0 p-1">
                             {previewImageUrl ? (
-                                <img src={previewImageUrl} alt={`${vehicle?.make} ${vehicle?.model}`} className="w-full h-full object-cover" />
+                                <img src={previewImageUrl} alt={`${vehicle?.make} ${vehicle?.model}`} className="w-full h-full object-contain" />
                             ) : assetCategory === 'motorcycle' ? (
                                 <Bike size={28} style={{ color: previewTintHex }} />
                             ) : (

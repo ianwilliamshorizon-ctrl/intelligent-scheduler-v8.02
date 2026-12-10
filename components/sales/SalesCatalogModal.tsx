@@ -603,9 +603,9 @@ export const SalesCatalogModal: React.FC<SalesCatalogModalProps> = ({
                                     const previewImg = item.colourVariants.find(v => v.imageUrl)?.imageUrl || item.defaultImageUrl;
                                     return (
                                         <div key={item.id} className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs flex flex-col">
-                                            <div className="h-36 bg-slate-100 relative flex items-center justify-center overflow-hidden">
+                                            <div className="h-44 bg-gradient-to-b from-slate-50 to-slate-100 relative flex items-center justify-center overflow-hidden border-b border-slate-100">
                                                 {previewImg ? (
-                                                    <img src={previewImg} alt={`${item.make} ${item.model}`} className="w-full h-full object-cover" />
+                                                    <img src={previewImg} alt={`${item.make} ${item.model}`} className="w-full h-full object-contain p-2" />
                                                 ) : item.assetCategory === 'motorcycle' ? (
                                                     <Bike size={48} className="text-slate-300" />
                                                 ) : (

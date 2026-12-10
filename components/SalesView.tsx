@@ -298,12 +298,12 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                 className={`border-2 rounded-xl overflow-hidden shadow-md flex flex-col cursor-pointer transition-all duration-200 ${cardClass}`}
             >
                 {/* Hero Image Banner + Front-of-Card Upload */}
-                <div className="relative h-40 w-full bg-slate-100 flex items-center justify-center overflow-hidden border-b border-slate-200">
+                <div className="relative h-48 w-full bg-gradient-to-b from-slate-50 to-slate-100 flex items-center justify-center overflow-hidden border-b border-slate-200">
                     {visual.imageUrl ? (
                         <img
                             src={visual.imageUrl}
                             alt={`${vehicle.make} ${vehicle.model}`}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-contain p-2"
                         />
                     ) : (
                         <div
