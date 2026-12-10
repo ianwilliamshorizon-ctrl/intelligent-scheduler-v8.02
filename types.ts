@@ -1265,6 +1265,7 @@ export interface SalesCatalogColourVariant {
     imageUrl?: string;
     storagePath?: string;
     priceDelta?: number;
+    purchasePriceDelta?: number;
 }
 
 export interface SalesCatalogOption {
@@ -1283,6 +1284,7 @@ export interface SalesCatalogModel {
     model: string;
     year?: number;
     baseListPrice: number;
+    basePurchasePrice?: number;
     otrCharges?: number;
     defaultExcessAmount?: number;
     specSummary?: string;

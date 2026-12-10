@@ -258,7 +258,7 @@ export const SalesCatalogModal: React.FC<SalesCatalogModalProps> = ({
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <div className="grid grid-cols-1 md:grid-cols-5 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
                             <div>
                                 <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Base List Price (£)*</label>
                                 <input
@@ -268,6 +268,17 @@ export const SalesCatalogModal: React.FC<SalesCatalogModalProps> = ({
                                     onChange={e => setEditing({ ...editing, baseListPrice: parseFloat(e.target.value) || 0 })}
                                     className="w-full p-2 border rounded-lg text-sm font-bold bg-white"
                                     required
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">Dealer Purchase (£)</label>
+                                <input
+                                    type="number"
+                                    step="0.01"
+                                    value={editing.basePurchasePrice ?? ''}
+                                    onChange={e => setEditing({ ...editing, basePurchasePrice: e.target.value ? parseFloat(e.target.value) : undefined })}
+                                    className="w-full p-2 border rounded-lg text-sm font-bold bg-white"
+                                    placeholder="Wholesale cost"
                                 />
                             </div>
                             <div>

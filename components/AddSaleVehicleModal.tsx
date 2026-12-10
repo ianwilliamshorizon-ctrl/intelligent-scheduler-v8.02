@@ -133,10 +133,14 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
         setSelectedVariantId(variant?.id || '');
         const colourName = variant?.colourName || '';
         const computedPrice = (model.baseListPrice || 0) + (variant?.priceDelta || 0);
+        const computedPurchase = model.basePurchasePrice !== undefined
+            ? (model.basePurchasePrice || 0) + (variant?.purchasePriceDelta || 0)
+            : undefined;
         const heroImg = variant?.imageUrl || model.defaultImageUrl;
 
         setAssetCategory(model.assetCategory);
         setListPrice(String(computedPrice));
+        if (computedPurchase !== undefined) setPurchasePrice(String(computedPurchase));
         if (model.otrCharges !== undefined) setOtrCharges(String(model.otrCharges));
         if (model.defaultExcessAmount !== undefined) setDefaultExcess(model.defaultExcessAmount);
         setSelectedColour(colourName);
@@ -161,6 +165,9 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
         const variant = model.colourVariants.find(v => v.id === selectedVariantId) || model.colourVariants[0];
         const colourName = variant?.colourName || '';
         const computedPrice = (model.baseListPrice || 0) + (variant?.priceDelta || 0);
+        const computedPurchase = model.basePurchasePrice !== undefined
+            ? (model.basePurchasePrice || 0) + (variant?.purchasePriceDelta || 0)
+            : undefined;
         const heroImg = variant?.imageUrl || model.defaultImageUrl;
 
         // Ensure an owner customer exists (internal dealership customer or first customer)
@@ -192,6 +199,7 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
         setStockClass('New');
         setSaleType('Stock');
         setListPrice(String(computedPrice));
+        if (computedPurchase !== undefined) setPurchasePrice(String(computedPurchase));
         setOtrCharges(model.otrCharges ? String(model.otrCharges) : '');
         setDefaultExcess(model.defaultExcessAmount);
         setSelectedColour(colourName);
