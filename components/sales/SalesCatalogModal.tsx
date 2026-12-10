@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Plus, Trash2, Save, Car, Bike, Upload, Palette, Tag, Loader2, Edit } from 'lucide-react';
+import { X, Plus, Trash2, Save, Car, Bike, Upload, Palette, Tag, Loader2, Edit, Download, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { BusinessEntity, SalesCatalogColourVariant, SalesCatalogModel, SalesCatalogOption } from '../../types';
 import {
     deleteSalesCatalogModel,
+    exportSalesCatalogToCsv,
     getColourHexFromName,
     getSalesCatalog,
     importNorton2026Catalog,
+    importSalesCatalogFromCsv,
     uploadSalesImage,
     upsertSalesCatalogModel,
 } from '../../core/services/salesCatalogService';
@@ -181,6 +183,41 @@ export const SalesCatalogModal: React.FC<SalesCatalogModalProps> = ({
             toast.success('Imported Norton 2026 range (5 models, 23 colour variants)');
         } catch {
             toast.error('Failed to import Norton 2026 range');
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleExportCsv = () => {
+        const toExport = filtered.length > 0 ? filtered : catalog;
+        if (toExport.length === 0) {
+            toast.warning('No models in the catalogue to export yet.');
+            return;
+        }
+        const csv = exportSalesCatalogToCsv(toExport);
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Brookspeed_Sales_Catalogue_${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.success(`Exported ${toExport.length} model(s) to CSV`);
+    };
+
+    const handleImportCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        e.target.value = '';
+        setIsSaving(true);
+        try {
+            const text = await file.text();
+            const { catalog: next, importedModels, importedVariants } = await importSalesCatalogFromCsv(text, entity?.id);
+            setCatalog(next);
+            onCatalogUpdated?.(next);
+            toast.success(`Imported ${importedModels} model(s) and ${importedVariants} colour variant(s) from CSV`);
+        } catch (err: any) {
+            toast.error(`CSV import failed: ${err?.message || 'Invalid CSV format'}`);
         } finally {
             setIsSaving(false);
         }
@@ -522,6 +559,21 @@ export const SalesCatalogModal: React.FC<SalesCatalogModalProps> = ({
                                 </select>
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={handleExportCsv}
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
+                                    title="Export catalogue & prices as editable CSV template"
+                                >
+                                    <Download size={14} /> Export CSV
+                                </button>
+                                <label
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-indigo-300 hover:bg-indigo-50 text-indigo-700 rounded-xl text-xs font-bold cursor-pointer"
+                                    title="Upload an updated monthly CSV price list"
+                                >
+                                    <FileSpreadsheet size={14} /> Import CSV
+                                    <input type="file" accept=".csv,text/csv" className="hidden" onChange={handleImportCsv} />
+                                </label>
                                 <button
                                     type="button"
                                     disabled={isSaving}
