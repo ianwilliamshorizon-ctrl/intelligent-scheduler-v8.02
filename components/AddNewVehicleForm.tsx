@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Customer, Vehicle } from '../types';
+import { BusinessEntity, Customer, Vehicle } from '../types';
 import { User, Car, Save, Search, Loader2, UserCheck, Check, AlertTriangle, ArrowRightLeft } from 'lucide-react';
 import { formatDate } from '../core/utils/dateUtils';
 import { generateCustomerId } from '../core/utils/customerUtils';
@@ -14,6 +14,7 @@ interface AddNewVehicleFormProps {
     initialCustomerId?: string | null;
     initialUnregistered?: boolean;
     defaultVehicleType?: string;
+    defaultOwnerEntity?: BusinessEntity | null;
     onSave: (customer: Customer, vehicle: Vehicle) => void;
     onCancel: () => void;
     customers: Customer[];
@@ -40,6 +41,7 @@ const AddNewVehicleForm: React.FC<AddNewVehicleFormProps> = ({
     initialCustomerId = null,
     initialUnregistered = false,
     defaultVehicleType = 'Car',
+    defaultOwnerEntity = null,
     onSave, 
     onCancel, 
     customers, 
@@ -47,26 +49,40 @@ const AddNewVehicleForm: React.FC<AddNewVehicleFormProps> = ({
     saveButtonText = "Save & Continue" 
 }) => {
     const [isUnregistered, setIsUnregistered] = useState(Boolean(initialUnregistered));
-    const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(initialCustomerId);
-    const [customerData, setCustomerData] = useState({
-        title: '',
-        forename: '',
-        surname: '',
-        phone: '',
-        mobile: '',
-        email: '',
-        addressLine1: '',
-        addressLine2: '',
-        city: '',
-        county: '',
-        postcode: '',
-        category: 'Retail',
-        isCashCustomer: false,
-        marketingConsent: false,
-        isBusinessCustomer: false,
-        companyName: '',
-        serviceReminderConsent: true,
-        communicationPreference: 'Email',
+    const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(() => {
+        if (initialCustomerId) return initialCustomerId;
+        if (initialUnregistered && defaultOwnerEntity) {
+            const entityCustId = `cust_entity_${defaultOwnerEntity.id}`;
+            const existing = customers.find(c =>
+                c.id === entityCustId ||
+                (c.companyName || '').trim().toLowerCase() === (defaultOwnerEntity.name || '').trim().toLowerCase()
+            );
+            if (existing) return existing.id;
+        }
+        return null;
+    });
+    const [customerData, setCustomerData] = useState(() => {
+        const useEntityOwner = Boolean(initialUnregistered && defaultOwnerEntity);
+        return {
+            title: '',
+            forename: useEntityOwner ? (defaultOwnerEntity?.name || '') : '',
+            surname: useEntityOwner ? 'Stock' : '',
+            phone: useEntityOwner ? (defaultOwnerEntity?.phone || '') : '',
+            mobile: '',
+            email: useEntityOwner ? (defaultOwnerEntity?.email || '') : '',
+            addressLine1: useEntityOwner ? (defaultOwnerEntity?.addressLine1 || '') : '',
+            addressLine2: useEntityOwner ? (defaultOwnerEntity?.addressLine2 || '') : '',
+            city: useEntityOwner ? (defaultOwnerEntity?.city || '') : '',
+            county: '',
+            postcode: useEntityOwner ? (defaultOwnerEntity?.postcode || '') : '',
+            category: useEntityOwner ? 'Trade' : 'Retail',
+            isCashCustomer: false,
+            marketingConsent: false,
+            isBusinessCustomer: useEntityOwner,
+            companyName: useEntityOwner ? (defaultOwnerEntity?.name || '') : '',
+            serviceReminderConsent: true,
+            communicationPreference: 'Email',
+        };
     });
     const [vehicleData, setVehicleData] = useState({
         id: '' as string | undefined,

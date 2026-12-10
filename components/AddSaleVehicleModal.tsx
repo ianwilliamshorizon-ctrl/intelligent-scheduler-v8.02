@@ -170,14 +170,22 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
             : undefined;
         const heroImg = variant?.imageUrl || model.defaultImageUrl;
 
-        // Ensure an owner customer exists (internal dealership customer or first customer)
+        // Own unregistered / catalogue stock under the active business entity (never a random customer)
+        const entityName = activeEntity?.name || (model.assetCategory === 'motorcycle' ? 'Brookspeed Motorcycles' : 'Brookspeed');
+        const entityCustId = `cust_entity_${activeEntity?.id || 'dealership'}`;
         const dealershipCustomer: Customer = customers.find(c =>
-            (c.companyName || '').toLowerCase().includes('brookspeed') ||
-            (c.surname || '').toLowerCase().includes('stock')
-        ) || customers[0] || {
-            id: `cust_stock_${Date.now()}`,
-            forename: activeEntity?.name || 'Brookspeed',
+            c.id === entityCustId ||
+            (c.companyName || '').trim().toLowerCase() === entityName.trim().toLowerCase()
+        ) || {
+            id: entityCustId,
+            isBusinessCustomer: true,
+            companyName: entityName,
+            forename: entityName,
             surname: 'Stock',
+            addressLine1: activeEntity?.addressLine1 || '',
+            addressLine2: activeEntity?.addressLine2 || '',
+            city: activeEntity?.city || '',
+            postcode: activeEntity?.postcode || '',
             phone: activeEntity?.phone || '',
             email: activeEntity?.email || '',
             createdDate: new Date().toISOString().split('T')[0],
@@ -570,6 +578,7 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                                 initialRegistration={registration}
                                 initialUnregistered={isUnregisteredFlow}
                                 defaultVehicleType={assetCategory === 'motorcycle' ? 'Motorcycle' : 'Car'}
+                                defaultOwnerEntity={isUnregisteredFlow ? activeEntity : undefined}
                                 onSave={handleNewVehicleSave}
                                 onCancel={handleBackToLookup}
                                 customers={customers}
