@@ -196,12 +196,13 @@ const EntityFormModal: React.FC<EntityFormModalProps> = ({ isOpen, onClose, onSa
             <FormModal isOpen={isOpen} onClose={onClose} onSave={handleSave} title={`Manage Entity: ${formData.name || 'New'}`} maxWidth="max-w-5xl">
                 <div className="flex flex-col h-[70vh]">
                 {/* Internal Tabs */}
-                <div className="flex border-b mb-6 overflow-x-auto no-scrollbar">
+                <div className="flex border-b mb-4 shrink-0 overflow-x-auto no-scrollbar">
                     {tabs.map(tab => (
                         <button
                             key={tab.id}
+                            type="button"
                             onClick={() => setActiveTab(tab.id as any)}
-                            className={`flex items-center gap-2 px-6 py-3 border-b-2 text-sm font-bold transition-all whitespace-nowrap ${activeTab === tab.id ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                            className={`flex items-center gap-2 px-6 py-3 border-b-2 text-sm font-bold transition-all whitespace-nowrap shrink-0 ${activeTab === tab.id ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
                         >
                             <tab.icon size={16} />
                             {tab.label}
@@ -209,7 +210,7 @@ const EntityFormModal: React.FC<EntityFormModalProps> = ({ isOpen, onClose, onSa
                     ))}
                 </div>
 
-                <div className="flex-grow overflow-y-auto pr-2">
+                <div className="flex-1 min-h-0 overflow-y-auto pr-2">
                     {/* Tab 1: Core Details & Finance */}
                     {activeTab === 'core' && (
                         <div className="space-y-6">
