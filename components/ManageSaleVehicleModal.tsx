@@ -13,6 +13,10 @@ import SpeechToTextButton from './shared/SpeechToTextButton';
 import { prepareTextForSpeech } from '../core/utils/speechUtils';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { useApp } from '../core/state/AppContext';
+import { useData } from '../core/state/DataContext';
+import { deleteDocument } from '../core/db/index';
+import { toast } from 'react-toastify';
 
 const Section = ({ title, children, defaultOpen = false, icon: Icon }: { title: string, children?: React.ReactNode, defaultOpen?: boolean, icon: React.ElementType }) => {
     const [isOpen, setIsOpen] = useState(defaultOpen);
@@ -894,12 +898,44 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
                         )}
                     </div>
                 </main>
-                <footer className="flex-shrink-0 flex justify-end gap-2 p-4 border-t bg-gray-50">
-                    <button onClick={onClose} className="py-2 px-4 bg-gray-200 rounded-lg font-semibold hover:bg-gray-300">Close</button>
-                    <button onClick={handleSave} className="flex items-center gap-2 py-2 px-4 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700"><Save size={16}/> Save Changes</button>
+                <footer className="flex-shrink-0 flex justify-between items-center gap-2 p-4 border-t bg-gray-50">
+                    <SuperAdminDeleteSaleButton saleVehicleId={formData.id} vehicleLabel={`${vehicle?.make || ''} ${vehicle?.model || ''}`.trim()} onDeleted={onClose} />
+                    <div className="flex gap-2">
+                        <button onClick={onClose} className="py-2 px-4 bg-gray-200 rounded-lg font-semibold hover:bg-gray-300">Close</button>
+                        <button onClick={handleSave} className="flex items-center gap-2 py-2 px-4 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700"><Save size={16}/> Save Changes</button>
+                    </div>
                 </footer>
             </div>
         </div>
+    );
+};
+
+const SuperAdminDeleteSaleButton: React.FC<{ saleVehicleId: string; vehicleLabel: string; onDeleted: () => void }> = ({ saleVehicleId, vehicleLabel, onDeleted }) => {
+    const { currentUser } = useApp();
+    const { setSaleVehicles } = useData();
+    const isSuperAdmin = Boolean(currentUser?.isSuperAdmin || currentUser?.role === 'Super Admin');
+    if (!isSuperAdmin) return <div />;
+
+    const handleDelete = async () => {
+        if (!window.confirm(`Remove "${vehicleLabel || 'this vehicle'}" from Sales Stock?`)) return;
+        try {
+            await deleteDocument('brooks_saleVehicles', saleVehicleId);
+            setSaleVehicles(prev => prev.filter(sv => sv.id !== saleVehicleId));
+            toast.info(`Removed ${vehicleLabel || 'vehicle'} from Sales Stock`);
+            onDeleted();
+        } catch {
+            toast.error('Failed to remove vehicle from Sales Stock');
+        }
+    };
+
+    return (
+        <button
+            type="button"
+            onClick={handleDelete}
+            className="flex items-center gap-1.5 py-2 px-3 bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-600 hover:text-white rounded-lg text-xs font-bold transition cursor-pointer"
+        >
+            <Trash2 size={14} /> Delete Stock Record
+        </button>
     );
 };
 
