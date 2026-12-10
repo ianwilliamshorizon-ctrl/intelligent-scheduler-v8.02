@@ -84,15 +84,19 @@ export const uploadSalesImage = async (
 export const getColourHexFromName = (colourName?: string): string => {
     const c = (colourName || '').trim().toLowerCase();
     if (!c) return '#475569';
+    if (c.includes('aqua') || c.includes('teal')) return '#0d9488';
+    if (c.includes('glacier') || c.includes('ice')) return '#38bdf8';
+    if (c.includes('celestial')) return '#64748b';
+    if (c.includes('sinopia') || c.includes('orange') || c.includes('lava') || c.includes('papaya')) return '#ea580c';
+    if (c.includes('verona') || c.includes('green') || c.includes('emerald') || c.includes('british') || c.includes('python') || c.includes('mamba')) return '#15803d';
+    if (c.includes('trophy') || c.includes('silver') || c.includes('rhodium') || c.includes('titanium')) return '#94a3b8';
+    if (c.includes('carbon')) return '#27272a';
     if (c.includes('red') || c.includes('rosso') || c.includes('crimson') || c.includes('carmine') || c.includes('guards')) return '#dc2626';
-    if (c.includes('black') || c.includes('nero') || c.includes('obsidian') || c.includes('stealth') || c.includes('jet')) return '#1e293b';
-    if (c.includes('white') || c.includes('bianco') || c.includes('carrara') || c.includes('pearl') || c.includes('glacier')) return '#e2e8f0';
-    if (c.includes('silver') || c.includes('rhodium') || c.includes('titanium')) return '#94a3b8';
+    if (c.includes('black') || c.includes('nero') || c.includes('obsidian') || c.includes('stealth') || c.includes('jet') || c.includes('matrix')) return '#18181b';
+    if (c.includes('white') || c.includes('bianco') || c.includes('carrara') || c.includes('pearl')) return '#e2e8f0';
     if (c.includes('grey') || c.includes('gray') || c.includes('agate') || c.includes('chalk') || c.includes('crayon') || c.includes('nardo')) return '#64748b';
     if (c.includes('blue') || c.includes('gentian') || c.includes('sapphire') || c.includes('miami') || c.includes('shark')) return '#2563eb';
-    if (c.includes('green') || c.includes('emerald') || c.includes('british') || c.includes('python') || c.includes('mamba')) return '#16a34a';
     if (c.includes('yellow') || c.includes('giallo') || c.includes('racing yellow')) return '#eab308';
-    if (c.includes('orange') || c.includes('lava') || c.includes('papaya')) return '#ea580c';
     if (c.includes('gold') || c.includes('bronze') || c.includes('copper')) return '#ca8a04';
     if (c.includes('purple') || c.includes('violet') || c.includes('amethyst')) return '#7c3aed';
     return '#4f46e5';
@@ -175,4 +179,141 @@ export const resolveSaleVehicleVisual = (
         colourLabel,
         source: 'silhouette',
     };
+};
+
+export const importNorton2026Catalog = async (entityId?: string): Promise<SalesCatalogModel[]> => {
+    const now = new Date().toISOString();
+    const seed: SalesCatalogModel[] = [
+        {
+            id: 'norton_2026_atlas',
+            entityId,
+            assetCategory: 'motorcycle',
+            make: 'Norton',
+            model: 'Atlas',
+            year: 2026,
+            baseListPrice: 8250,
+            otrCharges: 150,
+            defaultExcessAmount: 1000,
+            specSummary: '585cc DOHC parallel-twin (69 bhp), 8" TFT touchscreen, 6-axis IMU, quickshifter, KYB USD forks. Wholesale exc VAT from £5,775 (16% margin).',
+            colourVariants: [
+                { id: 'NMJ1190030GB0D', colourName: 'Matrix Black', hexColor: '#18181b', priceDelta: 0 },
+                { id: 'NMJ1190030GBQN', colourName: 'Trophy Silver', hexColor: '#94a3b8', priceDelta: 0 },
+                { id: 'NMJ1190030GBNN', colourName: 'Sinopia Orange', hexColor: '#ea580c', priceDelta: 150 },
+                { id: 'NMJ1190030GBSL', colourName: 'Verona Green', hexColor: '#15803d', priceDelta: 150 },
+            ],
+            options: [],
+            updatedAt: now,
+        },
+        {
+            id: 'norton_2026_atlas_apex',
+            entityId,
+            assetCategory: 'motorcycle',
+            make: 'Norton',
+            model: 'Atlas Apex',
+            year: 2026,
+            baseListPrice: 9450,
+            otrCharges: 150,
+            defaultExcessAmount: 1000,
+            specSummary: '585cc DOHC parallel-twin (69 bhp) Apex trim, 8" TFT, 6-axis IMU, KYB suspension, adventure spec. Wholesale exc VAT £6,615 (16% margin).',
+            colourVariants: [
+                { id: 'NMJ1190040GBBN', colourName: 'Glacier Blue', hexColor: '#38bdf8', priceDelta: 0 },
+                { id: 'NMJ1190040GB0D', colourName: 'Matrix Black', hexColor: '#18181b', priceDelta: 0 },
+                { id: 'NMJ1190040GBNN', colourName: 'Sinopia Orange', hexColor: '#ea580c', priceDelta: 0 },
+                { id: 'NMJ1190040GBSL', colourName: 'Verona Green', hexColor: '#15803d', priceDelta: 0 },
+                { id: 'NMJ1190040GBQN', colourName: 'Trophy Silver', hexColor: '#94a3b8', priceDelta: 0 },
+            ],
+            options: [],
+            updatedAt: now,
+        },
+        {
+            id: 'norton_2026_manx_r',
+            entityId,
+            assetCategory: 'motorcycle',
+            make: 'Norton',
+            model: 'Manx R',
+            year: 2026,
+            baseListPrice: 20250,
+            otrCharges: 150,
+            defaultExcessAmount: 1500,
+            specSummary: '1,200cc V4 superbike (206 hp), cast aluminium wheels, Marzocchi suspension. Wholesale exc VAT from £14,175 (16% margin).',
+            colourVariants: [
+                { id: 'NMB1190040GBSN', colourName: 'Matrix Black', hexColor: '#18181b', priceDelta: 0 },
+                { id: 'NMB1190040GBQN', colourName: 'Trophy Silver', hexColor: '#94a3b8', priceDelta: 0 },
+                { id: 'NMB1190040GBFN', colourName: 'Aqua Green', hexColor: '#0d9488', priceDelta: 500 },
+                { id: 'NMB1190040GBDN', colourName: 'Celestial Grey', hexColor: '#64748b', priceDelta: 500 },
+            ],
+            options: [],
+            updatedAt: now,
+        },
+        {
+            id: 'norton_2026_manx_r_apex',
+            entityId,
+            assetCategory: 'motorcycle',
+            make: 'Norton',
+            model: 'Manx R Apex',
+            year: 2026,
+            baseListPrice: 24750,
+            otrCharges: 150,
+            defaultExcessAmount: 2000,
+            specSummary: '1,200cc V4 superbike (206 hp) Apex trim, forged aluminium wheels, electronic semi-active suspension. Wholesale exc VAT £17,325 (16% margin).',
+            colourVariants: [
+                { id: 'NMB1190030GBFN', colourName: 'Aqua Green', hexColor: '#0d9488', priceDelta: 0 },
+                { id: 'NMB1190030GBDN', colourName: 'Celestial Grey', hexColor: '#64748b', priceDelta: 0 },
+                { id: 'NMB1190030GBSN', colourName: 'Matrix Black', hexColor: '#18181b', priceDelta: 0 },
+                { id: 'NMB1190030GBQN', colourName: 'Trophy Silver', hexColor: '#94a3b8', priceDelta: 0 },
+            ],
+            options: [],
+            updatedAt: now,
+        },
+        {
+            id: 'norton_2026_manx_r_signature',
+            entityId,
+            assetCategory: 'motorcycle',
+            make: 'Norton',
+            model: 'Manx R Signature',
+            year: 2026,
+            baseListPrice: 38750,
+            otrCharges: 150,
+            defaultExcessAmount: 2500,
+            specSummary: '1,200cc V4 superbike (206 hp) Signature flagship, Rotobox carbon-fibre wheels & carbon single-seat bodywork. Wholesale exc VAT from £27,125 (16% margin).',
+            colourVariants: [
+                { id: 'NMB1190010GBFN', colourName: 'Aqua Green', hexColor: '#0d9488', priceDelta: 0 },
+                { id: 'NMB1190010GBDN', colourName: 'Celestial Grey', hexColor: '#64748b', priceDelta: 0 },
+                { id: 'NMB1190010GB7P', colourName: 'Exposed Carbon', hexColor: '#27272a', priceDelta: 0 },
+                { id: 'NMB1190010GBSN', colourName: 'Matrix Black', hexColor: '#18181b', priceDelta: 0 },
+                { id: 'NMB1190010GBQN', colourName: 'Trophy Silver', hexColor: '#94a3b8', priceDelta: 0 },
+                { id: 'NMB1190010GBBN', colourName: 'Glacier Blue', hexColor: '#38bdf8', priceDelta: 500 },
+            ],
+            options: [],
+            updatedAt: now,
+        },
+    ];
+
+    const existing = await getSalesCatalog();
+    const mergedMap = new Map(existing.map(item => [item.id, item]));
+    seed.forEach(item => {
+        const prev = mergedMap.get(item.id);
+        if (prev) {
+            // Preserve any uploaded photos on existing variants/default
+            const prevVarMap = new Map(prev.colourVariants.map(v => [v.id, v]));
+            mergedMap.set(item.id, {
+                ...item,
+                defaultImageUrl: prev.defaultImageUrl || item.defaultImageUrl,
+                options: prev.options && prev.options.length > 0 ? prev.options : item.options,
+                colourVariants: item.colourVariants.map(v => ({
+                    ...v,
+                    imageUrl: prevVarMap.get(v.id)?.imageUrl || v.imageUrl,
+                    storagePath: prevVarMap.get(v.id)?.storagePath || v.storagePath,
+                })),
+            });
+        } else {
+            mergedMap.set(item.id, item);
+        }
+    });
+
+    const next = Array.from(mergedMap.values()).sort((a, b) =>
+        `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`)
+    );
+    await setItem(CATALOG_STORAGE_KEY, next);
+    return next;
 };

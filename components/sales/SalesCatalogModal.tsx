@@ -6,6 +6,7 @@ import {
     deleteSalesCatalogModel,
     getColourHexFromName,
     getSalesCatalog,
+    importNorton2026Catalog,
     uploadSalesImage,
     upsertSalesCatalogModel,
 } from '../../core/services/salesCatalogService';
@@ -168,6 +169,20 @@ export const SalesCatalogModal: React.FC<SalesCatalogModalProps> = ({
             toast.info('Model removed from catalogue');
         } catch {
             toast.error('Failed to delete model');
+        }
+    };
+
+    const handleImportNorton = async () => {
+        setIsSaving(true);
+        try {
+            const next = await importNorton2026Catalog(entity?.id);
+            setCatalog(next);
+            onCatalogUpdated?.(next);
+            toast.success('Imported Norton 2026 range (5 models, 23 colour variants)');
+        } catch {
+            toast.error('Failed to import Norton 2026 range');
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -495,13 +510,24 @@ export const SalesCatalogModal: React.FC<SalesCatalogModalProps> = ({
                                     <option value="car">Cars</option>
                                 </select>
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => setEditing(createEmptyModel(categoryFilter === 'car' ? 'car' : 'motorcycle', entity?.id))}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
-                            >
-                                <Plus size={15} /> Add Catalogue Model
-                            </button>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    disabled={isSaving}
+                                    onClick={handleImportNorton}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                                    title="Load all 5 Norton 2026 models & 23 factory colours from the dealer price list"
+                                >
+                                    <Bike size={15} /> Import Norton 2026 Range
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setEditing(createEmptyModel(categoryFilter === 'car' ? 'car' : 'motorcycle', entity?.id))}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+                                >
+                                    <Plus size={15} /> Add Catalogue Model
+                                </button>
+                            </div>
                         </div>
 
                         {filtered.length === 0 ? (
