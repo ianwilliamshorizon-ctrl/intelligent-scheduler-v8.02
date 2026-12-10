@@ -9,6 +9,7 @@ import { getCustomerDisplayName } from '../core/utils/customerUtils';
 import { getInvoiceGrossTotal, getInvoicePaymentStatus } from '../core/utils/invoiceCalculations';
 import { SalesCrmPipeline } from './sales/SalesCrmPipeline';
 import { SalesBrochureModal } from './sales/SalesBrochureModal';
+import { SalesMessageModal, SalesMessageChannel } from './sales/SalesMessageModal';
 import { TestRideModal } from './sales/TestRideModal';
 import { TestRideCalendar } from './sales/TestRideCalendar';
 import { getTestRideBookings } from '../core/services/testRideService';
@@ -34,6 +35,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
     const [salesEntityFilter, setSalesEntityFilter] = useState<string>(selectedEntityId || 'all');
     const [categoryFilter, setCategoryFilter] = useState<'all' | 'car' | 'motorcycle'>(defaultCategory);
     const [brochureModalState, setBrochureModalState] = useState<{ isOpen: boolean; prospect: Prospect | null }>({ isOpen: false, prospect: null });
+    const [messageModalState, setMessageModalState] = useState<{ isOpen: boolean; prospect: Prospect | null; channel: SalesMessageChannel }>({ isOpen: false, prospect: null, channel: 'whatsapp' });
     const [testRides, setTestRides] = useState<TestRideBooking[]>([]);
     const [testRideModalState, setTestRideModalState] = useState<{ isOpen: boolean; booking: TestRideBooking | null; prospect: Prospect | null; initialDate?: string; initialTime?: string }>({ isOpen: false, booking: null, prospect: null });
 
@@ -180,6 +182,37 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
             await saveDocument('brooks_prospects', updated);
         } catch (err) {
             console.error('Failed to update prospect interest level:', err);
+        }
+    };
+
+    const handleMessageLogged = async (prospect: Prospect, channel: SalesMessageChannel, summary: string) => {
+        const now = new Date().toISOString();
+        const typeMap: Record<SalesMessageChannel, 'WhatsApp' | 'SMS' | 'Email'> = {
+            whatsapp: 'WhatsApp',
+            sms: 'SMS',
+            email: 'Email',
+        };
+        const updated: Prospect = {
+            ...prospect,
+            lastContactedAt: now,
+            status: prospect.status === 'Active' || prospect.status === 'New' ? 'Contacted' : prospect.status,
+            activityLog: [
+                {
+                    id: `act_${Date.now()}`,
+                    timestamp: now,
+                    userId: currentUser?.id,
+                    userName: currentUser?.name || 'Staff',
+                    type: typeMap[channel],
+                    summary,
+                },
+                ...(prospect.activityLog || []),
+            ],
+        };
+        setProspects(prev => prev.map(p => (p.id === updated.id ? updated : p)));
+        try {
+            await saveDocument('brooks_prospects', updated);
+        } catch (err) {
+            console.error('Failed to log message on prospect:', err);
         }
     };
 
@@ -515,6 +548,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                     onManageSaleVehicle={onManageSaleVehicle}
                     onViewCustomer={onViewCustomer}
                     onSendBrochure={(p) => setBrochureModalState({ isOpen: true, prospect: p })}
+                    onSendMessage={(p, channel) => setMessageModalState({ isOpen: true, prospect: p, channel })}
                     onBookTestRide={(p) => setTestRideModalState({ isOpen: true, booking: null, prospect: p })}
                 />
             )}
@@ -630,6 +664,15 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                 prospect={brochureModalState.prospect}
                 entity={businessEntities.find(e => e.id === (brochureModalState.prospect?.entityId || (salesEntityFilter !== 'all' ? salesEntityFilter : entity?.id))) || entity}
                 onBrochuresSent={handleBrochuresSent}
+            />
+
+            <SalesMessageModal
+                isOpen={messageModalState.isOpen}
+                onClose={() => setMessageModalState({ isOpen: false, prospect: null, channel: 'whatsapp' })}
+                prospect={messageModalState.prospect}
+                initialChannel={messageModalState.channel}
+                entity={businessEntities.find(e => e.id === (messageModalState.prospect?.entityId || (salesEntityFilter !== 'all' ? salesEntityFilter : entity?.id))) || entity}
+                onMessageLogged={handleMessageLogged}
             />
 
             <TestRideModal

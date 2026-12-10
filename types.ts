@@ -1196,7 +1196,7 @@ export interface SaleVersion {
 
 export type SalesPipelineStage = 'Enquiry' | 'Test Drive / Ride Booked' | 'Quote Sent' | 'Deposit Taken' | 'Won' | 'Lost';
 
-export type ProspectActivityType = 'Note' | 'Call' | 'Email' | 'Test Drive/Ride' | 'Quote' | 'Deposit' | 'Stage Change';
+export type ProspectActivityType = 'Note' | 'Call' | 'Email' | 'SMS' | 'WhatsApp' | 'Test Drive/Ride' | 'Quote' | 'Deposit' | 'Stage Change';
 
 export interface ProspectActivityEntry {
     id: string;
@@ -1206,6 +1206,16 @@ export interface ProspectActivityEntry {
     type: ProspectActivityType;
     summary: string;
 }
+
+export type ProspectClassification =
+    | 'New Lead'
+    | 'Qualified Prospect'
+    | 'Hot Buyer'
+    | 'Repeat / Existing Customer'
+    | 'Trade / Broker'
+    | 'Dormant';
+
+export type ProspectPurchaseType = 'Cash' | 'Finance / PCP / HP' | 'Part-Exchange + Cash' | 'SOR / Consignment';
 
 export interface Prospect {
     id: string;
@@ -1217,6 +1227,8 @@ export interface Prospect {
     pipelineStage?: SalesPipelineStage;
     assetCategory?: 'car' | 'motorcycle';
     interestLevel?: 'Hot' | 'Warm' | 'Cold';
+    leadClassification?: ProspectClassification;
+    purchaseType?: ProspectPurchaseType;
     budgetMax?: number;
     hasPartExchange?: boolean;
     partExchangeSummary?: string;

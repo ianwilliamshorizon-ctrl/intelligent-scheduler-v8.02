@@ -14,12 +14,14 @@ import {
     TrendingUp,
     Calendar,
     MessageSquare,
+    MessageCircle,
     Edit,
     UserCheck,
     XCircle
 } from 'lucide-react';
 import {
     Prospect,
+    ProspectClassification,
     SaleVehicle,
     Vehicle,
     Customer,
@@ -42,6 +44,7 @@ interface SalesCrmPipelineProps {
     onManageSaleVehicle: (saleVehicle: SaleVehicle) => void;
     onViewCustomer: (customerId: string) => void;
     onSendBrochure?: (prospect: Prospect) => void;
+    onSendMessage?: (prospect: Prospect, channel: 'whatsapp' | 'sms' | 'email') => void;
     onBookTestRide?: (prospect: Prospect) => void;
 }
 
@@ -89,9 +92,11 @@ export const SalesCrmPipeline: React.FC<SalesCrmPipelineProps> = ({
     onManageSaleVehicle,
     onViewCustomer,
     onSendBrochure,
+    onSendMessage,
     onBookTestRide,
 }) => {
     const [stageFilter, setStageFilter] = useState<'all_active' | SalesPipelineStage>('all_active');
+    const [classificationFilter, setClassificationFilter] = useState<'all' | ProspectClassification>('all');
     const [dueOnly, setDueOnly] = useState(false);
 
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -151,10 +156,11 @@ export const SalesCrmPipeline: React.FC<SalesCrmPipelineProps> = ({
     const visibleLeads = useMemo(() => {
         return enriched.filter(item => {
             if (dueOnly && !item.isFollowUpDue) return false;
+            if (classificationFilter !== 'all' && (item.prospect.leadClassification || 'New Lead') !== classificationFilter) return false;
             if (stageFilter === 'all_active') return item.isActive;
             return item.stage === stageFilter;
         });
-    }, [enriched, stageFilter, dueOnly]);
+    }, [enriched, stageFilter, classificationFilter, dueOnly]);
 
     return (
         <div className="space-y-4">
@@ -232,14 +238,30 @@ export const SalesCrmPipeline: React.FC<SalesCrmPipelineProps> = ({
                     })}
                 </div>
 
-                <button
-                    type="button"
-                    onClick={onAddProspect}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
-                >
-                    <PlusCircle size={15} />
-                    <span>New Sales Lead</span>
-                </button>
+                <div className="flex items-center gap-2">
+                    <select
+                        value={classificationFilter}
+                        onChange={e => setClassificationFilter(e.target.value as any)}
+                        className="px-2.5 py-2 border border-slate-200 rounded-xl text-xs font-bold bg-slate-50 text-slate-700"
+                        aria-label="Filter by lead classification"
+                    >
+                        <option value="all">All Classifications</option>
+                        <option value="New Lead">New Lead</option>
+                        <option value="Qualified Prospect">Qualified Prospect</option>
+                        <option value="Hot Buyer">Hot Buyer</option>
+                        <option value="Repeat / Existing Customer">Repeat / Existing Customer</option>
+                        <option value="Trade / Broker">Trade / Broker</option>
+                        <option value="Dormant">Dormant</option>
+                    </select>
+                    <button
+                        type="button"
+                        onClick={onAddProspect}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer"
+                    >
+                        <PlusCircle size={15} />
+                        <span>New Sales Lead</span>
+                    </button>
+                </div>
             </div>
 
             {/* Actionable Lead Cards */}
@@ -289,6 +311,14 @@ export const SalesCrmPipeline: React.FC<SalesCrmPipelineProps> = ({
                                                 {entityName && (
                                                     <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
                                                         {entityName}
+                                                    </span>
+                                                )}
+                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                                                    {prospect.leadClassification || 'New Lead'}
+                                                </span>
+                                                {prospect.purchaseType && (
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 border border-teal-200">
+                                                        {prospect.purchaseType}
                                                     </span>
                                                 )}
                                             </div>
@@ -423,6 +453,28 @@ export const SalesCrmPipeline: React.FC<SalesCrmPipelineProps> = ({
                                             <Edit size={13} />
                                             <span>Log / Edit</span>
                                         </button>
+                                        {onSendMessage && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onSendMessage(prospect, 'whatsapp')}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold cursor-pointer"
+                                                    title="Message on WhatsApp (can include brochure links)"
+                                                >
+                                                    <MessageCircle size={13} />
+                                                    <span>WhatsApp</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onSendMessage(prospect, 'sms')}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-lg text-xs font-bold cursor-pointer"
+                                                    title="Send SMS (can include brochure links)"
+                                                >
+                                                    <MessageSquare size={13} />
+                                                    <span>SMS</span>
+                                                </button>
+                                            </>
+                                        )}
                                         {onSendBrochure && (
                                             <button
                                                 type="button"

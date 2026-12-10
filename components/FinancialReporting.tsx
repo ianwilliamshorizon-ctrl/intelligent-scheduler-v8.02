@@ -1,16 +1,20 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useData } from '../core/state/DataContext';
 import { useApp } from '../core/state/AppContext';
 import { formatCurrency } from '../utils/formatUtils';
 import { formatDate } from '../core/utils/dateUtils';
-import { FileText, Download, Printer, ListFilter, Wallet, Group, Building2, Calendar, Filter, ChevronDown, ChevronRight, CreditCard } from 'lucide-react';
+import { FileText, Download, Printer, ListFilter, Wallet, Group, Building2, Calendar, Filter, ChevronDown, ChevronRight, CreditCard, ShoppingCart } from 'lucide-react';
 import Papa from 'papaparse';
 import { useReactToPrint } from 'react-to-print';
 import { getInvoiceGrossTotal, getInvoicePaymentStatus } from '../core/utils/invoiceCalculations';
 
-const FinancialReporting: React.FC = () => {
-    const { invoices, customers, businessEntities, saleVehicles, taxRates } = useData();
-    const { selectedEntityId, currentUser } = useApp();
+interface FinancialReportingProps {
+    initialMode?: 'aged' | 'all' | 'purchases';
+}
+
+const FinancialReporting: React.FC<FinancialReportingProps> = ({ initialMode = 'aged' }) => {
+    const { invoices, customers, businessEntities, saleVehicles, taxRates, purchaseOrders = [], suppliers = [] } = useData();
+    const { selectedEntityId } = useApp();
     const componentRef = useRef<HTMLDivElement>(null);
     
     const triggerPrint = useReactToPrint({
@@ -18,8 +22,12 @@ const FinancialReporting: React.FC = () => {
         documentTitle: `Financial_Report_${new Date().toISOString().split('T')[0]}`,
     });
     
-    const [reportMode, setReportMode] = useState<'aged' | 'all'>('aged');
+    const [reportMode, setReportMode] = useState<'aged' | 'all' | 'purchases'>(initialMode);
     const [groupBy, setGroupBy] = useState<'entity' | 'method'>('entity');
+
+    useEffect(() => {
+        setReportMode(initialMode);
+    }, [initialMode]);
     const [startDate, setStartDate] = useState(() => {
         const d = new Date();
         d.setMonth(d.getMonth() - 1);
@@ -36,6 +44,53 @@ const FinancialReporting: React.FC = () => {
     };
 
     const reportData = useMemo(() => {
+        if (reportMode === 'purchases') {
+            const supplierMap = new Map(suppliers.map(s => [s.id, s.name]));
+            const filteredPOs = (purchaseOrders || []).filter(po => {
+                if (filterEntityId !== 'all' && po.entityId !== filterEntityId) return false;
+                const poDate = po.orderDate;
+                if (poDate && (poDate < startDate || poDate > endDate)) return false;
+                return true;
+            });
+
+            const grouped: Record<string, { groupName: string; items: any[]; totalValue: number; totalDue?: number }> = {};
+
+            filteredPOs.forEach(po => {
+                const entityName = businessEntities.find(e => e.id === po.entityId)?.name || 'Unknown Entity';
+                const supplierName = (po.supplierId ? supplierMap.get(po.supplierId) : undefined) || 'Unassigned Supplier';
+                const gId = groupBy === 'entity' ? (po.entityId || 'unknown') : (po.supplierId || 'unknown_supplier');
+                const groupName = groupBy === 'entity' ? entityName : supplierName;
+
+                if (!grouped[gId]) {
+                    grouped[gId] = { groupName, items: [], totalValue: 0 };
+                }
+
+                const totalAmount = (po.lineItems || []).reduce((sum, item) => sum + ((item.quantity || 0) * (item.unitPrice || 0)), 0);
+
+                grouped[gId].items.push({
+                    id: po.id,
+                    issueDate: po.orderDate,
+                    customerName: supplierName,
+                    entityName,
+                    primaryMethod: po.supplierReference || po.vehicleRegistrationRef || 'PO',
+                    totalAmount,
+                    balance: 0,
+                    status: po.status,
+                    paymentStatus: {
+                        isPaid: po.status === 'Received',
+                        isPartPaid: po.status === 'Partially Received',
+                        statusLabel: po.status,
+                    },
+                    financeNotes: po.notes,
+                });
+                grouped[gId].totalValue += totalAmount;
+            });
+
+            return Object.entries(grouped)
+                .map(([id, data]) => ({ id, ...data }))
+                .sort((a, b) => a.groupName.localeCompare(b.groupName));
+        }
+
         // Filter invoices based on criteria
         const filteredInvoices = (invoices || []).filter(inv => {
             // Check entity
@@ -123,7 +178,7 @@ const FinancialReporting: React.FC = () => {
         return Object.entries(grouped)
             .map(([id, data]) => ({ id, ...data }))
             .sort((a, b) => a.groupName.localeCompare(b.groupName));
-    }, [invoices, businessEntities, customers, startDate, endDate, filterEntityId, reportMode, groupBy]);
+    }, [invoices, purchaseOrders, suppliers, businessEntities, customers, saleVehicles, taxRates, startDate, endDate, filterEntityId, reportMode, groupBy]);
 
     const handlePrint = () => {
         triggerPrint();
@@ -169,7 +224,11 @@ const FinancialReporting: React.FC = () => {
                             <span className="hidden md:inline">Financial Reporting</span>
                         </h1>
                         <p className="text-[10px] md:text-sm text-gray-500 font-bold mt-1 uppercase tracking-wider">
-                            {reportMode === 'aged' ? 'Outstanding Balances Only' : 'Transaction Revenue Analysis'}
+                            {reportMode === 'aged'
+                                ? 'Outstanding Balances Only'
+                                : reportMode === 'purchases'
+                                    ? 'Purchase Orders & Supplier Spend'
+                                    : 'Transaction Revenue Analysis'}
                         </p>
                     </div>
                 </div>
@@ -189,12 +248,19 @@ const FinancialReporting: React.FC = () => {
                         <ListFilter size={16} />
                         All Transactions
                     </button>
+                    <button 
+                        onClick={() => setReportMode('purchases')}
+                        className={`flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-bold text-xs md:text-sm transition-all whitespace-nowrap ${reportMode === 'purchases' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                        <ShoppingCart size={16} />
+                        Purchase Reports
+                    </button>
                 </div>
 
                 <div className="flex gap-2 w-full lg:w-auto overflow-x-auto">
                     <button onClick={() => setGroupBy(groupBy === 'entity' ? 'method' : 'entity')} className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-white text-gray-700 rounded-xl font-bold hover:bg-gray-50 transition-all border border-gray-200 whitespace-nowrap">
                         <Group size={18} className="text-indigo-600" />
-                        Group by {groupBy === 'entity' ? 'Method' : 'Entity'}
+                        Group by {groupBy === 'entity' ? (reportMode === 'purchases' ? 'Supplier' : 'Method') : 'Entity'}
                     </button>
                     <button onClick={() => handlePrint()} className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-50 text-gray-700 rounded-xl font-bold hover:bg-gray-100 transition-all border border-gray-200 whitespace-nowrap">
                         <Printer size={18} />
@@ -257,7 +323,7 @@ const FinancialReporting: React.FC = () => {
             <div ref={componentRef} className="rebuild-print-container space-y-4 print:p-8 print:m-0">
                 <div className="hidden print:flex flex-col mb-8 border-b-4 border-gray-900 pb-4">
                     <h1 className="text-3xl font-black text-gray-900 uppercase tracking-tighter">
-                        Financial Reporting - {reportMode === 'aged' ? 'Aged Debtors' : 'Transaction Analysis'}
+                        Financial Reporting - {reportMode === 'aged' ? 'Aged Debtors' : reportMode === 'purchases' ? 'Purchase Orders & Spend' : 'Transaction Analysis'}
                     </h1>
                     <div className="flex justify-between items-center mt-2">
                         <div className="flex items-center gap-4">
@@ -331,9 +397,9 @@ const FinancialReporting: React.FC = () => {
                                             <tr className="bg-white">
                                                 <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-gray-400 border-b border-gray-100 print:py-2 print:text-black print:px-2 print:border-b-2 print:border-gray-800">Date</th>
                                                 <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-gray-400 border-b border-gray-100 print:py-2 print:text-black print:px-2 print:border-b-2 print:border-gray-800">Ref #</th>
-                                                <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-gray-400 border-b border-gray-100 print:py-2 print:text-black print:px-2 print:border-b-2 print:border-gray-800">Customer</th>
+                                                <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-gray-400 border-b border-gray-100 print:py-2 print:text-black print:px-2 print:border-b-2 print:border-gray-800">{reportMode === 'purchases' ? 'Supplier' : 'Customer'}</th>
                                                 {groupBy === 'method' && <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-gray-400 border-b border-gray-100 print:py-2 print:text-black print:px-2 print:border-b-2 print:border-gray-800">Entity</th>}
-                                                {groupBy === 'entity' && <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-gray-400 border-b border-gray-100 print:py-2 print:text-black print:px-2 print:border-b-2 print:border-gray-800">Method</th>}
+                                                {groupBy === 'entity' && <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-gray-400 border-b border-gray-100 print:py-2 print:text-black print:px-2 print:border-b-2 print:border-gray-800">{reportMode === 'purchases' ? 'Supplier / Veh Ref' : 'Method'}</th>}
                                                 <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-gray-400 border-b border-gray-100 text-right print:py-2 print:text-black print:px-2 print:border-b-2 print:border-gray-800">Amount</th>
                                                 {reportMode === 'aged' && <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-gray-400 border-b border-gray-100 text-right print:py-2 print:text-black print:px-2 print:border-b-2 print:border-gray-800">Balance</th>}
                                                 <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-gray-400 border-b border-gray-100 print:py-2 text-center print:text-black print:px-2 print:border-b-2 print:border-gray-800">Status</th>

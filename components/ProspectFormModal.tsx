@@ -337,6 +337,61 @@ const ProspectFormModal: React.FC<ProspectFormModalProps> = ({ isOpen, onClose, 
                         </div>
                     </div>
 
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                        <div>
+                            <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Lead / Prospect Classification</label>
+                            <select
+                                name="leadClassification"
+                                value={formData.leadClassification || 'New Lead'}
+                                onChange={handleChange}
+                                className="w-full p-2 border rounded-lg bg-white text-sm font-bold text-slate-800"
+                            >
+                                <option value="New Lead">New Lead</option>
+                                <option value="Qualified Prospect">Qualified Prospect</option>
+                                <option value="Hot Buyer">Hot Buyer</option>
+                                <option value="Repeat / Existing Customer">Repeat / Existing Customer</option>
+                                <option value="Trade / Broker">Trade / Broker</option>
+                                <option value="Dormant">Dormant</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Purchase / Finance Type</label>
+                            <select
+                                name="purchaseType"
+                                value={formData.purchaseType || 'Cash'}
+                                onChange={handleChange}
+                                className="w-full p-2 border rounded-lg bg-white text-sm font-bold text-slate-800"
+                            >
+                                <option value="Cash">Cash</option>
+                                <option value="Finance / PCP / HP">Finance / PCP / HP</option>
+                                <option value="Part-Exchange + Cash">Part-Exchange + Cash</option>
+                                <option value="SOR / Consignment">SOR / Consignment</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Enquiry Source</label>
+                            <input
+                                list="prospect-source-options"
+                                name="source"
+                                value={formData.source || ''}
+                                onChange={handleChange}
+                                placeholder="e.g. AutoTrader, Walk-In, Website..."
+                                className="w-full p-2 border rounded-lg bg-white text-sm"
+                            />
+                            <datalist id="prospect-source-options">
+                                <option value="Walk-In" />
+                                <option value="Website Enquiry" />
+                                <option value="AutoTrader" />
+                                <option value="MotorbikeTrader" />
+                                <option value="PistonHeads / eBay" />
+                                <option value="Phone Call" />
+                                <option value="Referral" />
+                                <option value="Social Media / Instagram" />
+                                <option value="Existing Workshop Customer" />
+                            </datalist>
+                        </div>
+                    </div>
+
                     {formData.pipelineStage === 'Lost' && (
                         <div>
                             <label className="block text-xs font-bold uppercase text-rose-600 mb-1">Lost Reason</label>
@@ -499,6 +554,8 @@ const ProspectFormModal: React.FC<ProspectFormModalProps> = ({ isOpen, onClose, 
                             >
                                 <option value="Call">Call</option>
                                 <option value="Email">Email</option>
+                                <option value="WhatsApp">WhatsApp</option>
+                                <option value="SMS">SMS</option>
                                 <option value="Test Drive/Ride">Test Drive/Ride</option>
                                 <option value="Quote">Quote</option>
                                 <option value="Deposit">Deposit</option>

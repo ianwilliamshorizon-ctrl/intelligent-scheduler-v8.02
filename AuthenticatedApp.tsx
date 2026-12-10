@@ -446,7 +446,7 @@ const AuthenticatedApp = () => {
                     }}
                 />;
             case 'purchaseOrders':
-                return <PurchaseOrdersView onOpenPurchaseOrderModal={(po) => setters.setPoModal({isOpen: true, po})} onViewPurchaseOrder={(po) => setters.setViewPoModal({isOpen: true, po})} onExport={(data, type) => setters.setExportModal({isOpen: true, type: type as any, items: data})} onOpenBatchAddModal={() => setters.setBatchPoModalOpen(true)} onOpenBatchUpdateRefModal={() => setters.setBatchUpdatePoRefModalOpen(true)} />;
+                return <PurchaseOrdersView onOpenPurchaseOrderModal={(po) => setters.setPoModal({isOpen: true, po})} onViewPurchaseOrder={(po) => setters.setViewPoModal({isOpen: true, po})} onExport={(data, type) => setters.setExportModal({isOpen: true, type: type as any, items: data})} onOpenBatchAddModal={() => setters.setBatchPoModalOpen(true)} onOpenBatchUpdateRefModal={() => setters.setBatchUpdatePoRefModalOpen(true)} onViewFinancialReporting={() => setCurrentView('financial-purchases' as any)} />;
             case 'sales':
                 return <SalesView entity={businessEntities.find(e => e.id === selectedEntityId) || businessEntities[0]} defaultCategory="car" onManageSaleVehicle={(sv) => setters.setManageSaleVehicleModal({isOpen: true, saleVehicle: sv})} onAddSaleVehicle={() => setters.setAddSaleVehicleModalOpen(true)} onGenerateReport={() => setters.setSalesReportModal(true)} onAddProspect={() => setters.setProspectModal({isOpen: true, prospect: null})} onEditProspect={(p) => setters.setProspectModal({isOpen: true, prospect: p})} onViewCustomer={(id) => setters.setCustomerModal({isOpen: true, customerId: id})} onPrintProspects={() => setters.setProspectsReportModal(true)} />;
             case 'motorcycleSales':
@@ -544,6 +544,8 @@ const AuthenticatedApp = () => {
                 />;
             case 'communications':
                 return <CommunicationsView />;
+            case 'financial-purchases' as any:
+                return <FinancialReporting initialMode="purchases" />;
             case 'aged-debtors':
             case 'financials':
                 return <FinancialReporting />;

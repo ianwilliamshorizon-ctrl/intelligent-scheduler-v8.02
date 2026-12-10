@@ -73,7 +73,6 @@ const MainLayout: React.FC<{
         { id: 'estimates', label: 'Estimates', icon: FileText },
         { id: 'invoices', label: 'Invoices', icon: FileText },
         { id: 'purchaseOrders', label: 'Purchase Orders', icon: ShoppingCart },
-        { id: 'financials', label: 'Financial Reporting', icon: BarChart3 },
         { id: 'sales', label: 'Car Sales', icon: Car },
         { id: 'motorcycleSales', label: 'Motorcycle Sales', icon: Bike },
         { id: 'storage', label: 'Vehicle Storage', icon: Archive },

@@ -1,7 +1,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { PurchaseOrder } from '../../types';
-import { Edit, Trash2, Search, PlusCircle, Download, Printer, RefreshCcw, Mail, CalendarDays } from 'lucide-react';
+import { Edit, Trash2, Search, PlusCircle, Download, Printer, RefreshCcw, Mail, CalendarDays, BarChart3 } from 'lucide-react';
 import { formatCurrency } from '../../core/utils/formatUtils';
 import { getRelativeDate, isWithinDateRange } from '../../core/utils/dateUtils';
 import { useData } from '../../core/state/DataContext';
@@ -22,12 +22,13 @@ const dateFilterOptions = {
 
 type DateFilterOption = keyof typeof dateFilterOptions;
 
-const PurchaseOrdersView = ({ onOpenPurchaseOrderModal, onExport, onOpenBatchUpdateRefModal }: { 
+const PurchaseOrdersView = ({ onOpenPurchaseOrderModal, onExport, onOpenBatchUpdateRefModal, onViewFinancialReporting }: { 
     onOpenPurchaseOrderModal: (po: PurchaseOrder | null) => void, 
     onViewPurchaseOrder: (po: PurchaseOrder) => void,
     onExport: (data: any[], type: string) => void, 
     onOpenBatchAddModal: () => void,
-    onOpenBatchUpdateRefModal: () => void
+    onOpenBatchUpdateRefModal: () => void,
+    onViewFinancialReporting?: () => void
 }) => {
     const { purchaseOrders, suppliers, forceRefresh } = useData();
     const { selectedEntityId, setConfirmation } = useApp();
@@ -120,7 +121,12 @@ const PurchaseOrdersView = ({ onOpenPurchaseOrderModal, onExport, onOpenBatchUpd
         <div className="w-full h-full flex flex-col p-6">
             <header className="flex justify-between items-center mb-4 flex-shrink-0">
                 <h2 className="text-2xl font-bold text-gray-800">Purchase Orders (Last 30 Days)</h2>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                    {onViewFinancialReporting && (
+                        <button onClick={onViewFinancialReporting} className="flex items-center gap-2 py-2 px-4 bg-indigo-50 text-indigo-700 font-bold rounded-lg border border-indigo-100 hover:bg-indigo-100 transition-colors">
+                            <BarChart3 size={16}/> Financial &amp; Purchase Reports
+                        </button>
+                    )}
                     <button onClick={() => onExport(filteredPurchaseOrders, 'purchases')} className="flex items-center gap-2 py-2 px-4 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:bg-gray-700">
                         <Download size={16}/> Export for Accounts
                     </button>
