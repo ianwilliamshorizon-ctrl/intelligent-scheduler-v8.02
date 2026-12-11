@@ -911,7 +911,7 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
 };
 
 const SuperAdminDeleteSaleButton: React.FC<{ saleVehicleId: string; vehicleLabel: string; onDeleted: () => void }> = ({ saleVehicleId, vehicleLabel, onDeleted }) => {
-    const { currentUser } = useApp();
+    const { currentUser, setConfirmation } = useApp();
     const { setSaleVehicles } = useData();
     const canDelete = Boolean(
         currentUser?.isSuperAdmin ||
@@ -920,16 +920,24 @@ const SuperAdminDeleteSaleButton: React.FC<{ saleVehicleId: string; vehicleLabel
     );
     if (!canDelete) return <div />;
 
-    const handleDelete = async () => {
-        if (!window.confirm(`Remove "${vehicleLabel || 'this vehicle'}" from Sales Stock?`)) return;
-        try {
-            await deleteDocument('brooks_saleVehicles', saleVehicleId);
-            setSaleVehicles(prev => prev.filter(sv => sv.id !== saleVehicleId));
-            toast.info(`Removed ${vehicleLabel || 'vehicle'} from Sales Stock`);
-            onDeleted();
-        } catch {
-            toast.error('Failed to remove vehicle from Sales Stock');
-        }
+    const handleDelete = () => {
+        setConfirmation({
+            isOpen: true,
+            title: 'Remove Sales Stock Vehicle',
+            message: `Remove "${vehicleLabel || 'this vehicle'}" from Sales Stock?`,
+            type: 'warning',
+            confirmText: 'Remove Vehicle',
+            onConfirm: async () => {
+                try {
+                    await deleteDocument('brooks_saleVehicles', saleVehicleId);
+                    setSaleVehicles(prev => prev.filter(sv => sv.id !== saleVehicleId));
+                    toast.info(`Removed ${vehicleLabel || 'vehicle'} from Sales Stock`);
+                    onDeleted();
+                } catch {
+                    toast.error('Failed to remove vehicle from Sales Stock');
+                }
+            },
+        });
     };
 
     return (

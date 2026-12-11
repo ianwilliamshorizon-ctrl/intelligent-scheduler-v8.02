@@ -4,14 +4,23 @@ import { storage } from '../config/firebaseConfig';
 import { getItem, setItem } from '../db';
 import { SaleVehicle, SalesCatalogModel, Vehicle } from '../../types';
 
-const CATALOG_STORAGE_KEY = 'brooks_sales_catalog';
+const CATALOG_STORAGE_KEY = 'sales_model_catalog';
 
 export const getSalesCatalog = async (): Promise<SalesCatalogModel[]> => {
     try {
+        const localRaw = localStorage.getItem(CATALOG_STORAGE_KEY);
+        if (localRaw) {
+            const parsed = JSON.parse(localRaw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                return parsed.sort((a, b) => `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`));
+            }
+        }
         const items = await getItem<SalesCatalogModel[]>(CATALOG_STORAGE_KEY);
-        return (Array.isArray(items) ? items : []).sort((a, b) =>
-            `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`)
-        );
+        if (Array.isArray(items) && items.length > 0) {
+            try { localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(items)); } catch {}
+            return items.sort((a, b) => `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`));
+        }
+        return [];
     } catch {
         return [];
     }
@@ -25,6 +34,7 @@ export const upsertSalesCatalogModel = async (
     const next = idx >= 0
         ? existing.map(m => (m.id === model.id ? model : m))
         : [model, ...existing];
+    try { localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(next)); } catch {}
     await setItem(CATALOG_STORAGE_KEY, next);
     return next.sort((a, b) => `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`));
 };
@@ -34,6 +44,7 @@ export const deleteSalesCatalogModel = async (
 ): Promise<SalesCatalogModel[]> => {
     const existing = await getSalesCatalog();
     const next = existing.filter(m => m.id !== id);
+    try { localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(next)); } catch {}
     await setItem(CATALOG_STORAGE_KEY, next);
     return next;
 };
@@ -325,6 +336,7 @@ export const importNorton2026Catalog = async (entityId?: string): Promise<SalesC
     const next = Array.from(mergedMap.values()).sort((a, b) =>
         `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`)
     );
+    try { localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(next)); } catch {}
     await setItem(CATALOG_STORAGE_KEY, next);
     return next;
 };
@@ -505,6 +517,7 @@ export const importSalesCatalogFromCsv = async (
     const next = Array.from(existingById.values()).sort((a, b) =>
         `${a.make} ${a.model}`.localeCompare(`${b.make} ${b.model}`)
     );
+    try { localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(next)); } catch {}
     await setItem(CATALOG_STORAGE_KEY, next);
     return { catalog: next, importedModels: grouped.size, importedVariants };
 };

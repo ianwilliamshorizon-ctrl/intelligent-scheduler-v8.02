@@ -32,7 +32,7 @@ interface SalesViewProps {
 
 const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', onManageSaleVehicle, onAddSaleVehicle, onGenerateReport, onAddProspect, onEditProspect, onViewCustomer, onPrintProspects }) => {
     const { saleVehicles, setSaleVehicles, vehicles, customers, prospects, setProspects, invoices, taxRates, businessEntities = [] } = useData();
-    const { selectedEntityId, currentUser } = useApp();
+    const { selectedEntityId, currentUser, setConfirmation } = useApp();
     const canDeleteSalesStock = Boolean(
         currentUser?.isSuperAdmin ||
         currentUser?.role === 'Super Admin' ||
@@ -296,18 +296,26 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
             }
         };
 
-        const handleDeleteSaleVehicle = async (e: React.MouseEvent) => {
+        const handleDeleteSaleVehicle = (e: React.MouseEvent) => {
             e.stopPropagation();
             if (!canDeleteSalesStock) return;
             const regLabel = vehicle.registration || vehicle.vin || 'Unregistered';
-            if (!window.confirm(`Remove "${vehicle.make} ${vehicle.model}" (${regLabel}) from Sales Stock?`)) return;
-            try {
-                await deleteDocument('brooks_saleVehicles', saleVehicle.id);
-                setSaleVehicles(prev => prev.filter(sv => sv.id !== saleVehicle.id));
-                toast.info(`Removed ${vehicle.make} ${vehicle.model} from Sales Stock`);
-            } catch {
-                toast.error('Failed to remove vehicle from Sales Stock');
-            }
+            setConfirmation({
+                isOpen: true,
+                title: 'Remove Sales Stock Vehicle',
+                message: `Remove "${vehicle.make} ${vehicle.model}" (${regLabel}) from Sales Stock?`,
+                type: 'warning',
+                confirmText: 'Remove Vehicle',
+                onConfirm: async () => {
+                    try {
+                        await deleteDocument('brooks_saleVehicles', saleVehicle.id);
+                        setSaleVehicles(prev => prev.filter(sv => sv.id !== saleVehicle.id));
+                        toast.info(`Removed ${vehicle.make} ${vehicle.model} from Sales Stock`);
+                    } catch {
+                        toast.error('Failed to remove vehicle from Sales Stock');
+                    }
+                },
+            });
         };
 
         return (
