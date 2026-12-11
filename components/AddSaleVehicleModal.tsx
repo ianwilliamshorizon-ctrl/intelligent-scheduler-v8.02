@@ -436,66 +436,50 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                 
                 <div className="px-6 pb-6 flex-grow overflow-y-auto">
                     {step === 'lookup' && (
-                        <div className="flex flex-col items-center justify-center h-full text-center">
-                            <label htmlFor="reg-lookup" className="text-lg font-semibold text-gray-700 mb-2">Enter Vehicle Registration</label>
-                            <div className="relative w-full max-w-sm">
-                                <input
-                                    id="reg-lookup"
-                                    type="text"
-                                    value={registration}
-                                    onChange={(e) => { setRegistration(e.target.value); setError(''); }}
-                                    onKeyDown={e => e.key === 'Enter' && handleLookup()}
-                                    className="w-full p-3 text-center text-xl font-mono tracking-widest uppercase border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
-                                    placeholder="e.g., REG123"
-                                />
-                                {error && <p className="text-red-600 text-sm mt-2">{error}</p>}
-                            </div>
-                            <button onClick={handleLookup} className="mt-4 flex items-center justify-center py-3 px-6 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition cursor-pointer">
-                                <Search size={20} className="mr-2"/> Find Vehicle
-                            </button>
-
-                            <div className="mt-6 pt-5 border-t border-gray-200 w-full max-w-md space-y-2">
-                                <p className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                                    Brand New / Unregistered Stock (No Reg Plate Yet)?
-                                </p>
-                                <div className="flex flex-wrap items-center justify-center gap-2">
-                                    {defaultIsMoto ? (
-                                        <button
-                                            type="button"
-                                            onClick={() => handleStartUnregistered('motorcycle')}
-                                            className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold rounded-lg text-xs transition cursor-pointer"
-                                        >
-                                            <Bike size={16} />
-                                            <span>New Unregistered Motorcycle</span>
-                                        </button>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            onClick={() => handleStartUnregistered('car')}
-                                            className="inline-flex items-center gap-1.5 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold rounded-lg text-xs transition cursor-pointer"
-                                        >
-                                            <PlusCircle size={16} />
-                                            <span>New Unregistered Car</span>
-                                        </button>
-                                    )}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 py-2">
+                            {/* Left: Existing / Registered Vehicle Lookup */}
+                            <div className="flex flex-col items-center justify-center text-center p-5 bg-slate-50 border border-slate-200 rounded-2xl">
+                                <label htmlFor="reg-lookup" className="text-base font-bold text-gray-800 mb-1">Registered / Used Vehicle</label>
+                                <p className="text-xs text-slate-500 mb-4">Look up an existing reg plate or add a registered SOR/stock vehicle</p>
+                                <div className="relative w-full max-w-xs">
+                                    <input
+                                        id="reg-lookup"
+                                        type="text"
+                                        value={registration}
+                                        onChange={(e) => { setRegistration(e.target.value); setError(''); }}
+                                        onKeyDown={e => e.key === 'Enter' && handleLookup()}
+                                        className="w-full p-3 text-center text-xl font-mono tracking-widest uppercase border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white"
+                                        placeholder="e.g., REG123"
+                                    />
+                                    {error && <p className="text-red-600 text-sm mt-2">{error}</p>}
                                 </div>
+                                <button onClick={handleLookup} className="mt-4 flex items-center justify-center py-2.5 px-5 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition cursor-pointer text-sm">
+                                    <Search size={18} className="mr-2"/> Find Vehicle
+                                </button>
+                            </div>
 
-                                <div className="mt-4 pt-4 border-t border-dashed border-gray-200 text-left bg-indigo-50/50 p-3.5 rounded-xl space-y-2.5">
+                            {/* Right: New Unregistered Stock (Catalogue or Manual) */}
+                            <div className="flex flex-col justify-between p-5 bg-indigo-50/60 border border-indigo-200 rounded-2xl space-y-3">
+                                <div className="space-y-2.5">
                                     <div className="flex items-center justify-between gap-2">
-                                        <div className="text-xs font-black uppercase text-indigo-900 flex items-center gap-1.5">
-                                            <Layers size={14} className="text-indigo-600" />
-                                            <span>Or Pick from Sales Model Catalogue</span>
+                                        <div>
+                                            <div className="text-sm font-black text-indigo-950 flex items-center gap-1.5">
+                                                <Layers size={16} className="text-indigo-600" />
+                                                <span>New Unregistered Stock (Catalogue)</span>
+                                            </div>
+                                            <p className="text-[11px] text-indigo-700">Select a model &amp; colour to auto-fill prices, photo &amp; entity ownership</p>
                                         </div>
                                         {catalog.length === 0 && (
                                             <button
                                                 type="button"
                                                 onClick={handleLoadNortonRange}
-                                                className="text-[11px] font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-lg cursor-pointer"
+                                                className="text-[11px] font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-lg cursor-pointer shrink-0"
                                             >
-                                                Load Norton 2026 Range
+                                                Load Norton 2026
                                             </button>
                                         )}
                                     </div>
+
                                     {catalog.length > 0 ? (
                                         <>
                                             <select
@@ -505,7 +489,7 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                                                     const m = catalog.find(x => x.id === e.target.value);
                                                     setSelectedVariantId(m?.colourVariants[0]?.id || '');
                                                 }}
-                                                className="w-full p-2 border rounded-lg bg-white text-xs font-bold"
+                                                className="w-full p-2.5 border rounded-lg bg-white text-xs font-bold"
                                             >
                                                 <option value="">-- Select Model &amp; Price --</option>
                                                 {catalog
@@ -558,15 +542,38 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
                                                 type="button"
                                                 disabled={!selectedCatalogId}
                                                 onClick={handleStartFromCatalog}
-                                                className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white rounded-lg text-xs font-bold cursor-pointer"
+                                                className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white rounded-lg text-xs font-bold cursor-pointer shadow-xs"
                                             >
-                                                Populate New Stock from Catalogue
+                                                Populate New Unregistered Stock from Catalogue
                                             </button>
                                         </>
                                     ) : (
-                                        <p className="text-xs text-slate-600">
-                                            No models loaded yet — click <strong>Load Norton 2026 Range</strong> above or add models in <strong>Model Catalogue</strong>.
+                                        <p className="text-xs text-slate-600 bg-white/70 p-3 rounded-lg border border-indigo-100">
+                                            No models loaded yet — click <strong>Load Norton 2026</strong> above or add models in <strong>Model Catalogue</strong>.
                                         </p>
+                                    )}
+                                </div>
+
+                                <div className="pt-3 border-t border-indigo-200/80 flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-semibold text-slate-600">Not in catalogue?</span>
+                                    {defaultIsMoto ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleStartUnregistered('motorcycle')}
+                                            className="inline-flex items-center gap-1.5 py-1.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold rounded-lg text-xs transition cursor-pointer"
+                                        >
+                                            <Bike size={14} />
+                                            <span>Manual Unregistered Bike</span>
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleStartUnregistered('car')}
+                                            className="inline-flex items-center gap-1.5 py-1.5 px-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold rounded-lg text-xs transition cursor-pointer"
+                                        >
+                                            <PlusCircle size={14} />
+                                            <span>Manual Unregistered Car</span>
+                                        </button>
                                     )}
                                 </div>
                             </div>
