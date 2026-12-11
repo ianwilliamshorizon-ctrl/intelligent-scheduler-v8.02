@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { toast } from 'react-toastify';
 import { X, Camera, ImagePlus, CheckCircle2, Key, Gauge, Trash2, Loader2 } from 'lucide-react';
 import { Job, Vehicle, Customer, CheckInPhoto } from '../../types';
 import { saveImage } from '../../utils/imageStore';
@@ -114,7 +115,7 @@ export const MobileCheckInModal: React.FC<MobileCheckInModalProps> = ({
             onClose();
         } catch (err) {
             console.error('[MobileCheckInModal] Failed to save check-in:', err);
-            alert('Failed to save check-in photos. Please try again.');
+            toast.error('Failed to save check-in photos. Please try again.');
         } finally {
             setIsSaving(false);
         }

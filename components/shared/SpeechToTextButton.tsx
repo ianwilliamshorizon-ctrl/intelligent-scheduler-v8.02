@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback } from 'react';
+import { toast } from 'react-toastify';
 import { Mic, MicOff, Loader2 } from 'lucide-react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../../core/services/firebaseServices';
@@ -74,7 +75,7 @@ const SpeechToTextButton: React.FC<SpeechToTextButtonProps> = ({ onTranscript, c
             setIsListening(true);
         } catch (err) {
             console.error('Failed to get user media', err);
-            alert('Microphone access is required for voice-to-text.');
+            toast.error('Microphone access is required for voice-to-text.');
         }
     };
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'react-toastify';
 import { X, Pause } from 'lucide-react';
 
 interface PauseReasonModalProps {
@@ -15,7 +16,7 @@ const PauseReasonModal: React.FC<PauseReasonModalProps> = ({ isOpen, onClose, on
         if (reason.trim()) {
             onConfirm(reason);
         } else {
-            alert('Please provide a reason for pausing the job.');
+            toast.error('Please provide a reason for pausing the job.');
         }
     };
 

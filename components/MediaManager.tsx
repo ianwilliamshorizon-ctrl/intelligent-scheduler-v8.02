@@ -1,4 +1,5 @@
 import React, { useRef, useEffect } from 'react';
+import { toast } from 'react-toastify';
 import { SaleVehicle, SaleMediaItem } from '../types';
 import { Upload, Trash2, FileText, Camera, Download } from 'lucide-react';
 import { saveImage, getImage } from '../utils/imageStore';
@@ -35,7 +36,7 @@ const MediaManager: React.FC<MediaManagerProps> = ({ media, onUpdate }) => {
                 onUpdate(updatedMedia);
             } catch (error) {
                 console.error("Error saving media:", error);
-                alert("Could not save one or more files.");
+                toast.error("Could not save one or more files.");
             }
         }
         if (event.target) event.target.value = '';
@@ -60,7 +61,7 @@ const MediaManager: React.FC<MediaManagerProps> = ({ media, onUpdate }) => {
             // If it's a blob URL we created, we should ideally revoke it later, 
             // but for a one-off download it's usually fine.
         } else {
-            alert('Could not retrieve file data.');
+            toast.error('Could not retrieve file data.');
         }
     };
 

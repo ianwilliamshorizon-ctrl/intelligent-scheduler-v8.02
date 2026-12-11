@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { toast } from 'react-toastify';
 import { RentalVehicle, Vehicle, BusinessEntity } from '../types';
 import FormModal from './FormModal';
 import SearchableSelect from './SearchableSelect';
@@ -81,7 +82,7 @@ const RentalVehicleFormModal: React.FC<RentalVehicleFormModalProps> = ({ isOpen,
         const file = e.target.files?.[0];
         if (file) {
             if(file.type !== 'image/jpeg' && file.type !== 'image/png') {
-                alert('Please upload a JPG or PNG file.');
+                toast.error('Please upload a JPG or PNG file.');
                 return;
             }
             const reader = new FileReader();
@@ -93,7 +94,7 @@ const RentalVehicleFormModal: React.FC<RentalVehicleFormModalProps> = ({ isOpen,
                     setFormData(prev => ({ ...prev, damageCheckImageId: imageId, tempImageUrl: dataUrl }));
                 } catch (err) {
                     console.error("Failed to save rental diagram image.", err);
-                    alert("Could not save diagram image.");
+                    toast.error("Could not save diagram image.");
                 }
             };
             reader.readAsDataURL(file);

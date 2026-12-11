@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'react-toastify';
 import { Engineer } from '../types';
 import { UserCog, X, Clock } from 'lucide-react';
 
@@ -36,7 +37,7 @@ const AssignEngineerModal: React.FC<AssignEngineerModalProps> = ({ isOpen, engin
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (!selectedEngineerId) {
-            alert("Please select an engineer.");
+            toast.error("Please select an engineer.");
             return;
         }
         onAssign(selectedEngineerId, selectedStartSegmentIndex);

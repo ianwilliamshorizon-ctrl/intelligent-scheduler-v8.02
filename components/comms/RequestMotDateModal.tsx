@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { toast } from 'react-toastify';
 import { Vehicle, Customer, Inquiry } from '../../types';
 import FormModal from '../FormModal';
 import { Calendar, CheckCircle2, Car, Clock, ShieldCheck } from 'lucide-react';
@@ -37,7 +38,7 @@ const RequestMotDateModal: React.FC<RequestMotDateModalProps> = ({
 
     const handleSubmit = async () => {
         if (!requestedDate) {
-            alert('Please select a preferred MOT date.');
+            toast.error('Please select a preferred MOT date.');
             return;
         }
 
@@ -89,7 +90,7 @@ const RequestMotDateModal: React.FC<RequestMotDateModalProps> = ({
             });
         } catch (err) {
             console.error('Failed to submit MOT booking request:', err);
-            alert('Failed to submit booking request. Please try again.');
+            toast.error('Failed to submit booking request. Please try again.');
         } finally {
             setIsSubmitting(false);
         }

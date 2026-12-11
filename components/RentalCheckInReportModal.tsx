@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { toast } from 'react-toastify';
 import ReactDOM from 'react-dom/client';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -176,7 +177,7 @@ const RentalCheckInReportModal: React.FC<RentalCheckInReportModalProps> = ({ isO
             pdf.save(`Return_Report_${booking.id}.pdf`);
         } catch (error) {
             console.error("Error generating PDF:", error);
-            alert("Failed to generate PDF. Please try again.");
+            toast.error("Failed to generate PDF. Please try again.");
         } finally {
             root.unmount();
             document.body.removeChild(printMountPoint);

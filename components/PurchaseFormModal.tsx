@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { toast } from 'react-toastify';
 import { Purchase, Supplier, Job, Vehicle, TaxRate, BusinessEntity } from '../types';
 import { formatDate } from '../core/utils/dateUtils';
 import { X, Save } from 'lucide-react';
@@ -106,7 +107,7 @@ const PurchaseFormModal = ({
     }, [formData.purchasePrice, formData.markupPercent]);
 
     const handleSave = () => {
-        if (!formData.name || (formData.purchasePrice || 0) <= 0) return alert('Item name and a valid purchase price are required.');
+        if (!formData.name || (formData.purchasePrice || 0) <= 0) { toast.error('Item name and a valid purchase price are required.'); return; }
 
         let entityId = formData.entityId;
         if (!entityId) {
@@ -118,7 +119,7 @@ const PurchaseFormModal = ({
             }
         }
 
-        if (!entityId) return alert("Could not determine business entity. Please select a specific entity or assign to a job.");
+        if (!entityId) { toast.error("Could not determine business entity. Please select a specific entity or assign to a job."); return; }
 
         const entity = (businessEntities || []).find(e => e.id === entityId);
         const entityShortCode = entity?.shortCode || 'UNK';

@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { toast } from 'react-toastify';
 import { Vehicle, VehicleImage } from '../types';
 import { Upload, Trash2, CheckSquare } from 'lucide-react';
 import { saveImage } from '../utils/imageStore';
@@ -42,7 +43,7 @@ const VehicleImageManager: React.FC<VehicleImageManagerProps> = ({ vehicle, onUp
                 onUpdateVehicle({ ...vehicle, images: updatedImages });
             }).catch(error => {
                 console.error("Error saving one or more images:", error);
-                alert("Could not save one or more images.");
+                toast.error("Could not save one or more images.");
             });
         }
         if (event.target) event.target.value = '';

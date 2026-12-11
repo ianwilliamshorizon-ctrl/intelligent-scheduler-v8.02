@@ -370,11 +370,11 @@ export const importSalesCatalogFromCsv = async (
     csvText: string,
     entityId?: string
 ): Promise<{ catalog: SalesCatalogModel[]; importedModels: number; importedVariants: number }> => {
-    const parsed = Papa.parse<Record<string, string>>(csvText, {
+    const parsed = Papa.parse(csvText, {
         header: true,
         skipEmptyLines: true,
-        transformHeader: h => h.trim(),
-    });
+        transformHeader: (h: string) => h.trim(),
+    }) as { data: Record<string, string>[] };
 
     const rows = parsed.data || [];
     if (rows.length === 0) {

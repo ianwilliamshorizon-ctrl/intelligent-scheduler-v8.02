@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { toast } from 'react-toastify';
 import { Job, CheckInPhoto, ServicePackage, TaxRate, Vehicle } from '../types';
 import {
     X,
@@ -147,7 +148,7 @@ const CheckInModal: React.FC<CheckInModalProps> = ({
                     finalPhotos.push({ id: photo.id, notes: photo.notes, type: photo.type });
                 } catch (error) {
                     console.error("Could not save check-in media:", error);
-                    alert(`Failed to save one of the media items (${photo.id}). Please try again.`);
+                    toast.error(`Failed to save one of the media items (${photo.id}). Please try again.`);
                     return; // Abort save if any image fails
                 }
             } else { // This is an existing photo
@@ -207,7 +208,7 @@ const CheckInModal: React.FC<CheckInModalProps> = ({
             onClose();
         } catch (err) {
             console.error("[CheckIn] Save error:", err);
-            alert("Failed to update job status. Please check your connection.");
+            toast.error("Failed to update job status. Please check your connection.");
         }
     };
 

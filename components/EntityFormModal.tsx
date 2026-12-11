@@ -127,7 +127,7 @@ const EntityFormModal: React.FC<EntityFormModalProps> = ({ isOpen, onClose, onSa
                 setFormData(prev => ({ ...prev, logoImageId: imageId, tempLogoUrl: previewUrl }));
             } catch (err) {
                 console.error("Failed to save logo", err);
-                alert("Could not save logo image.");
+                toast.error("Could not save logo image.");
             }
         }
     };

@@ -4,6 +4,7 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { SaleVehicle, Vehicle, BusinessEntity, Prospect, TestRideBooking } from '../types';
 import { X, Download, Loader2, Printer, FileSpreadsheet, BarChart3, Clock, Users, TrendingUp, ShieldCheck, Repeat } from 'lucide-react';
+import { toast } from 'react-toastify';
 import { formatCurrency } from '../utils/formatUtils';
 import { formatDate } from '../core/utils/dateUtils';
 import { getTestRideBookings } from '../core/services/testRideService';
@@ -353,7 +354,7 @@ const SalesSummaryReportModal: React.FC<SalesSummaryReportModalProps> = ({ isOpe
             pdf.save(`${activeReport}_report_${formatDate(new Date())}.pdf`);
         } catch (err) {
             console.error('Error generating PDF:', err);
-            alert('Failed to generate PDF. Please try again.');
+            toast.error('Failed to generate PDF. Please try again.');
         } finally {
             document.body.removeChild(printMountPoint);
             setIsGeneratingPdf(false);

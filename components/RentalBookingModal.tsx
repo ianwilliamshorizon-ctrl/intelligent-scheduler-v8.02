@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { toast } from 'react-toastify';
 import { RentalBooking, Vehicle, RentalVehicle, Customer, Job, BusinessEntity } from '../types';
 import FormModal from './FormModal';
 import SearchableSelect from './SearchableSelect';
@@ -75,7 +76,7 @@ const RentalBookingModal: React.FC<RentalBookingModalProps> = ({
 
     const handleSave = () => {
         if (!formData.rentalVehicleId || !formData.customerId || !formData.startDate || !formData.endDate) {
-            alert('Vehicle, Customer, Start Date, and End Date are required.');
+            toast.error('Vehicle, Customer, Start Date, and End Date are required.');
             return;
         }
 

@@ -1,5 +1,6 @@
 
 import React, { useRef, useCallback } from 'react';
+import { toast } from 'react-toastify';
 import { DraggedSegmentData, Job, JobSegment, Lift, BusinessEntity, Estimate, EstimateLineItem, PurchaseOrder, Part, Vehicle, User } from '../../../types';
 import { calculateJobStatus } from '../../../core/utils/jobUtils';
 import { getNextValidWorkingDate, dateStringToDate, formatDate } from '../../../core/utils/dateUtils';
@@ -139,7 +140,7 @@ export const useDispatchDragDrop = ({
 
             if (segmentsForThisDay > 0) {
                 if (loopCount === 1 && checkCollisionOnDate(currentBookingDate, liftId, safeStartIndex, segmentsForThisDay, segmentId)) {
-                    alert("Collision detected on start day. Please choose a clear time slot.");
+                    toast.error("Collision detected on start day. Please choose a clear time slot.");
                     return; 
                 }
 
@@ -167,7 +168,7 @@ export const useDispatchDragDrop = ({
         }
 
         if (remainingSegmentsToBook > 0) {
-            alert("Could not schedule full duration within a reasonable timeframe (30 days).");
+            toast.error("Could not schedule full duration within a reasonable timeframe (30 days).");
             return;
         }
         

@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { toast } from 'react-toastify';
 import { TaxRate } from '../types';
 import FormModal from './FormModal';
 
@@ -28,7 +29,7 @@ const TaxCodeFormModal: React.FC<TaxCodeFormModalProps> = ({ isOpen, onClose, on
 
     const handleSave = () => {
         if (!formData.code || !formData.name) {
-            alert('Code and Name are required.');
+            toast.error('Code and Name are required.');
             return;
         }
         onSave({ id: formData.id || `tax_${formData.code.replace(/\s/g, '')}_${Date.now()}`, ...formData } as TaxRate);

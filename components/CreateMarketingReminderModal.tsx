@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { toast } from 'react-toastify';
 import {
     Send, Sparkles, Calendar, Image as ImageIcon, Upload, Trash2,
     Loader2, Check, Eye, Palette, Lightbulb, Plus, X
@@ -278,7 +279,7 @@ Return ONLY valid JSON (no markdown fences) as an array of 3 objects with these 
     const handleCreate = () => {
         const finalName = (eventName || headline).trim();
         if (!finalName || !eventDate) {
-            alert('Campaign / Event Name and Date are required.');
+            toast.error('Campaign / Event Name and Date are required.');
             return;
         }
         if (mode === 'studio') {

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'react-toastify';
 import { X, Save, Shield, Key } from 'lucide-react';
 import { Role, UserRole, ViewType, ManagedDataPermissions } from '../types';
 
@@ -111,15 +112,15 @@ const RoleFormModal: React.FC<RoleFormModalProps> = ({ isOpen, onClose, onSave, 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (!formData.name) {
-            alert('Role Name is required.');
+            toast.error('Role Name is required.');
             return;
         }
         if (!formData.baseRole) {
-            alert('Base Role is required for the system to assign the correct dashboard and core permissions.');
+            toast.error('Base Role is required for the system to assign the correct dashboard and core permissions.');
             return;
         }
         if (!isCurrentUserSuperAdmin && (formData.name.trim().toLowerCase() === 'super admin' || formData.managedDataPermissions?.isSuperAdmin)) {
-            alert('Only a Super Admin can create or grant Super Admin privileges.');
+            toast.error('Only a Super Admin can create or grant Super Admin privileges.');
             return;
         }
         onSave(formData);

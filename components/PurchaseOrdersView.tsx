@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
+import { toast } from 'react-toastify';
 // FIX: Add missing imports for PDF generation
 import ReactDOM from 'react-dom/client';
 import jsPDF from 'jspdf';
@@ -189,7 +190,7 @@ const PurchaseOrdersView = ({ purchaseOrders, suppliers, onOpenPurchaseOrderModa
             pdf.save(`Purchase_Orders_${formatDate(new Date())}.pdf`);
         } catch(error) {
             console.error("Error generating PDF:", error);
-            alert("Failed to generate PDF.");
+            toast.error("Failed to generate PDF.");
         } finally {
             root.unmount();
             document.body.removeChild(printMountPoint);
@@ -232,7 +233,7 @@ const PurchaseOrdersView = ({ purchaseOrders, suppliers, onOpenPurchaseOrderModa
             pdf.save(`Purchase_Orders_Details_${formatDate(new Date())}.pdf`);
         } catch(error) {
             console.error("Error generating PDF with details:", error);
-            alert("Failed to generate detailed PDF.");
+            toast.error("Failed to generate detailed PDF.");
         } finally {
             root.unmount();
             document.body.removeChild(printMountPoint);

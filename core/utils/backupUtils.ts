@@ -1,4 +1,5 @@
 import { formatDate } from './dateUtils';
+import { toast } from 'react-toastify';
 import { clearStore } from '../db';
 
 export const createBackup = (dataToBackup: any) => {
@@ -25,7 +26,7 @@ export const downloadBackup = (backupData: any) => {
 
 export const exportToCsv = (filename: string, rows: object[], headers?: string[]) => {
     if (!rows || !rows.length) {
-        alert("No data to export.");
+        toast.error("No data to export.");
         return;
     }
     const separator = ',';
@@ -74,6 +75,6 @@ export const performFactoryReset = async () => {
         window.location.reload();
     } catch (error) {
         console.error("Factory Reset Failed:", error);
-        alert("Factory reset failed. Please check console.");
+        toast.error("Factory reset failed. Please check console.");
     }
 };

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { SaleVehicle, Vehicle, SaleVersion, Customer, SalesCatalogModel } from '../types';
 import { X, Save, Car, Bike, Tag, DollarSign, Repeat, KeyRound, Search, ArrowLeft, PlusCircle, Layers } from 'lucide-react';
+import { toast } from 'react-toastify';
 import AddNewVehicleForm from './AddNewVehicleForm';
 import { useAuditLogger } from '../core/hooks/useAuditLogger';
 import { useData } from '../core/state/DataContext';
@@ -226,7 +227,7 @@ const AddSaleVehicleModal: React.FC<AddSaleVehicleModalProps> = ({
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (!vehicle || !listPrice) {
-            alert('A vehicle must be selected and a list price entered.');
+            toast.error('A vehicle must be selected and a list price entered.');
             return;
         }
 

@@ -33,7 +33,11 @@ interface SalesViewProps {
 const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', onManageSaleVehicle, onAddSaleVehicle, onGenerateReport, onAddProspect, onEditProspect, onViewCustomer, onPrintProspects }) => {
     const { saleVehicles, setSaleVehicles, vehicles, customers, prospects, setProspects, invoices, taxRates, businessEntities = [] } = useData();
     const { selectedEntityId, currentUser } = useApp();
-    const isSuperAdmin = Boolean(currentUser?.isSuperAdmin || currentUser?.role === 'Super Admin');
+    const canDeleteSalesStock = Boolean(
+        currentUser?.isSuperAdmin ||
+        currentUser?.role === 'Super Admin' ||
+        currentUser?.role === 'Admin'
+    );
     const [activeTab, setActiveTab] = useState<'crm' | 'testRides' | 'forSale' | 'prospects'>('crm');
     const [searchTerm, setSearchTerm] = useState('');
     const [salesEntityFilter, setSalesEntityFilter] = useState<string>(selectedEntityId || 'all');
@@ -294,7 +298,7 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
 
         const handleDeleteSaleVehicle = async (e: React.MouseEvent) => {
             e.stopPropagation();
-            if (!isSuperAdmin) return;
+            if (!canDeleteSalesStock) return;
             const regLabel = vehicle.registration || vehicle.vin || 'Unregistered';
             if (!window.confirm(`Remove "${vehicle.make} ${vehicle.model}" (${regLabel}) from Sales Stock?`)) return;
             try {
@@ -314,12 +318,12 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
             >
                 {/* Hero Image Banner + Front-of-Card Upload */}
                 <div className="relative h-48 w-full bg-gradient-to-b from-slate-50 to-slate-100 flex items-center justify-center overflow-hidden border-b border-slate-200">
-                    {isSuperAdmin && (
+                    {canDeleteSalesStock && (
                         <button
                             type="button"
                             onClick={handleDeleteSaleVehicle}
                             className="absolute top-2 right-2 z-10 p-1.5 rounded-lg bg-white/90 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 shadow-xs transition cursor-pointer"
-                            title="Super Admin: Remove stock record"
+                            title="Admin / Super Admin: Remove stock record"
                         >
                             <Trash2 size={14} />
                         </button>

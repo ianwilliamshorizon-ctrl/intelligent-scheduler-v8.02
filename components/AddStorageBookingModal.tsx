@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'react-toastify';
 import { StorageBooking, Vehicle, Customer } from '../types';
 import { X, Save, Car, User, Calendar, DollarSign, KeyRound, Search, ArrowLeft } from 'lucide-react';
 import { formatDate } from '../core/utils/dateUtils';
@@ -82,7 +83,7 @@ const AddStorageBookingModal: React.FC<AddStorageBookingModalProps> = ({ isOpen,
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (!selectedVehicle) {
-            alert('A vehicle must be selected.');
+            toast.error('A vehicle must be selected.');
             return;
         }
 

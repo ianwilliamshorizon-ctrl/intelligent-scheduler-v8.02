@@ -1046,7 +1046,7 @@ const EstimateFormModal: React.FC<EstimateFormModalProps> = ({
     };
 
     const handleSave = () => {
-        if (!formData.customerId || !formData.entityId) return alert('Customer and Business Entity are required.');
+        if (!formData.customerId || !formData.entityId) { toast.error('Customer and Business Entity are required.'); return; }
         const entity = businessEntities.find(e => e.id === formData.entityId);
         const entityShortCode = entity?.shortCode || 'UNK';
         let finalLineItems = [...(formData.lineItems || [])];

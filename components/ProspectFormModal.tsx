@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'react-toastify';
 import { Prospect, SaleVehicle, Vehicle, Customer, SalesPipelineStage, ProspectActivityType, ProspectActivityEntry } from '../types';
 import { X, Save, User, Link as LinkIcon, UserPlus, UserCheck, TrendingUp, Sparkles, Bot, Loader2, Repeat, Volume2, VolumeX, Calendar, Flame, MessageSquarePlus, ArrowRightLeft } from 'lucide-react';
 import { useApp } from '../core/state/AppContext';
@@ -133,7 +134,7 @@ const ProspectFormModal: React.FC<ProspectFormModalProps> = ({ isOpen, onClose, 
 
     const handleSave = () => {
         if (!formData.name || !formData.phone) {
-            alert('Prospect name and phone number are required.');
+            toast.error('Prospect name and phone number are required.');
             return;
         }
 

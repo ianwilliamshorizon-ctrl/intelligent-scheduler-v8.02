@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { toast } from 'react-toastify';
 import { Vehicle, Customer, Job, Estimate, MotTest } from '../types';
 import FormModal from './FormModal';
 import { formatTitleCase } from '../core/utils/formatUtils';
@@ -275,7 +276,7 @@ const VehicleFormModal: React.FC<VehicleFormModalProps> = ({
 
     const handleSave = () => {
         if (!formData.customerId || !formData.registration || !formData.make || !formData.model) {
-            alert('Required fields: Customer, Registration, Make, and Model.');
+            toast.error('Required fields: Customer, Registration, Make, and Model.');
             return;
         }
 

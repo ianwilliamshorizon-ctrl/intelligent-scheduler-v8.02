@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'react-toastify';
 import { InspectionDiagram } from '../types';
 import FormModal from './FormModal';
 import { saveImage, getImage } from '../utils/imageStore';
@@ -46,7 +47,7 @@ const InspectionDiagramFormModal: React.FC<InspectionDiagramFormModalProps> = ({
                     setPreviewUrl(dataUrl);
                 } catch (error) {
                     console.error("Failed to save image", error);
-                    alert("Failed to save image to database");
+                    toast.error("Failed to save image to database");
                 }
             };
             reader.readAsDataURL(file);
@@ -55,7 +56,7 @@ const InspectionDiagramFormModal: React.FC<InspectionDiagramFormModalProps> = ({
 
     const handleSave = () => {
         if (!make || !model || !imageId) {
-            alert('Please provide Make, Model and an Image.');
+            toast.error('Please provide Make, Model and an Image.');
             return;
         }
         onSave({

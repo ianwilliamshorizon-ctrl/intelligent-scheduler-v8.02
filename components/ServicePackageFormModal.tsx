@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { toast } from 'react-toastify';
 import { ServicePackage, EstimateLineItem, TaxRate, BusinessEntity, Part, Supplier } from '../types';
 import { PlusCircle, Trash2, Filter, RefreshCw } from 'lucide-react';
 import { formatCurrency } from '../core/utils/formatUtils';
@@ -147,7 +148,7 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
     const handleSave = () => {
         const { id, name, description, entityId, costItems, applicableMake, applicableModel, applicableVariant, applicableEngineSize, totalPrice, taxCodeId: defaultTaxCodeId } = formData;
 
-        if (!name) return alert('Package name is required.');
+        if (!name) { toast.error('Package name is required.'); return; }
 
         const finalCostItems = costItems || [];
         const isMixedVat = new Set(finalCostItems.map(i => i.taxCodeId)).size > 1;
@@ -215,7 +216,7 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
 
     const handleSaveNewPart = async (newPart: Part) => {
         if (!saveRecord) {
-            alert("Error: Save function not available.");
+            toast.error("Error: Save function not available.");
             return;
         }
         try {
@@ -227,7 +228,7 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
             }
         } catch (error) {
             console.error("Failed to save new part:", error);
-            alert("An error occurred while saving the part. See console for details.");
+            toast.error("An error occurred while saving the part. See console for details.");
         } finally {
             setIsPartModalOpen(false);
             setNewPartDraft(null);

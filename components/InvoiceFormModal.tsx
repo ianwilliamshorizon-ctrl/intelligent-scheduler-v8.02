@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { toast } from 'react-toastify';
 import { Invoice, Customer, Vehicle, BusinessEntity, TaxRate, ServicePackage, Part, EstimateLineItem as InvoiceLineItem, Job, DiscountCode } from '../types';
 import { Save, PlusCircle, Gauge, Info, FileText, ChevronUp, ChevronDown, Trash2, X, TrendingUp, Plus, Tag, Package } from 'lucide-react';
 import { formatDate, addDays } from '../core/utils/dateUtils';
@@ -486,7 +487,7 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     }, [formData.lineItems, taxRatesMap, standardTaxRateId, calculateDiscountAmount]);
 
     const handleSave = () => {
-        if (!formData.customerId || !formData.entityId) return alert('Customer and Business Entity are required.');
+        if (!formData.customerId || !formData.entityId) { toast.error('Customer and Business Entity are required.'); return; }
         const entity = (businessEntities || []).find(e => e.id === formData.entityId);
         const entityShortCode = entity?.shortCode || 'UNK';
         

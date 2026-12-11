@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { toast } from 'react-toastify';
 import { InspectionTemplate, InspectionSectionTemplate, InspectionItemTemplate } from '../types';
 import FormModal from './FormModal';
 import { Plus, Trash2, GripVertical, FilePlus2 } from 'lucide-react';
@@ -43,7 +44,7 @@ const InspectionTemplateFormModal: React.FC<InspectionTemplateFormModalProps> = 
     };
 
     const handleSave = () => {
-        if (!formData.name?.trim()) return alert("Template name is required.");
+        if (!formData.name?.trim()) { toast.error("Template name is required."); return; }
         
         onSave({
             ...formData,

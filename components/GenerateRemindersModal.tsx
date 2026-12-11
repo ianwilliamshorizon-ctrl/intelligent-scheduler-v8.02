@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { toast } from 'react-toastify';
 import { Vehicle, Customer, Reminder, ReminderType } from '../types';
 import FormModal from './FormModal';
 import { formatDate, addDays, dateStringToDate } from '../core/utils/dateUtils';
@@ -117,7 +118,7 @@ const GenerateRemindersModal: React.FC<GenerateRemindersModalProps> = ({ isOpen,
 
     const handleConfirm = () => {
         if (!campaignName) {
-            alert("Please provide a campaign name.");
+            toast.error("Please provide a campaign name.");
             return;
         }
         onGenerate(previewResults);

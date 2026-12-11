@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { BusinessEntity, Customer, Vehicle } from '../types';
+import { toast } from 'react-toastify';
 import { User, Car, Save, Search, Loader2, UserCheck, Check, AlertTriangle, ArrowRightLeft } from 'lucide-react';
 import { formatDate } from '../core/utils/dateUtils';
 import { generateCustomerId } from '../core/utils/customerUtils';
@@ -372,7 +373,7 @@ const AddNewVehicleForm: React.FC<AddNewVehicleFormProps> = ({
         e.preventDefault();
         
         if ((!isUnregistered && !vehicleData.registration.trim()) || !vehicleData.make.trim() || !vehicleData.model.trim()) {
-            alert(isUnregistered
+            toast.error(isUnregistered
                 ? "Please fill in Make and Model (and VIN if available)."
                 : "Please fill in all vehicle details (Registration, Make, Model).");
             return;
@@ -384,11 +385,11 @@ const AddNewVehicleForm: React.FC<AddNewVehicleFormProps> = ({
             customerToSave = customers.find(c => c.id === selectedCustomerId)!;
         } else {
              if (customerData.isBusinessCustomer && !customerData.companyName) {
-                alert("Company Name is required for business customers.");
+                toast.error("Company Name is required for business customers.");
                 return;
             }
             if (!customerData.forename || !customerData.surname || (!customerData.phone && !customerData.mobile && !customerData.email)) {
-                alert("Please enter the customer's forename, surname, and at least one contact method (Telephone, Mobile, or Email).");
+                toast.error("Please enter the customer's forename, surname, and at least one contact method (Telephone, Mobile, or Email).");
                 return;
             }
 

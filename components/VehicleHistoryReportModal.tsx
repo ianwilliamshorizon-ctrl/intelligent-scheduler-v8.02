@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
+import { toast } from 'react-toastify';
 import ReactDOM from 'react-dom/client';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -98,7 +99,7 @@ const VehicleHistoryReportModal: React.FC<VehicleHistoryReportModalProps> = ({ i
             pdf.save(`Vehicle_History_${vehicle.registration}.pdf`);
         } catch (error) {
             console.error("Error generating PDF:", error);
-            alert("Failed to generate PDF.");
+            toast.error("Failed to generate PDF.");
         } finally {
             root.unmount();
             document.body.removeChild(printMountPoint);

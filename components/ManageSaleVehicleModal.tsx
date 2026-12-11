@@ -913,8 +913,12 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
 const SuperAdminDeleteSaleButton: React.FC<{ saleVehicleId: string; vehicleLabel: string; onDeleted: () => void }> = ({ saleVehicleId, vehicleLabel, onDeleted }) => {
     const { currentUser } = useApp();
     const { setSaleVehicles } = useData();
-    const isSuperAdmin = Boolean(currentUser?.isSuperAdmin || currentUser?.role === 'Super Admin');
-    if (!isSuperAdmin) return <div />;
+    const canDelete = Boolean(
+        currentUser?.isSuperAdmin ||
+        currentUser?.role === 'Super Admin' ||
+        currentUser?.role === 'Admin'
+    );
+    if (!canDelete) return <div />;
 
     const handleDelete = async () => {
         if (!window.confirm(`Remove "${vehicleLabel || 'this vehicle'}" from Sales Stock?`)) return;

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { toast } from 'react-toastify';
 import { Invoice, Customer, Vehicle, BusinessEntity, Job, TaxRate, ServicePackage, InspectionTemplate, InspectionDiagram } from '../types';
 import { X, Printer, CheckCircle, Mail, Edit, Sparkles, Loader2, User, UserPlus, UserCheck, AlertTriangle, Plus, Car } from 'lucide-react';
 import { usePrint } from '../core/hooks/usePrint';
@@ -167,7 +168,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({
             }
             setIsEmailing(false);
         } catch (error: any) {
-            alert(`Failed to send email: ${error.message}`);
+            toast.error(`Failed to send email: ${error.message}`);
         }
     };
 
@@ -182,7 +183,7 @@ const InvoiceModal: React.FC<InvoiceModalProps> = ({
             const generated = await generateFinalInvoiceNotes(items, techNotes, comments);
             setInvoiceNotes(generated);
         } catch (error) {
-            alert("Failed to generate AI notes. Please try again.");
+            toast.error("Failed to generate AI notes. Please try again.");
             console.error(error);
         } finally {
             setIsGeneratingNotes(false);

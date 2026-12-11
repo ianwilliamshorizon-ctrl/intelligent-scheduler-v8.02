@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { toast } from 'react-toastify';
 import * as T from '../types';
 import { X, Save, Camera, Upload, Trash2, Film, Edit } from 'lucide-react';
 import { saveImage, deleteImage } from '../utils/imageStore';
@@ -88,7 +89,7 @@ const MediaManagerModal: React.FC<MediaManagerModalProps> = ({ isOpen, onClose, 
                     finalMedia.push({ id: item.id, notes: item.notes, type: item.type, status: item.status });
                 } catch (e) {
                     console.error("Failed to save media", e);
-                    alert("Failed to save image/video. Please try again.");
+                    toast.error("Failed to save image/video. Please try again.");
                     return;
                 }
             } else {
