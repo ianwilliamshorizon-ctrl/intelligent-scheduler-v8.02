@@ -8,6 +8,7 @@ import MonthlyKpiTab from './directors-dashboard-sub/MonthlyKpiTab';
 import { subMonths, format, startOfMonth, parse, isValid } from 'date-fns';
 import { Job, Estimate, Invoice, FinancialBaseline, PurchaseOrder } from '../types';
 import { TrendingUp, TrendingDown, DollarSign, PieChart, BarChart3, Activity, Loader2, CalendarDays, LayoutDashboard, Eye, EyeOff } from 'lucide-react';
+import { formatCurrency } from '../utils/formatUtils';
 
 const HIDDEN_ENTITIES_STORAGE_KEY = 'brooks_directors_hidden_entities';
 
@@ -16,6 +17,7 @@ const DirectorsDashboard: React.FC = () => {
     const { businessEntities } = useApp();
     const [selectedEntityId, setSelectedEntityId] = useState<string>('all');
     const [selectedYear, setSelectedYear] = useState<string>(format(new Date(), 'yyyy'));
+    const [compareYear, setCompareYear] = useState<string>('none');
     const [activeTab, setActiveTab] = useState<'overview' | 'monthly-kpis'>('overview');
     const [hiddenEntityIds, setHiddenEntityIds] = useState<string[]>(() => {
         try {
@@ -313,6 +315,109 @@ const DirectorsDashboard: React.FC = () => {
         return { chartData, totals, tableData };
     }, [resolvedJobs, resolvedEstimates, resolvedInvoices, financialBaselines, selectedEntityId, selectedYear, visibleEntities, isEntityIncluded]);
 
+    const yoyComparison = useMemo(() => {
+        if (compareYear === 'none') return null;
+
+        const targetCompareYear = parseInt(compareYear, 10) || new Date().getFullYear() - 1;
+        const monthKeys: string[] = [];
+        for (let i = 0; i < 12; i++) {
+            monthKeys.push(format(new Date(targetCompareYear, i, 1), 'yyyy-MM'));
+        }
+
+        const buckets = new Map(monthKeys.map(k => [k, { revenue: 0, costOfSales: 0, grossProfit: 0, baselineCosts: 0, invoicesCount: 0 }]));
+        const filteredInvoices = resolvedInvoices.filter(i => isEntityIncluded(i.entityId));
+        const filteredBaselines = (financialBaselines || []).filter(b => isEntityIncluded(b.entityId));
+
+        const getSafeDate = (item: any): Date | null => {
+            const dateString = item.issueDate || item.createdAt || item.scheduledDate;
+            if (!dateString) return null;
+            const d = new Date(dateString);
+            return isValid(d) ? d : null;
+        };
+
+        const getInvoiceAmounts = (inv: Invoice) => {
+            const net = inv.totalNet !== undefined ? Number(inv.totalNet) : Number(inv.totalAmount || 0) / 1.2;
+            const cost = (inv.lineItems || []).reduce((sum, li) => sum + ((li.unitCost || 0) * (li.quantity || 0)), 0);
+            return { rev: net, cost };
+        };
+
+        filteredInvoices.forEach(inv => {
+            const date = getSafeDate(inv);
+            if (!date) return;
+            const monthKey = format(date, 'yyyy-MM');
+            const b = buckets.get(monthKey);
+            if (b) {
+                b.invoicesCount++;
+                const { rev, cost } = getInvoiceAmounts(inv);
+                b.revenue += rev;
+                b.costOfSales += cost;
+                b.grossProfit += (rev - cost);
+            }
+        });
+
+        filteredBaselines.forEach(base => {
+            const b = buckets.get(base.month);
+            if (b) {
+                const hRev = Number(base.historicalRevenue || 0);
+                const hCos = Number(base.historicalCostOfSales || 0);
+                b.revenue += hRev;
+                b.costOfSales += hCos;
+                b.grossProfit += (hRev - hCos);
+                b.baselineCosts += Number(base.salaries || 0) + Number(base.rentRates || 0) + Number(base.utilities || 0) + Number(base.nonBudgetedCosts || 0) + Number(base.otherOverheads || 0);
+            }
+        });
+
+        const compareChartByIdx = monthKeys.map(k => {
+            const b = buckets.get(k)!;
+            return {
+                revenue: Math.round(b.revenue),
+                netProfit: Math.round(b.grossProfit - b.baselineCosts),
+                invoices: b.invoicesCount,
+            };
+        });
+
+        const chartData = processedData.chartData.map((cur, idx) => {
+            const cmp = compareChartByIdx[idx] || { revenue: 0, netProfit: 0, invoices: 0 };
+            return {
+                month: cur.month,
+                [`${selectedYear} Revenue`]: cur.Revenue,
+                [`${compareYear} Revenue`]: cmp.revenue,
+                [`${selectedYear} Net Profit`]: cur['Net Profit'],
+                [`${compareYear} Net Profit`]: cmp.netProfit,
+            };
+        });
+
+        const rows = processedData.chartData.map((cur, idx) => {
+            const cmp = compareChartByIdx[idx] || { revenue: 0, netProfit: 0, invoices: 0 };
+            const revDiff = cur.Revenue - cmp.revenue;
+            const revPct = cmp.revenue !== 0 ? Math.round((revDiff / Math.abs(cmp.revenue)) * 100) : null;
+            const netDiff = cur['Net Profit'] - cmp.netProfit;
+            return {
+                month: cur.month,
+                revCurrent: cur.Revenue,
+                revCompare: cmp.revenue,
+                revDiff,
+                revPct,
+                netCurrent: cur['Net Profit'],
+                netCompare: cmp.netProfit,
+                netDiff,
+                invCurrent: cur.Invoices,
+                invCompare: cmp.invoices,
+            };
+        });
+
+        const totals = rows.reduce((acc, r) => ({
+            revCurrent: acc.revCurrent + r.revCurrent,
+            revCompare: acc.revCompare + r.revCompare,
+            netCurrent: acc.netCurrent + r.netCurrent,
+            netCompare: acc.netCompare + r.netCompare,
+            invCurrent: acc.invCurrent + r.invCurrent,
+            invCompare: acc.invCompare + r.invCompare,
+        }), { revCurrent: 0, revCompare: 0, netCurrent: 0, netCompare: 0, invCurrent: 0, invCompare: 0 });
+
+        return { chartData, rows, totals };
+    }, [compareYear, selectedYear, processedData.chartData, resolvedInvoices, financialBaselines, isEntityIncluded]);
+
     if (!isDataLoaded) {
         return (
             <div className="flex items-center justify-center h-full">
@@ -353,10 +458,27 @@ const DirectorsDashboard: React.FC = () => {
                         onChange={e => setSelectedYear(e.target.value)}
                         className="px-4 py-2 bg-transparent font-bold text-gray-700 outline-none cursor-pointer"
                     >
-                        {['2024', '2025', '2026', '2027'].map(year => (
+                        {['2023', '2024', '2025', '2026', '2027'].map(year => (
                             <option key={year} value={year}>{year}</option>
                         ))}
                     </select>
+                    <div className="h-4 w-px bg-gray-100 mx-1"></div>
+                    <div className="flex items-center gap-1.5 pl-2">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-indigo-500">vs</span>
+                        <select
+                            value={compareYear}
+                            onChange={e => setCompareYear(e.target.value)}
+                            className="px-3 py-2 bg-indigo-50/70 rounded-xl font-bold text-indigo-700 outline-none cursor-pointer text-sm"
+                            aria-label="Compare against historic year"
+                        >
+                            <option value="none">No Comparison</option>
+                            {['2023', '2024', '2025', '2026', '2027']
+                                .filter(y => y !== selectedYear)
+                                .map(year => (
+                                    <option key={year} value={year}>{year}</option>
+                                ))}
+                        </select>
+                    </div>
                 </div>
             </div>
 
@@ -518,6 +640,103 @@ const DirectorsDashboard: React.FC = () => {
                     />
                 </div>
             </div>
+
+            {/* Historic Year-over-Year Comparison */}
+            {yoyComparison && (
+                <div className="space-y-6">
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+                        <SimpleBarChart
+                            title={`Revenue Comparison: ${selectedYear} vs ${compareYear}`}
+                            data={yoyComparison.chartData}
+                            stacked={false}
+                            bars={[
+                                { key: `${selectedYear} Revenue`, color: '#4f46e5', name: `${selectedYear} Revenue (£)` },
+                                { key: `${compareYear} Revenue`, color: '#94a3b8', name: `${compareYear} Revenue (£)` },
+                            ]}
+                        />
+                        <SimpleBarChart
+                            title={`Net Profit Comparison: ${selectedYear} vs ${compareYear}`}
+                            data={yoyComparison.chartData}
+                            stacked={false}
+                            bars={[
+                                { key: `${selectedYear} Net Profit`, color: '#10b981', name: `${selectedYear} Net Profit (£)` },
+                                { key: `${compareYear} Net Profit`, color: '#cbd5e1', name: `${compareYear} Net Profit (£)` },
+                            ]}
+                        />
+                    </div>
+
+                    <div className="bg-white rounded-3xl shadow-xl border border-indigo-100 overflow-hidden">
+                        <div className="p-6 border-b border-gray-100 flex flex-wrap justify-between items-center gap-2 bg-indigo-50/40">
+                            <div>
+                                <h3 className="text-xl font-black text-gray-900 tracking-tighter">
+                                    Year-over-Year Month-on-Month ({selectedYear} vs {compareYear})
+                                </h3>
+                                <p className="text-xs text-gray-500 font-medium">Direct monthly revenue, net profit, and invoice volume comparison</p>
+                            </div>
+                            <span className="px-3 py-1 bg-indigo-600 text-white rounded-full text-[10px] font-black uppercase tracking-widest">
+                                YoY Comparison
+                            </span>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left text-sm">
+                                <thead className="bg-gray-50 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                                    <tr>
+                                        <th className="px-5 py-3">Month</th>
+                                        <th className="px-5 py-3 text-right">{selectedYear} Revenue</th>
+                                        <th className="px-5 py-3 text-right">{compareYear} Revenue</th>
+                                        <th className="px-5 py-3 text-right">Rev Variance</th>
+                                        <th className="px-5 py-3 text-right">{selectedYear} Net Profit</th>
+                                        <th className="px-5 py-3 text-right">{compareYear} Net Profit</th>
+                                        <th className="px-5 py-3 text-right">Profit Variance</th>
+                                        <th className="px-5 py-3 text-right">Invoices ({selectedYear} / {compareYear})</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100">
+                                    {yoyComparison.rows.map(r => (
+                                        <tr key={r.month} className="hover:bg-gray-50/70">
+                                            <td className="px-5 py-3 font-black text-gray-900">{r.month}</td>
+                                            <td className="px-5 py-3 text-right font-bold text-gray-900">{formatCurrency(r.revCurrent)}</td>
+                                            <td className="px-5 py-3 text-right text-gray-500 font-semibold">{formatCurrency(r.revCompare)}</td>
+                                            <td className={`px-5 py-3 text-right font-black ${r.revDiff >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                                {r.revDiff >= 0 ? '+' : ''}{formatCurrency(r.revDiff)}
+                                                {r.revPct !== null ? <span className="text-[10px] ml-1">({r.revPct >= 0 ? '+' : ''}{r.revPct}%)</span> : null}
+                                            </td>
+                                            <td className="px-5 py-3 text-right font-bold text-gray-900">{formatCurrency(r.netCurrent)}</td>
+                                            <td className="px-5 py-3 text-right text-gray-500 font-semibold">{formatCurrency(r.netCompare)}</td>
+                                            <td className={`px-5 py-3 text-right font-black ${r.netDiff >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                                {r.netDiff >= 0 ? '+' : ''}{formatCurrency(r.netDiff)}
+                                            </td>
+                                            <td className="px-5 py-3 text-right text-xs font-bold text-gray-600">
+                                                {r.invCurrent} / <span className="text-gray-400">{r.invCompare}</span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                                <tfoot className="bg-indigo-50/50 font-black border-t-2 border-indigo-100">
+                                    <tr>
+                                        <td className="px-5 py-3 text-gray-900">Full Year</td>
+                                        <td className="px-5 py-3 text-right text-gray-900">{formatCurrency(yoyComparison.totals.revCurrent)}</td>
+                                        <td className="px-5 py-3 text-right text-gray-600">{formatCurrency(yoyComparison.totals.revCompare)}</td>
+                                        <td className={`px-5 py-3 text-right ${(yoyComparison.totals.revCurrent - yoyComparison.totals.revCompare) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                            {(yoyComparison.totals.revCurrent - yoyComparison.totals.revCompare) >= 0 ? '+' : ''}
+                                            {formatCurrency(yoyComparison.totals.revCurrent - yoyComparison.totals.revCompare)}
+                                        </td>
+                                        <td className="px-5 py-3 text-right text-gray-900">{formatCurrency(yoyComparison.totals.netCurrent)}</td>
+                                        <td className="px-5 py-3 text-right text-gray-600">{formatCurrency(yoyComparison.totals.netCompare)}</td>
+                                        <td className={`px-5 py-3 text-right ${(yoyComparison.totals.netCurrent - yoyComparison.totals.netCompare) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                            {(yoyComparison.totals.netCurrent - yoyComparison.totals.netCompare) >= 0 ? '+' : ''}
+                                            {formatCurrency(yoyComparison.totals.netCurrent - yoyComparison.totals.netCompare)}
+                                        </td>
+                                        <td className="px-5 py-3 text-right text-xs text-gray-700">
+                                            {yoyComparison.totals.invCurrent} / {yoyComparison.totals.invCompare}
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Monthly Performance Breakdown */}
             <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">

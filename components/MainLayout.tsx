@@ -175,7 +175,7 @@ const MainLayout: React.FC<{
                 <div className="px-2 pb-2 space-y-1.5">
                     <button
                         onClick={() => {
-                            setIsSidebarOpen(false);
+                            if (window.innerWidth < 1024) setIsSidebarOpen(false);
                             onOpenHelpCentre();
                         }}
                         data-action="help-centre"
