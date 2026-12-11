@@ -275,7 +275,7 @@ const Widget: React.FC<{ title: string; icon: React.ElementType; children: React
         <h3 className="text-lg font-bold p-4 flex items-center gap-2 text-gray-800 border-b shrink-0">
             <Icon size={20} className="text-indigo-600" /> {title}
         </h3>
-        <div className="flex-grow p-4 overflow-y-auto max-h-[60vh] md:max-h-[400px]">
+        <div className="flex-grow p-4 overflow-y-auto max-h-[65vh] md:max-h-[calc(100vh-300px)] min-h-[420px]">
             {children}
         </div>
     </div>
@@ -334,7 +334,7 @@ const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" style={{ minHeight: '400px' }}>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <OnSiteByDivisionCard jobs={jobs} businessEntities={businessEntities} storageBookings={storageBookings} onSelectDivision={onSelectDivision} />
                 <Widget title="Escalated / Urgent Inquiries" icon={MessageSquare}>
                     <div className="space-y-3">
@@ -637,7 +637,7 @@ const UniversalRoleDashboard: React.FC<DashboardViewProps & { onSelectDivision: 
 
                 <Widget title="Scheduled Today" icon={CalendarCheck}>
                     <div className="space-y-2">
-                        {activeJobsToday.length > 0 ? activeJobsToday.slice(0, 10).map(job => (
+                        {activeJobsToday.length > 0 ? activeJobsToday.map(job => (
                             <SummaryJobCard 
                                 key={job.id}
                                 job={job}
