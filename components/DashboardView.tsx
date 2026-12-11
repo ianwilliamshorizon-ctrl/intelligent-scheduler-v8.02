@@ -76,7 +76,7 @@ const SummaryMetrics: React.FC<{
     }, [jobs, selectedEntityId, today, storageBookings]);
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 shrink-0">
             <StatCard title="Jobs Today" value={stats.jobsToday} icon={CalendarCheck} colorClass="bg-blue-500" onClick={() => setCurrentView('dispatch')} />
             <StatCard title="Vehicles On Site" value={stats.vehiclesOnSite} icon={Car} colorClass="bg-green-500" onClick={() => setCurrentView('concierge')} />
             <StatCard title="Pending QC" value={stats.pendingQC} icon={ClipboardCheck} colorClass="bg-orange-500" onClick={() => setCurrentView('concierge')} />
@@ -271,11 +271,11 @@ const VehiclesOnSiteModal: React.FC<{
 };
 
 const Widget: React.FC<{ title: string; icon: React.ElementType; children: React.ReactNode; }> = ({ title, icon: Icon, children }) => (
-    <div className="bg-white rounded-xl shadow-md flex flex-col h-full animate-fade-in-up">
+    <div className="bg-white rounded-xl shadow-md flex flex-col h-full min-h-0 animate-fade-in-up">
         <h3 className="text-lg font-bold p-4 flex items-center gap-2 text-gray-800 border-b shrink-0">
             <Icon size={20} className="text-indigo-600" /> {title}
         </h3>
-        <div className="flex-grow p-4 overflow-y-auto max-h-[65vh] md:max-h-[calc(100vh-300px)] min-h-[420px]">
+        <div className="flex-1 min-h-0 p-4 overflow-y-auto max-h-[60vh] lg:max-h-none">
             {children}
         </div>
     </div>
@@ -322,10 +322,10 @@ const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision
     );
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 lg:space-y-0 lg:flex lg:flex-col lg:gap-6 lg:h-full">
             <SummaryMetrics jobs={jobs} selectedEntityId={selectedEntityId} today={today} setCurrentView={setCurrentView} storageBookings={storageBookings} />
 
-            <div className="mt-6">
+            <div className="shrink-0">
                 <h3 className="text-lg font-bold text-gray-800 mb-3">Quick Actions</h3>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                     {allowedActions.map(action => (
@@ -334,7 +334,7 @@ const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:flex-1 lg:min-h-[260px]">
                 <OnSiteByDivisionCard jobs={jobs} businessEntities={businessEntities} storageBookings={storageBookings} onSelectDivision={onSelectDivision} />
                 <Widget title="Escalated / Urgent Inquiries" icon={MessageSquare}>
                     <div className="space-y-3">
@@ -455,9 +455,9 @@ const SalesDashboard: React.FC<DashboardViewProps & { onSelectDivision: (id: str
     }, [jobs, selectedEntityId, today]);
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 lg:space-y-0 lg:flex lg:flex-col lg:gap-6 lg:h-full">
             <SummaryMetrics jobs={jobs} selectedEntityId={selectedEntityId} today={today} setCurrentView={setCurrentView} storageBookings={storageBookings} />
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:flex-1 lg:min-h-[260px]">
                 <OnSiteByDivisionCard jobs={jobs} businessEntities={businessEntities} storageBookings={storageBookings} onSelectDivision={onSelectDivision} />
                 <Widget title="Scheduled for Today" icon={CalendarCheck}>
                     <div className="space-y-2">
@@ -515,9 +515,9 @@ const ConciergeDashboard: React.FC<DashboardViewProps & { onSelectDivision: (id:
     }, [jobs, selectedEntityId, today]);
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 lg:space-y-0 lg:flex lg:flex-col lg:gap-6 lg:h-full">
             <SummaryMetrics jobs={jobs} selectedEntityId={selectedEntityId} today={today} setCurrentView={setCurrentView} storageBookings={storageBookings} />
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:flex-1 lg:min-h-[260px]">
                 <OnSiteByDivisionCard jobs={jobs} businessEntities={businessEntities} storageBookings={storageBookings} onSelectDivision={onSelectDivision} />
                 <Widget title="Today's Arrivals" icon={LogIn}>
                 <div className="space-y-2">
@@ -593,12 +593,12 @@ const UniversalRoleDashboard: React.FC<DashboardViewProps & { onSelectDivision: 
     }, [jobs, selectedEntityId, today]);
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 lg:space-y-0 lg:flex lg:flex-col lg:gap-6 lg:h-full">
             <SummaryMetrics jobs={jobs} selectedEntityId={selectedEntityId || 'all'} today={today} setCurrentView={setCurrentView} storageBookings={storageBookings} />
 
             {/* Quick Navigation Launchpad */}
             {userModules.length > 0 && (
-                <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 shrink-0">
                     <div className="flex justify-between items-center mb-4">
                         <div>
                             <h3 className="text-base font-bold text-gray-900">Your Workspace Modules</h3>
@@ -632,7 +632,7 @@ const UniversalRoleDashboard: React.FC<DashboardViewProps & { onSelectDivision: 
             )}
 
             {/* Workshop Overview & Support */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:flex-1 lg:min-h-[260px]">
                 <OnSiteByDivisionCard jobs={jobs} businessEntities={businessEntities} storageBookings={storageBookings} onSelectDivision={onSelectDivision} />
 
                 <Widget title="Scheduled Today" icon={CalendarCheck}>
