@@ -774,15 +774,17 @@ const DashboardView: React.FC<DashboardViewProps> = (props) => {
     };
 
     return (
-        <div className="w-full h-full overflow-y-auto p-6 bg-gray-50">
-            <header className="mb-6">
+        <div className="w-full h-full overflow-y-auto p-6 bg-gray-50 lg:flex lg:flex-col lg:overflow-hidden">
+            <header className="mb-6 shrink-0">
                 <h1 className="text-xl md:text-3xl font-bold text-gray-800">
                     <span className="md:hidden">Brookspeed</span>
                     <span className="hidden md:inline">{getGreeting()}, {currentUser.name}!</span>
                 </h1>
                 <p className="text-gray-500">{formatReadableDate(today)}</p>
             </header>
-            {renderDashboardByRole()}
+            <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
+                {renderDashboardByRole()}
+            </div>
 
             <VehiclesOnSiteModal 
                 isOpen={!!selectedDivision}
