@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { SaleVehicle, Vehicle, Customer, Job, Estimate, SaleUpsell, SalePrepCost, ServicePackage, SaleOverhead, SaleOverheadPackage, Invoice, BatteryCharger, ChargingEvent, SaleNonRecoverableCost, SaleVersion, TaxRate, BusinessEntity, EstimateLineItem, Prospect } from '../types';
-import { X, Save, Car, Tag, Repeat, DollarSign, Wrench, Shield, Trash2, PlusCircle, CheckCircle, Briefcase, Plus, FileText, ChevronDown, ChevronUp, BatteryCharging, TrendingUp, KeyRound, ChevronLeft, ChevronRight, Users, Camera, Bot, Sparkles, Loader2, Volume2, VolumeX } from 'lucide-react';
+import { X, Save, Car, Tag, Repeat, DollarSign, Wrench, Shield, Trash2, PlusCircle, CheckCircle, Briefcase, Plus, FileText, ChevronDown, ChevronUp, BatteryCharging, TrendingUp, KeyRound, ChevronLeft, ChevronRight, Users, Camera, Bot, Sparkles, Loader2, Volume2, VolumeX, Printer, Zap } from 'lucide-react';
+import { useReactToPrint } from 'react-to-print';
 import { formatDate, addDays } from '../core/utils/dateUtils';
 import { formatCurrency } from '../utils/formatUtils';
 import SearchableSelect from './SearchableSelect';
@@ -179,6 +180,20 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
     const [aiInput, setAiInput] = useState('');
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [isSpeaking, setIsSpeaking] = useState(false);
+    const aiPrintRef = useRef<HTMLDivElement>(null);
+    const [printTarget, setPrintTarget] = useState<{ title: string; messages: { role: 'user' | 'model'; text: string }[] } | null>(null);
+
+    const triggerAIPrint = useReactToPrint({
+        contentRef: aiPrintRef,
+        documentTitle: `AI_Sales_Assistant_${vehicle?.make || 'Vehicle'}_${vehicle?.registration || 'Stock'}_${new Date().toISOString().split('T')[0]}`,
+        onAfterPrint: () => setPrintTarget(null),
+    });
+
+    useEffect(() => {
+        if (printTarget) {
+            triggerAIPrint();
+        }
+    }, [printTarget, triggerAIPrint]);
 
     useEffect(() => {
         let initialFormData = { ...saleVehicle };
@@ -468,7 +483,7 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
         }));
     };
 
-    const handleGenerateAISalesAdvice = async (userPrompt?: string) => {
+    const handleGenerateAISalesAdvice = async (userPrompt?: string, mode: 'full' | 'summary' = 'full') => {
         if (isAnalyzing) return;
         
         const activeVersion = formData.versions.find(v => v.versionId === formData.activeVersionId);
@@ -485,18 +500,29 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
         }
 
         try {
-            const systemContext = `You are a high-end luxury car sales expert and psychologist. 
+            const modeInstruction = mode === 'summary'
+                ? `Provide a concise, high-impact Quick Approach Sales Cheat Sheet (under 220 words) formatted with clear markdown headings and short bullet points for fast showroom reference:
+1. **Opening Hook** (1 sentence when a buyer approaches)
+2. **Top 3 Selling Points** (short punchy bullets)
+3. **Price & Value Positioning** (why it represents strong value at list price)
+4. **Quick Objection Handlers** (top 2-3 likely objections + 1-line responses)
+5. **Closing Ask** (next step: test drive/ride, reservation deposit, or part-exchange appraisal)`
+                : !isFollowUp
+                    ? 'Start by providing a comprehensive sales strategy report.'
+                    : "Respond to the user's specific question in the context of this vehicle stock.";
+
+            const systemContext = `You are a high-end luxury automotive and motorcycle sales expert and buyer psychologist. 
             Vehicle Details:
-            - Make/Model: ${vehicle?.make} ${vehicle?.model} (${vehicle?.registration})
+            - Make/Model: ${vehicle?.make} ${vehicle?.model} (${vehicle?.registration || 'New / Unregistered'})
             - Sale Type: ${formData.saleType}
             - List Price: ${formatCurrency(activeVersion.listPrice || 0)}
             - Preparation: ${formatCurrency(financialSummary.prepCosts)} spent.
             - Description: ${formData.description || 'No description provided'}
             
             Provide elite strategies, psychological pricing advice, and closing tactics.
-            ${!isFollowUp ? "Start by providing a comprehensive sales strategy report." : "Respond to the user's specific question in the context of this vehicle stock."}`;
+            ${modeInstruction}`;
 
-            const fullPrompt = `${systemContext}\n\nConversation History:\n${newMessages.map(m => `${m.role.toUpperCase()}: ${m.text}`).join('\n')}\n\n${!isFollowUp ? 'INITIAL REPORT REQUEST' : `USER QUESTION: ${userPrompt}`}`;
+            const fullPrompt = `${systemContext}\n\nConversation History:\n${newMessages.map(m => `${m.role.toUpperCase()}: ${m.text}`).join('\n')}\n\n${!isFollowUp ? (mode === 'summary' ? 'QUICK APPROACH SUMMARY REQUEST' : 'INITIAL REPORT REQUEST') : `USER QUESTION: ${userPrompt}`}`;
 
             const result = await generateContent(fullPrompt);
             setAiMessages([...newMessages, { role: 'model', text: result }]);
@@ -678,7 +704,26 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
                                                 <span className="text-[9px] text-indigo-400 font-medium uppercase tracking-tighter">Live Strategic Chat</span>
                                             </div>
                                         </div>
-                                        <button onClick={() => setAiMessages([])} className="text-[10px] text-gray-400 uppercase font-bold hover:text-red-500 transition-colors bg-white px-2 py-1 rounded border border-gray-100 shadow-sm">Reset</button>
+                                        <div className="flex items-center gap-1.5">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleGenerateAISalesAdvice('Create a concise Quick Approach Sales Cheat Sheet (Opening Hook, Top 3 Selling Points, Price Positioning, Top 3 Objection Handlers, and Closing Ask) for fast showroom reference.', 'summary')}
+                                                disabled={isAnalyzing}
+                                                className="flex items-center gap-1 text-[10px] text-amber-700 uppercase font-bold hover:bg-amber-100 transition-colors bg-amber-50 px-2 py-1 rounded border border-amber-200 shadow-sm disabled:opacity-50"
+                                                title="Generate a concise quick-approach sales summary"
+                                            >
+                                                <Zap size={12} /> Quick Summary
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setPrintTarget({ title: 'AI Sales Strategy & Notes', messages: aiMessages })}
+                                                className="flex items-center gap-1 text-[10px] text-indigo-700 uppercase font-bold hover:bg-indigo-100 transition-colors bg-white px-2 py-1 rounded border border-indigo-200 shadow-sm"
+                                                title="Print full AI Sales Assistant conversation"
+                                            >
+                                                <Printer size={12} /> Print All
+                                            </button>
+                                            <button type="button" onClick={() => setAiMessages([])} className="text-[10px] text-gray-400 uppercase font-bold hover:text-red-500 transition-colors bg-white px-2 py-1 rounded border border-gray-100 shadow-sm">Reset</button>
+                                        </div>
                                     </div>
 
                                     <div className="space-y-6 max-h-[500px] overflow-y-auto px-1 custom-scrollbar">
@@ -698,8 +743,9 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
                                                     )}
                                                     
                                                     {msg.role === 'model' && (
-                                                        <div className="absolute -bottom-6 left-0 flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        <div className="absolute -bottom-6 left-0 flex items-center gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
                                                             <button 
+                                                                type="button"
                                                                 onClick={() => handleSpeakAnalysis(msg.text)}
                                                                 className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold uppercase transition-all shadow-sm ${
                                                                     isSpeaking ? 'bg-red-500 text-white scale-105' : 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'
@@ -707,6 +753,14 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
                                                             >
                                                                 {isSpeaking ? <VolumeX size={12}/> : <Volume2 size={12}/>}
                                                                 {isSpeaking ? 'Stop Audio' : 'Listen to Strategy'}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setPrintTarget({ title: 'AI Sales Brief', messages: [msg] })}
+                                                                className="flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold uppercase transition-all shadow-sm bg-gray-100 text-gray-700 hover:bg-gray-200"
+                                                                title="Print this response"
+                                                            >
+                                                                <Printer size={12} /> Print
                                                             </button>
                                                         </div>
                                                     )}
@@ -763,14 +817,26 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
                                 <div className="text-center p-4 bg-indigo-50 rounded-lg border border-dashed border-indigo-200">
                                     <Bot size={32} className="mx-auto text-indigo-300 mb-2"/>
                                     <p className="text-sm text-indigo-900 font-medium mb-3">Let AI analyze this vehicle and suggest sales strategies.</p>
-                                    <button 
-                                        onClick={() => handleGenerateAISalesAdvice()}
-                                        disabled={isAnalyzing}
-                                        className="w-full py-2 bg-indigo-600 text-white rounded-lg font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 disabled:opacity-50"
-                                    >
-                                        {isAnalyzing ? <Loader2 size={16} className="animate-spin"/> : <Sparkles size={16}/>}
-                                        {isAnalyzing ? 'Analyzing Vehicle...' : 'Generate Sales Strategy'}
-                                    </button>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        <button 
+                                            type="button"
+                                            onClick={() => handleGenerateAISalesAdvice(undefined, 'full')}
+                                            disabled={isAnalyzing}
+                                            className="w-full py-2 px-3 bg-indigo-600 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-2 hover:bg-indigo-700 disabled:opacity-50"
+                                        >
+                                            {isAnalyzing ? <Loader2 size={15} className="animate-spin"/> : <Sparkles size={15}/>}
+                                            {isAnalyzing ? 'Analyzing...' : 'Full Sales Strategy'}
+                                        </button>
+                                        <button 
+                                            type="button"
+                                            onClick={() => handleGenerateAISalesAdvice(undefined, 'summary')}
+                                            disabled={isAnalyzing}
+                                            className="w-full py-2 px-3 bg-amber-500 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-2 hover:bg-amber-600 disabled:opacity-50"
+                                        >
+                                            {isAnalyzing ? <Loader2 size={15} className="animate-spin"/> : <Zap size={15}/>}
+                                            {isAnalyzing ? 'Analyzing...' : 'Quick Approach Summary'}
+                                        </button>
+                                    </div>
                                 </div>
                             )}
                         </Section>
@@ -905,6 +971,42 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
                         <button onClick={handleSave} className="flex items-center gap-2 py-2 px-4 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700"><Save size={16}/> Save Changes</button>
                     </div>
                 </footer>
+            </div>
+            {/* Hidden printable AI Sales Assistant sheet */}
+            <div className="hidden">
+                <div ref={aiPrintRef} className="p-8 text-gray-900 bg-white font-sans">
+                    <div className="border-b-2 border-indigo-600 pb-4 mb-6 flex justify-between items-start">
+                        <div>
+                            <p className="text-xs font-bold uppercase tracking-widest text-indigo-600">{printTarget?.title || 'AI Sales Assistant'}</p>
+                            <h1 className="text-2xl font-black text-gray-900 mt-1">
+                                {vehicle?.make} {vehicle?.model}
+                            </h1>
+                            <p className="text-sm text-gray-600 mt-0.5">
+                                Reg: {vehicle?.registration || 'New / Unregistered'} • Sale Type: {formData.saleType}
+                                {formData.keyNumber ? ` • Key #${formData.keyNumber}` : ''}
+                            </p>
+                        </div>
+                        <div className="text-right">
+                            <p className="text-xs uppercase font-bold text-gray-500">List Price</p>
+                            <p className="text-xl font-black text-indigo-700">
+                                {formatCurrency(formData.versions.find(v => v.versionId === formData.activeVersionId)?.listPrice || 0)}
+                            </p>
+                            <p className="text-[11px] text-gray-400 mt-1">{new Date().toLocaleString('en-GB')}</p>
+                        </div>
+                    </div>
+                    <div className="space-y-5">
+                        {(printTarget?.messages || []).map((msg, idx) => (
+                            <div key={idx} className={msg.role === 'user' ? 'bg-gray-100 p-3 rounded-lg border border-gray-200' : 'p-1'}>
+                                {msg.role === 'user' && (
+                                    <p className="text-[10px] font-bold uppercase text-gray-500 mb-1">Question</p>
+                                )}
+                                <div className="prose prose-sm max-w-none prose-headings:text-indigo-900 prose-p:leading-relaxed prose-li:my-0.5">
+                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.text}</ReactMarkdown>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
             </div>
         </div>
     );
