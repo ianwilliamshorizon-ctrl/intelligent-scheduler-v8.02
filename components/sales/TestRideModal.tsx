@@ -17,6 +17,7 @@ import {
     RotateCcw
 } from 'lucide-react';
 import { toast } from 'react-toastify';
+import { getImage } from '../../utils/imageStore';
 import {
     BusinessEntity,
     Prospect,
@@ -83,6 +84,23 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
     const [isUploadingBack, setIsUploadingBack] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isEmailing, setIsEmailing] = useState(false);
+    const [entityLogoUrl, setEntityLogoUrl] = useState<string | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        if (entity?.logoImageId) {
+            getImage(entity.logoImageId)
+                .then((url) => {
+                    if (!cancelled) setEntityLogoUrl(url || entity?.logoUrl || null);
+                })
+                .catch(() => {
+                    if (!cancelled) setEntityLogoUrl(entity?.logoUrl || null);
+                });
+        } else {
+            setEntityLogoUrl(entity?.logoUrl || null);
+        }
+        return () => { cancelled = true; };
+    }, [entity?.logoImageId, entity?.logoUrl]);
 
     const frontInputRef = useRef<HTMLInputElement>(null);
     const backInputRef = useRef<HTMLInputElement>(null);
@@ -267,7 +285,30 @@ export const TestRideModal: React.FC<TestRideModalProps> = ({
                 </style>
             </head>
             <body>
-                ${hasBlock('header_logo') ? `<h1>${company} — ${activity} Agreement &amp; Damage Waiver</h1>` : ''}
+                ${hasBlock('header_logo') ? `
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:14px;margin-bottom:16px;gap:16px;">
+                        <div style="display:flex;align-items:flex-start;gap:14px;">
+                            ${entityLogoUrl ? `<img src="${entityLogoUrl}" alt="${company}" style="max-height:56px;max-width:160px;object-fit:contain;" />` : ''}
+                            <div>
+                                <div style="font-size:20px;font-weight:900;text-transform:uppercase;letter-spacing:-0.02em;color:#0f172a;">${company}</div>
+                                <div style="font-size:11px;color:#475569;margin-top:2px;">
+                                    ${[entity?.addressLine1, entity?.addressLine2, entity?.city, entity?.postcode].filter(Boolean).join(', ')}
+                                </div>
+                                <div style="font-size:11px;color:#475569;margin-top:2px;">
+                                    ${[
+                                        entity?.phone ? `Tel: ${entity.phone}` : '',
+                                        entity?.email ? `Email: ${entity.email}` : '',
+                                        entity?.vatNumber ? `VAT: ${entity.vatNumber}` : ''
+                                    ].filter(Boolean).join(' • ')}
+                                </div>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-size:15px;font-weight:800;text-transform:uppercase;color:#4338ca;">${activity} Agreement</div>
+                            <div style="font-size:11px;color:#64748b;">Damage Waiver &amp; Liability</div>
+                        </div>
+                    </div>
+                ` : ''}
                 ${hasBlock('document_meta') ? `<div class="sub">Contract Ref: ${b.id} • Date: ${b.scheduledDate} at ${b.scheduledTime}</div>` : ''}
 
                 <div class="box">

@@ -1,5 +1,6 @@
 import React from 'react';
 import { BusinessEntity } from '../../types';
+import AsyncImage from '../AsyncImage';
 
 interface PrintableDocumentLayoutProps {
     entity?: BusinessEntity;
@@ -64,12 +65,27 @@ export const PrintableDocumentLayout: React.FC<PrintableDocumentLayoutProps> = (
 
             {/* Header fixed to top of every page */}
             <div className="print-header print-border flex justify-between items-start border-b-2 border-black print-border-b pb-4 px-2">
-                <div>
-                    <h1 className="text-2xl font-black text-gray-900 uppercase tracking-tighter">{entity?.name || 'BROOKSPEED'}</h1>
-                    <p className="text-[10px] text-gray-600 leading-tight">
-                        {entity?.addressLine1}{entity?.city ? `, ${entity.city}` : ''}{entity?.postcode ? `, ${entity.postcode}` : ''}
-                        {entity?.vatNumber && <span className="ml-2">• VAT: {entity.vatNumber}</span>}
-                    </p>
+                <div className="flex items-start gap-4">
+                    {entity?.logoImageId ? (
+                        <div className="h-14 w-auto max-w-[160px] flex-shrink-0 flex items-center">
+                            <AsyncImage imageId={entity.logoImageId} alt={entity.name || 'Company Logo'} className="max-h-14 w-auto object-contain" />
+                        </div>
+                    ) : entity?.logoUrl ? (
+                        <img src={entity.logoUrl} alt={entity.name || 'Company Logo'} className="max-h-14 w-auto max-w-[160px] object-contain flex-shrink-0" />
+                    ) : null}
+                    <div>
+                        <h1 className="text-2xl font-black text-gray-900 uppercase tracking-tighter">{entity?.name || 'BROOKSPEED'}</h1>
+                        <p className="text-[10px] text-gray-600 leading-tight">
+                            {[entity?.addressLine1, entity?.addressLine2, entity?.city, entity?.postcode].filter(Boolean).join(', ')}
+                        </p>
+                        <p className="text-[10px] text-gray-600 leading-tight mt-0.5">
+                            {[
+                                entity?.phone ? `Tel: ${entity.phone}` : null,
+                                entity?.email ? `Email: ${entity.email}` : null,
+                                entity?.vatNumber ? `VAT: ${entity.vatNumber}` : null,
+                            ].filter(Boolean).join(' • ')}
+                        </p>
+                    </div>
                 </div>
                 <div className="text-right">
                     <h2 className="text-xl font-bold text-indigo-700 uppercase">{title}</h2>

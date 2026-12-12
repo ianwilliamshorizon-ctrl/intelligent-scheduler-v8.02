@@ -1189,6 +1189,7 @@ export interface SaleVehicle {
     soldDate?: string;
     buyerCustomerId?: string;
     chargingHistory?: ChargingEvent[];
+    aiSalesNotes?: { role: 'user' | 'model'; text: string; createdAt?: string }[];
 }
 
 export interface SaleVersion {

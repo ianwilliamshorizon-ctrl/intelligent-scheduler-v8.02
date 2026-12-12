@@ -18,6 +18,7 @@ import { useApp } from '../core/state/AppContext';
 import { useData } from '../core/state/DataContext';
 import { deleteDocument } from '../core/db/index';
 import { toast } from 'react-toastify';
+import AsyncImage from './AsyncImage';
 
 const Section = ({ title, children, defaultOpen = false, icon: Icon }: { title: string, children?: React.ReactNode, defaultOpen?: boolean, icon: React.ElementType }) => {
     const [isOpen, setIsOpen] = useState(defaultOpen);
@@ -176,7 +177,7 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
     const [selectedChargerId, setSelectedChargerId] = useState('');
 
     // AI State
-    const [aiMessages, setAiMessages] = useState<{role: 'user' | 'model', text: string}[]>([]);
+    const [aiMessages, setAiMessages] = useState<{role: 'user' | 'model', text: string; createdAt?: string}[]>(saleVehicle.aiSalesNotes || []);
     const [aiInput, setAiInput] = useState('');
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [isSpeaking, setIsSpeaking] = useState(false);
@@ -217,7 +218,7 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
         setSelectedChargerId('');
         cloudSpeechSynthesis.cancel();
         setIsSpeaking(false);
-        setAiMessages([]);
+        setAiMessages(initialFormData.aiSalesNotes || []);
         setAiInput('');
     }, [saleVehicle, isOpen]);
 
@@ -237,6 +238,7 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
     }, [sortedVersions, currentVersionIndex]);
     
     const vehicle = useMemo(() => allVehicles.find(v => v.id === formData.vehicleId), [formData.vehicleId, allVehicles]);
+    const saleEntity = useMemo(() => businessEntities.find(e => e.id === formData.entityId), [businessEntities, formData.entityId]);
 
     const triggerAIPrint = useReactToPrint({
         contentRef: aiPrintRef,
@@ -491,10 +493,10 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
 
         setIsAnalyzing(true);
         const isFollowUp = !!userPrompt;
-        const newMessages = [...aiMessages];
+        const newMessages: { role: 'user' | 'model'; text: string; createdAt?: string }[] = [...aiMessages];
         
         if (isFollowUp) {
-            newMessages.push({ role: 'user', text: userPrompt! });
+            newMessages.push({ role: 'user', text: userPrompt!, createdAt: new Date().toISOString() });
             setAiMessages(newMessages);
             setAiInput('');
         }
@@ -525,7 +527,14 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
             const fullPrompt = `${systemContext}\n\nConversation History:\n${newMessages.map(m => `${m.role.toUpperCase()}: ${m.text}`).join('\n')}\n\n${!isFollowUp ? (mode === 'summary' ? 'QUICK APPROACH SUMMARY REQUEST' : 'INITIAL REPORT REQUEST') : `USER QUESTION: ${userPrompt}`}`;
 
             const result = await generateContent(fullPrompt);
-            setAiMessages([...newMessages, { role: 'model', text: result }]);
+            const updatedMessages: { role: 'user' | 'model'; text: string; createdAt?: string }[] = [
+                ...newMessages,
+                { role: 'model', text: result, createdAt: new Date().toISOString() },
+            ];
+            setAiMessages(updatedMessages);
+            const updatedFormData = { ...formData, aiSalesNotes: updatedMessages };
+            setFormData(updatedFormData);
+            onSave(updatedFormData);
         } catch (error) {
             console.error("AI Analysis Error:", error);
             setAiMessages([...newMessages, { role: 'model', text: "I encountered an error. Please try again." }]);
@@ -722,7 +731,19 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
                                             >
                                                 <Printer size={12} /> Print All
                                             </button>
-                                            <button type="button" onClick={() => setAiMessages([])} className="text-[10px] text-gray-400 uppercase font-bold hover:text-red-500 transition-colors bg-white px-2 py-1 rounded border border-gray-100 shadow-sm">Reset</button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setAiMessages([]);
+                                                    const updatedFormData = { ...formData, aiSalesNotes: [] };
+                                                    setFormData(updatedFormData);
+                                                    onSave(updatedFormData);
+                                                    toast.info('AI Sales Assistant history cleared');
+                                                }}
+                                                className="text-[10px] text-gray-400 uppercase font-bold hover:text-red-500 transition-colors bg-white px-2 py-1 rounded border border-gray-100 shadow-sm"
+                                            >
+                                                Reset
+                                            </button>
                                         </div>
                                     </div>
 
@@ -975,10 +996,37 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
             {/* Hidden printable AI Sales Assistant sheet */}
             <div className="hidden">
                 <div ref={aiPrintRef} className="p-8 text-gray-900 bg-white font-sans">
-                    <div className="border-b-2 border-indigo-600 pb-4 mb-6 flex justify-between items-start">
-                        <div>
+                    <div className="border-b-2 border-gray-900 pb-4 mb-4 flex justify-between items-start gap-4">
+                        <div className="flex items-start gap-4">
+                            {saleEntity?.logoImageId ? (
+                                <div className="h-14 w-auto max-w-[160px] flex-shrink-0 flex items-center">
+                                    <AsyncImage imageId={saleEntity.logoImageId} alt={saleEntity.name || 'Company Logo'} className="max-h-14 w-auto object-contain" />
+                                </div>
+                            ) : saleEntity?.logoUrl ? (
+                                <img src={saleEntity.logoUrl} alt={saleEntity.name || 'Company Logo'} className="max-h-14 w-auto max-w-[160px] object-contain flex-shrink-0" />
+                            ) : null}
+                            <div>
+                                <h2 className="text-xl font-black text-gray-900 uppercase tracking-tight">{saleEntity?.name || 'BROOKSPEED'}</h2>
+                                <p className="text-[11px] text-gray-600 leading-tight">
+                                    {[saleEntity?.addressLine1, saleEntity?.addressLine2, saleEntity?.city, saleEntity?.postcode].filter(Boolean).join(', ')}
+                                </p>
+                                <p className="text-[11px] text-gray-600 leading-tight mt-0.5">
+                                    {[
+                                        saleEntity?.phone ? `Tel: ${saleEntity.phone}` : null,
+                                        saleEntity?.email ? `Email: ${saleEntity.email}` : null,
+                                        saleEntity?.vatNumber ? `VAT: ${saleEntity.vatNumber}` : null,
+                                    ].filter(Boolean).join(' • ')}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="text-right">
                             <p className="text-xs font-bold uppercase tracking-widest text-indigo-600">{printTarget?.title || 'AI Sales Assistant'}</p>
-                            <h1 className="text-2xl font-black text-gray-900 mt-1">
+                            <p className="text-[11px] text-gray-400 mt-1">{new Date().toLocaleString('en-GB')}</p>
+                        </div>
+                    </div>
+                    <div className="border-b border-indigo-200 pb-3 mb-5 flex justify-between items-start">
+                        <div>
+                            <h1 className="text-2xl font-black text-gray-900">
                                 {vehicle?.make} {vehicle?.model}
                             </h1>
                             <p className="text-sm text-gray-600 mt-0.5">
@@ -991,7 +1039,6 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
                             <p className="text-xl font-black text-indigo-700">
                                 {formatCurrency(formData.versions.find(v => v.versionId === formData.activeVersionId)?.listPrice || 0)}
                             </p>
-                            <p className="text-[11px] text-gray-400 mt-1">{new Date().toLocaleString('en-GB')}</p>
                         </div>
                     </div>
                     <div className="space-y-5">
