@@ -6,7 +6,11 @@ export type UsePersistentStateTuple<T> = [T, React.Dispatch<React.SetStateAction
 
 export interface UsePersistentStateOptions {
     deferMs?: number;
+    /** Minimum ms between automatic background Firestore full-collection reads when IndexedDB cache is present. */
+    syncTtlMs?: number;
 }
+
+const SYNC_TS_PREFIX = 'brooks_sync_ts_';
 
 /**
  * A hook to manage state that is persisted in IndexedDB and synchronized with Firestore.
@@ -19,6 +23,7 @@ export function usePersistentState<T>(
     options?: UsePersistentStateOptions
 ): UsePersistentStateTuple<T> {
     const deferMs = options?.deferMs ?? 0;
+    const syncTtlMs = options?.syncTtlMs ?? 5 * 60 * 1000;
 
     // Initialize state with the provided default initialValue.
     // The actual state will be loaded asynchronously from IndexedDB and/or Firestore.
@@ -42,6 +47,7 @@ export function usePersistentState<T>(
             
             skipNextIdbWriteRef.current = true;
             await idbSet(key, newState); // Update the IndexedDB cache.
+            try { localStorage.setItem(`${SYNC_TS_PREFIX}${key}`, String(Date.now())); } catch {}
             setState(newState as T);     // Update the React state.
         } catch (error) {
             console.error(`[Sync] Failed to refresh '${key}' from Firestore:`, error);
@@ -75,7 +81,22 @@ export function usePersistentState<T>(
                 setIsInitialized(true);
             }
 
-            // 3. Refresh data from Firestore in the background (optionally staggered for Tier 2 collections).
+            // 3. Refresh data from Firestore in the background only if cache is missing or stale past syncTtlMs.
+            let isCacheFresh = false;
+            if (cachedState !== undefined && syncTtlMs > 0) {
+                try {
+                    const lastSynced = Number(localStorage.getItem(`${SYNC_TS_PREFIX}${key}`) || 0);
+                    if (lastSynced > 0 && Date.now() - lastSynced < syncTtlMs) {
+                        isCacheFresh = true;
+                    }
+                } catch {}
+            }
+
+            if (isCacheFresh) {
+                if (isMounted) setIsLoading(false);
+                return;
+            }
+
             const runBgSync = async () => {
                 await refreshStateFromDb();
                 if (isMounted) {
@@ -100,7 +121,7 @@ export function usePersistentState<T>(
             isMounted = false;
             if (bgTimer) clearTimeout(bgTimer);
         };
-    }, [key, refreshStateFromDb, skipLoad, deferMs]);
+    }, [key, refreshStateFromDb, skipLoad, deferMs, syncTtlMs]);
 
     // Effect to persist local user state changes to the IndexedDB cache.
     useEffect(() => {

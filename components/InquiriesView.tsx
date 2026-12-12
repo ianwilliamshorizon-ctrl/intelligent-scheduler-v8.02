@@ -1066,13 +1066,14 @@ const InquiriesView: React.FC<InquiriesViewProps> = (props) => {
         return () => unsubscribe();
     }, []);
 
-    // Automatically trigger email sync if not run in the last 5 minutes
+    // Automatically trigger email sync if not run in the last 5 minutes (wait until syncStatus loads)
     React.useEffect(() => {
-        const lastRun = syncStatus?.lastRunTime ? new Date(syncStatus.lastRunTime).getTime() : 0;
+        if (!syncStatus) return;
+        const lastRun = syncStatus.lastRunTime ? new Date(syncStatus.lastRunTime).getTime() : 0;
         if (Date.now() - lastRun > 5 * 60 * 1000) {
             triggerEmailSync().catch(err => console.error("Auto email sync error:", err));
         }
-    }, [syncStatus?.lastRunTime]);
+    }, [syncStatus]);
 
     // Auto-fix missing inquiry numbers
     React.useEffect(() => {
