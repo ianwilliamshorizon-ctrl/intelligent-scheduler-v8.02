@@ -183,18 +183,6 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
     const aiPrintRef = useRef<HTMLDivElement>(null);
     const [printTarget, setPrintTarget] = useState<{ title: string; messages: { role: 'user' | 'model'; text: string }[] } | null>(null);
 
-    const triggerAIPrint = useReactToPrint({
-        contentRef: aiPrintRef,
-        documentTitle: `AI_Sales_Assistant_${vehicle?.make || 'Vehicle'}_${vehicle?.registration || 'Stock'}_${new Date().toISOString().split('T')[0]}`,
-        onAfterPrint: () => setPrintTarget(null),
-    });
-
-    useEffect(() => {
-        if (printTarget) {
-            triggerAIPrint();
-        }
-    }, [printTarget, triggerAIPrint]);
-
     useEffect(() => {
         let initialFormData = { ...saleVehicle };
         // Backward compatibility for data created before versioning
@@ -249,6 +237,18 @@ const ManageSaleVehicleModal: React.FC<ManageSaleVehicleModalProps> = ({ isOpen,
     }, [sortedVersions, currentVersionIndex]);
     
     const vehicle = useMemo(() => allVehicles.find(v => v.id === formData.vehicleId), [formData.vehicleId, allVehicles]);
+
+    const triggerAIPrint = useReactToPrint({
+        contentRef: aiPrintRef,
+        documentTitle: `AI_Sales_Assistant_${vehicle?.make || 'Vehicle'}_${vehicle?.registration || 'Stock'}_${new Date().toISOString().split('T')[0]}`,
+        onAfterPrint: () => setPrintTarget(null),
+    });
+
+    useEffect(() => {
+        if (printTarget) {
+            triggerAIPrint();
+        }
+    }, [printTarget, triggerAIPrint]);
     
     const availableInvoices = useMemo(() => {
         const vehicleJobs = allJobs.filter(j => j.vehicleId === saleVehicle.vehicleId);
