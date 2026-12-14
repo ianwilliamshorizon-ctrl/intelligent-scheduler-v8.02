@@ -39,10 +39,17 @@ const EstimatesView = ({ onOpenEstimateModal, onViewEstimate, onSmartCreateClick
     const [statusFilter, setStatusFilter] = useState<Estimate['status'][]>([]);
     const [startDate, setStartDate] = useState(() => getRelativeDate(-30));
     const [endDate, setEndDate] = useState(() => getRelativeDate(0));
+    const [showAllDates, setShowAllDates] = useState(false);
     const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
     const [isCreatingPackage, setIsCreatingPackage] = useState(false);
 
-    const customerMap = useMemo(() => new Map(customers.map(c => [c.id, `${String(c?.forename ?? '')} ${String(c?.surname ?? '')}`])), [customers]);
+    const customerMap = useMemo(() => new Map(customers.map(c => {
+        const personName = `${String(c?.forename ?? '')} ${String(c?.surname ?? '')}`.trim();
+        const displayName = c?.companyName
+            ? (personName ? `${c.companyName} (${personName})` : c.companyName)
+            : personName;
+        return [c.id, displayName || 'Unknown Customer'];
+    })), [customers]);
     const customerObjMap = useMemo(() => new Map(customers.map(c => [c.id, c])), [customers]);
     const vehicleMap = useMemo(() => new Map(vehicles.filter(v => v && v.id).map(v => [v.id, v])), [vehicles]);
     const userMap = useMemo(() => new Map(users.map(u => [u.id, u?.name ?? 'Unknown User'])), [users]);
@@ -54,38 +61,52 @@ const EstimatesView = ({ onOpenEstimateModal, onViewEstimate, onSmartCreateClick
     const filteredEstimates = useMemo(() => {
         const thirtyDaysAgo = getRelativeDate(-30);
         const selectedEntity = businessEntities.find(e => e.id === selectedEntityId);
+        const trimmedFilter = filter.trim();
+        const lowerFilter = trimmedFilter.toLowerCase();
+        const compactFilter = lowerFilter.replace(/\s/g, '');
+        const isSearching = trimmedFilter.length > 0;
 
         return estimates.filter(estimate => {
             if (!estimate) return false;
 
-            const vehicle = vehicleMap.get(estimate.vehicleId);
-            const customer = customerMap.get(estimate.customerId);
+            const vehicle = estimate.vehicleId ? vehicleMap.get(estimate.vehicleId) : undefined;
+            const customer = estimate.customerId ? customerMap.get(estimate.customerId) : undefined;
+            const customerObj = estimate.customerId ? customerObjMap.get(estimate.customerId) : undefined;
 
-            if (!vehicle || !customer) {
+            if (selectedEntityId !== 'all') {
+                const matchesById = estimate.entityId === selectedEntityId;
+                const matchesByPrefix = Boolean(selectedEntity?.shortCode && estimate.estimateNumber?.startsWith(selectedEntity.shortCode));
+                if (!matchesById && !matchesByPrefix) return false;
+            }
+
+            // Always search across all dates when typing a query or when "All Dates" is enabled
+            if (!isSearching && !showAllDates && estimate.issueDate && estimate.issueDate < thirtyDaysAgo) {
                 return false;
             }
 
-            if (selectedEntityId !== 'all' && selectedEntity?.shortCode) {
-                if (!estimate.estimateNumber?.startsWith(selectedEntity.shortCode)) return false;
-            } else if (selectedEntityId !== 'all') {
-                if (estimate.entityId !== selectedEntityId) return false;
-            }
-            if (estimate.issueDate < thirtyDaysAgo) return false;
-
-            const lowerFilter = filter.toLowerCase();
-
-            const matchesSearch = filter === '' ||
-                estimate.estimateNumber?.toLowerCase().includes(lowerFilter) ||
+            const matchesSearch = !isSearching ||
+                (estimate.estimateNumber?.toLowerCase().includes(lowerFilter)) ||
+                (estimate.notes?.toLowerCase().includes(lowerFilter)) ||
                 (customer && customer.toLowerCase().includes(lowerFilter)) ||
+                (customerObj && (
+                    customerObj.companyName?.toLowerCase().includes(lowerFilter) ||
+                    customerObj.forename?.toLowerCase().includes(lowerFilter) ||
+                    customerObj.surname?.toLowerCase().includes(lowerFilter) ||
+                    customerObj.email?.toLowerCase().includes(lowerFilter) ||
+                    customerObj.phone?.toLowerCase().includes(lowerFilter) ||
+                    customerObj.mobile?.toLowerCase().includes(lowerFilter)
+                )) ||
                 (vehicle && (
-                    (vehicle.registration?.toLowerCase().replace(/\s/g, '') ?? '').includes(lowerFilter.replace(/\s/g, '')) ||
-                    (vehicle.previousRegistrations || []).some(pr => pr.registration?.toLowerCase().replace(/\s/g, '').includes(lowerFilter.replace(/\s/g, '')))
+                    (vehicle.registration?.toLowerCase().replace(/\s/g, '') ?? '').includes(compactFilter) ||
+                    (vehicle.make?.toLowerCase().includes(lowerFilter)) ||
+                    (vehicle.model?.toLowerCase().includes(lowerFilter)) ||
+                    (vehicle.previousRegistrations || []).some(pr => pr.registration?.toLowerCase().replace(/\s/g, '').includes(compactFilter))
                 ));
 
             const matchesStatus = statusFilter.length === 0 || statusFilter.includes(estimate.status);
             return matchesSearch && matchesStatus;
         }).sort((a, b) => (b.issueDate ?? '').localeCompare(a.issueDate ?? '') || (b.estimateNumber ?? '').localeCompare(a.estimateNumber ?? ''));
-    }, [estimates, filter, statusFilter, customerMap, vehicleMap, selectedEntityId, businessEntities, startDate, endDate]);
+    }, [estimates, filter, statusFilter, customerMap, customerObjMap, vehicleMap, selectedEntityId, businessEntities, showAllDates]);
 
     const calculateTotal = (lineItems: EstimateLineItem[]) => {
         let totalNet = 0;
@@ -227,7 +248,7 @@ const EstimatesView = ({ onOpenEstimateModal, onViewEstimate, onSmartCreateClick
     return (
         <div className="w-full h-full flex flex-col p-4 sm:p-6 bg-gray-50">
             <header className="flex justify-between items-center mb-4 flex-shrink-0">
-                <h2 className="text-xl md:text-2xl font-bold text-gray-800 flex items-center gap-2">Estimates <span className="text-gray-500 font-medium text-lg">({startDate || "Any"} to {endDate || "Any"})</span></h2>
+                <h2 className="text-xl md:text-2xl font-bold text-gray-800 flex items-center gap-2">Estimates <span className="text-gray-500 font-medium text-lg">({(filter.trim() || showAllDates) ? 'All Dates' : `${startDate || 'Any'} to ${endDate || 'Any'}`})</span></h2>
                 <div className="flex items-center gap-2">
                     <button onClick={handlePrintList} className="flex items-center gap-2 py-2 px-4 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:bg-gray-700">
                         <Printer size={16} /> Print List
@@ -241,11 +262,25 @@ const EstimatesView = ({ onOpenEstimateModal, onViewEstimate, onSmartCreateClick
                 </div>
             </header>
 
-            <div className="flex justify-between items-center mb-4 flex-shrink-0">
+            <div className="flex flex-wrap justify-between items-center gap-3 mb-4 flex-shrink-0">
                 <StatusFilter statuses={estimateStatusOptions} selectedStatuses={statusFilter} onToggle={handleStatusToggle} />
-                <div className="relative w-full max-w-sm">
-                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input type="text" placeholder="Search by number, customer, or vehicle..." value={filter} onChange={e => setFilter(e.target.value)} className="w-full p-2 pl-9 border rounded-lg" />
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <button
+                        type="button"
+                        onClick={() => setShowAllDates(prev => !prev)}
+                        className={`px-3 py-2 text-xs font-bold rounded-lg border transition-colors whitespace-nowrap cursor-pointer ${
+                            showAllDates
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'
+                        }`}
+                        title="Toggle between last 30 days and all historical estimates"
+                    >
+                        {showAllDates ? 'Showing All Dates' : 'Last 30 Days'}
+                    </button>
+                    <div className="relative w-full sm:w-72">
+                        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <input type="text" placeholder="Search by number, customer, or vehicle..." value={filter} onChange={e => setFilter(e.target.value)} className="w-full p-2 pl-9 border rounded-lg bg-white" />
+                    </div>
                 </div>
             </div>
 
