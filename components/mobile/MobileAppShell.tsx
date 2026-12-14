@@ -9,8 +9,9 @@ import {
     RefreshCw, Monitor, Search, Car, User as UserIcon, Clock,
     TrendingUp, Building2, ChevronRight, X, Camera, AlertTriangle,
     ShieldAlert, Sparkles, Check, Play, ArrowRight, Layers, Users,
-    FileText, Key, Mail, Gauge
+    FileText, Key, Mail, Gauge, PoundSterling, Archive, ShoppingBag
 } from 'lucide-react';
+import { useData } from '../../core/state/DataContext';
 import { formatReadableDate, formatScheduledArrivalDate, getEffectiveJobScheduledDate } from '../../core/utils/dateUtils';
 import { TIME_SEGMENTS } from '../../constants';
 import {
@@ -64,6 +65,15 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
     const isDirectorOrAdmin = currentUser.role === 'Director' || currentUser.role === 'Admin' || currentUser.role === 'admin' || currentUser.role === 'Dispatcher' || currentUser.role !== 'Engineer';
     const [activeTab, setActiveTab] = useState<MobileTab>(() => isDirectorOrAdmin ? 'director' : 'schedule');
     const [selectedEngineerFilter, setSelectedEngineerFilter] = useState<string>('all');
+    const {
+        purchases = [],
+        purchaseOrders = [],
+        saleVehicles = [],
+        prospects = [],
+        storageBookings = [],
+        rentalBookings = [],
+        absenceRequests = [],
+    } = useData();
 
     const { isOnline, pendingCount, triggerSync, isSyncing } = useOfflineSyncStatus(async (col, rec) => {
         if (col === 'jobs') {
@@ -392,9 +402,19 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         const curYear = now.getFullYear();
         const curMonth = now.getMonth();
         const todayStr = now.toISOString().split('T')[0];
+        const matchesEntity = (entityId?: string | null) =>
+            !selectedEntityId || selectedEntityId === 'all' || entityId === selectedEntityId;
+
+        const estimateMap = new Map(estimates.map(e => [e.id, e]));
+        const entityMap = new Map(businessEntities.map(e => [e.id, e]));
+
+        const getEstimateNet = (est?: Estimate) => {
+            if (!est) return 0;
+            return (est.lineItems || []).reduce((s, li) => s + ((li.quantity || 1) * (li.unitPrice || 0)), 0);
+        };
 
         const monthlyInvoices = invoices.filter(inv => {
-            if (selectedEntityId && selectedEntityId !== 'all' && inv.entityId !== selectedEntityId) return false;
+            if (!matchesEntity(inv.entityId)) return false;
             if (!inv.issueDate) return false;
             const d = new Date(inv.issueDate);
             return d.getFullYear() === curYear && d.getMonth() === curMonth;
@@ -406,42 +426,203 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
             return sum + laborLines.reduce((s, li) => s + ((li.quantity || 1) * (li.unitPrice || 0)), 0);
         }, 0);
 
-        const openEstimates = estimates.filter(e => {
-            if (selectedEntityId && selectedEntityId !== 'all' && e.entityId !== selectedEntityId) return false;
-            return e.status === 'Draft' || e.status === 'Sent';
+        const invoicedToday = invoices
+            .filter(inv => matchesEntity(inv.entityId) && inv.issueDate?.startsWith(todayStr))
+            .reduce((sum, inv) => sum + (inv.totalAmount || inv.grandTotal || 0), 0);
+
+        const unpaidInvoices = invoices.filter(inv => matchesEntity(inv.entityId) && inv.status !== 'Paid');
+        const unpaidInvoicesTotal = unpaidInvoices.reduce((sum, inv) => sum + (inv.totalAmount || inv.grandTotal || 0), 0);
+
+        // Today's scheduled jobs -> Predicted Daily Revenue, Labor Cost & Utilisation
+        const entityJobsFiltered = jobs.filter(j => matchesEntity(j.entityId) && j.status !== 'Cancelled');
+        const jobsScheduledToday = entityJobsFiltered.filter(j => {
+            const hasTodaySegment = (j.segments || []).some(s => s.date === todayStr);
+            const effDate = getEffectiveJobScheduledDate(j);
+            return hasTodaySegment || (effDate && effDate.startsWith(todayStr));
         });
-        const openEstimatesTotal = openEstimates.reduce((sum, e) => {
-            return sum + (e.lineItems || []).reduce((s, li) => s + ((li.quantity || 1) * (li.unitPrice || 0)), 0);
+
+        let scheduledHoursToday = 0;
+        let predictedDailyRevenue = 0;
+        let dailyLaborCost = 0;
+        const todayJobIds = new Set<string>();
+
+        jobsScheduledToday.forEach(j => {
+            todayJobIds.add(j.id);
+            const ent = j.entityId ? entityMap.get(j.entityId) : undefined;
+            const laborRate = ent?.laborRate || 110;
+            const laborCostRate = ent?.laborCostRate || 38;
+            const todaySegs = (j.segments || []).filter(s => s.date === todayStr);
+            const hrs = todaySegs.length > 0
+                ? todaySegs.reduce((s, seg) => s + (seg.duration || 1), 0)
+                : (j.estimatedHours || 2);
+            scheduledHoursToday += hrs;
+            dailyLaborCost += hrs * laborCostRate;
+
+            const linkedEst = j.estimateId ? estimateMap.get(j.estimateId) : undefined;
+            const estNet = getEstimateNet(linkedEst);
+            predictedDailyRevenue += estNet > 0 ? estNet : (hrs * laborRate);
+        });
+
+        // Add any invoices raised today for non-today jobs (e.g. walk-ins / sales)
+        const extraInvoicedToday = invoices
+            .filter(inv => matchesEntity(inv.entityId) && inv.issueDate?.startsWith(todayStr) && (!inv.jobId || !todayJobIds.has(inv.jobId)))
+            .reduce((sum, inv) => sum + (inv.totalAmount || inv.grandTotal || 0), 0);
+        predictedDailyRevenue += extraInvoicedToday;
+
+        const dailyPurchasesCost = purchases
+            .filter(p => matchesEntity(p.entityId) && p.purchaseDate?.startsWith(todayStr))
+            .reduce((sum, p) => sum + (p.purchasePrice || 0), 0);
+
+        const dailyPOCost = purchaseOrders
+            .filter(po => matchesEntity(po.entityId) && po.status !== 'Cancelled' && po.orderDate?.startsWith(todayStr))
+            .reduce((sum, po) => sum + (po.lineItems || []).reduce((s, li) => s + ((li.quantity || 1) * (li.unitPrice || 0)), 0), 0);
+
+        const predictedDailyCost = dailyLaborCost + dailyPurchasesCost + dailyPOCost;
+        const predictedDailyProfit = predictedDailyRevenue - predictedDailyCost;
+        const predictedDailyMarginPct = predictedDailyRevenue > 0
+            ? Math.round((predictedDailyProfit / predictedDailyRevenue) * 100)
+            : 0;
+
+        // MTD Costs
+        const mtdPurchasesCost = purchases
+            .filter(p => {
+                if (!matchesEntity(p.entityId) || !p.purchaseDate) return false;
+                const d = new Date(p.purchaseDate);
+                return d.getFullYear() === curYear && d.getMonth() === curMonth;
+            })
+            .reduce((sum, p) => sum + (p.purchasePrice || 0), 0);
+
+        const mtdPOCost = purchaseOrders
+            .filter(po => {
+                if (!matchesEntity(po.entityId) || po.status === 'Cancelled' || !po.orderDate) return false;
+                const d = new Date(po.orderDate);
+                return d.getFullYear() === curYear && d.getMonth() === curMonth;
+            })
+            .reduce((sum, po) => sum + (po.lineItems || []).reduce((s, li) => s + ((li.quantity || 1) * (li.unitPrice || 0)), 0), 0);
+
+        const mtdTotalCosts = mtdPurchasesCost + mtdPOCost;
+        const mtdNetEstimate = totalInvoiced - mtdTotalCosts;
+
+        // Workshop Capacity
+        const relevantEntities = (!selectedEntityId || selectedEntityId === 'all')
+            ? businessEntities.filter(e => !e.type || e.type === 'Workshop')
+            : businessEntities.filter(e => e.id === selectedEntityId);
+        const entityEngineers = engineers.filter(eng => matchesEntity(eng.entityId));
+        const configuredCap = relevantEntities.reduce((sum, e) => sum + (e.dailyCapacityHours || 0), 0);
+        const dailyCapacityHours = configuredCap > 0 ? configuredCap : Math.max(8, entityEngineers.length * 8);
+        const utilizationPct = Math.min(100, Math.round((scheduledHoursToday / dailyCapacityHours) * 100));
+
+        // Vehicles On Site & In Care
+        const workshopOnSiteCount = entityJobsFiltered.filter(j => j.vehicleStatus === 'On Site').length;
+        const offSitePartnerCount = entityJobsFiltered.filter(j => j.vehicleStatus === 'Off-Site (Partner)').length;
+        const storageOnSiteCount = storageBookings.filter(b => !b.endDate && (matchesEntity(b.entityId) || selectedEntityId === 'ent_storage')).length;
+        const rentalsOutCount = rentalBookings.filter(r =>
+            matchesEntity(r.entityId) &&
+            r.status !== 'Cancelled' &&
+            r.startDate <= todayStr &&
+            r.endDate >= todayStr
+        ).length;
+        const totalVehiclesInCare = workshopOnSiteCount + offSitePartnerCount + storageOnSiteCount;
+
+        // WIP, Bottlenecks & Ready to Invoice
+        const activeJobs = entityJobsFiltered.filter(j => j.status === 'In Progress');
+        const unallocatedJobsCount = entityJobsFiltered.filter(j => (j.segments || []).some(s => s.status === 'Unallocated')).length;
+        const awaitingPartsCount = entityJobsFiltered.filter(j => j.status === 'Awaiting Parts').length;
+        const readyToInvoiceJobs = entityJobsFiltered.filter(j => j.status === 'Complete' && !j.invoiceId);
+        const readyToInvoiceValue = readyToInvoiceJobs.reduce((sum, j) => {
+            const linkedEst = j.estimateId ? estimateMap.get(j.estimateId) : undefined;
+            const estNet = getEstimateNet(linkedEst);
+            const ent = j.entityId ? entityMap.get(j.entityId) : undefined;
+            return sum + (estNet > 0 ? estNet : (j.estimatedHours || 1) * (ent?.laborRate || 110));
         }, 0);
 
-        const activeJobs = jobs.filter(j => {
-            if (selectedEntityId && selectedEntityId !== 'all' && j.entityId !== selectedEntityId) return false;
-            return j.status === 'In Progress';
-        });
+        const openEstimates = estimates.filter(e => matchesEntity(e.entityId) && (e.status === 'Draft' || e.status === 'Sent'));
+        const openEstimatesTotal = openEstimates.reduce((sum, e) => sum + getEstimateNet(e), 0);
 
-        const completedToday = jobs.filter(j => {
-            if (selectedEntityId && selectedEntityId !== 'all' && j.entityId !== selectedEntityId) return false;
-            return j.status === 'Complete' && (j.completedAt?.startsWith(todayStr) || j.scheduledDate?.startsWith(todayStr));
-        });
+        const completedToday = entityJobsFiltered.filter(j =>
+            j.status === 'Complete' && (j.completedAt?.startsWith(todayStr) || j.scheduledDate?.startsWith(todayStr))
+        );
 
         const urgentInquiries = inquiries.filter(i => {
             if (selectedEntityId && selectedEntityId !== 'all' && i.entityId && i.entityId !== selectedEntityId) return false;
             return i.status === 'Inbox' || i.status === 'New Requests' || (i as any).isUrgent;
         }).slice(0, 6);
 
-        const urgentFindingsCount = jobs.flatMap(j => (j.inspectionFindings || []).filter(f => f.severity === 'urgent')).length;
+        const urgentFindingsCount = entityJobsFiltered.flatMap(j => (j.inspectionFindings || []).filter(f => f.severity === 'urgent')).length;
+
+        // Sales & Dealership Pulse
+        const activeSaleStock = saleVehicles.filter(sv => matchesEntity(sv.entityId) && (sv.status === 'Available' || sv.status === 'Reserved' || sv.status === 'For Sale'));
+        const showroomStockValue = activeSaleStock.reduce((sum, sv) => {
+            const activeVer = (sv.versions || []).find(v => v.versionId === sv.activeVersionId) || (sv.versions || [])[0];
+            return sum + (activeVer?.listPrice || sv.price || 0);
+        }, 0);
+        const depositsHeld = saleVehicles
+            .filter(sv => matchesEntity(sv.entityId) && sv.status === 'Reserved')
+            .reduce((sum, sv) => sum + (sv.depositAmount || 0), 0);
+        const activeProspectsCount = prospects.filter(p => matchesEntity(p.entityId) && p.status !== 'Won' && p.status !== 'Lost' && p.status !== 'Archived').length;
+
+        // Team Attendance
+        const absentTodayCount = absenceRequests.filter(a => a.status === 'Approved' && a.startDate <= todayStr && a.endDate >= todayStr).length;
+        const pendingAbsenceCount = absenceRequests.filter(a => a.status === 'Pending').length;
+
+        // Per-entity snapshot
+        const entitySnapshots = businessEntities.map(ent => {
+            const entOnSite = jobs.filter(j => j.entityId === ent.id && j.status !== 'Cancelled' && (j.vehicleStatus === 'On Site' || j.vehicleStatus === 'Off-Site (Partner)')).length
+                + storageBookings.filter(b => !b.endDate && b.entityId === ent.id).length;
+            const entMtd = invoices
+                .filter(inv => inv.entityId === ent.id && inv.issueDate && new Date(inv.issueDate).getFullYear() === curYear && new Date(inv.issueDate).getMonth() === curMonth)
+                .reduce((s, inv) => s + (inv.totalAmount || inv.grandTotal || 0), 0);
+            return {
+                id: ent.id,
+                name: ent.shortCode || ent.name || 'Division',
+                fullName: ent.name || 'Division',
+                onSite: entOnSite,
+                mtdInvoiced: entMtd,
+                color: ent.color || '#6366f1',
+            };
+        }).filter(s => s.onSite > 0 || s.mtdInvoiced > 0);
 
         return {
             totalInvoiced,
             netLabor,
+            invoicedToday,
+            unpaidInvoicesCount: unpaidInvoices.length,
+            unpaidInvoicesTotal,
+            predictedDailyRevenue,
+            predictedDailyCost,
+            predictedDailyProfit,
+            predictedDailyMarginPct,
+            dailyLaborCost,
+            dailyPartsCost: dailyPurchasesCost + dailyPOCost,
+            mtdTotalCosts,
+            mtdNetEstimate,
+            scheduledHoursToday,
+            dailyCapacityHours,
+            utilizationPct,
+            workshopOnSiteCount,
+            offSitePartnerCount,
+            storageOnSiteCount,
+            rentalsOutCount,
+            totalVehiclesInCare,
+            unallocatedJobsCount,
+            awaitingPartsCount,
+            readyToInvoiceCount: readyToInvoiceJobs.length,
+            readyToInvoiceValue,
             openEstimatesCount: openEstimates.length,
             openEstimatesTotal,
             activeJobsCount: activeJobs.length,
             completedTodayCount: completedToday.length,
             urgentInquiries,
-            urgentFindingsCount
+            urgentFindingsCount,
+            showroomStockCount: activeSaleStock.length,
+            showroomStockValue,
+            depositsHeld,
+            activeProspectsCount,
+            absentTodayCount,
+            pendingAbsenceCount,
+            entitySnapshots,
         };
-    }, [invoices, estimates, jobs, inquiries, selectedEntityId]);
+    }, [invoices, estimates, jobs, inquiries, purchases, purchaseOrders, saleVehicles, prospects, storageBookings, rentalBookings, engineers, businessEntities, absenceRequests, selectedEntityId]);
 
     // Render UK Registration Plate badge
     const renderUKPlate = (vrm: string) => {
@@ -1523,8 +1704,146 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
 
             {/* TAB 5: DIRECTOR POCKET */}
             {activeTab === 'director' && (
-                <main className="flex-1 p-4 max-w-2xl w-full mx-auto space-y-4">
-                    {/* MTD Revenue Hero Card */}
+                <main className="flex-1 p-4 max-w-2xl w-full mx-auto space-y-4 pb-24">
+                    {/* 1. Today's Predicted Revenue, Cost & Margin Pulse */}
+                    <div className="bg-gradient-to-br from-emerald-950/90 via-slate-900 to-slate-900 border border-emerald-700/40 rounded-2xl p-4 shadow-xl">
+                        <div className="flex items-center justify-between text-xs font-semibold mb-2">
+                            <span className="flex items-center gap-1.5 text-emerald-300">
+                                <PoundSterling size={14} className="text-emerald-400" />
+                                Today&apos;s Predicted P&amp;L
+                            </span>
+                            <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${
+                                directorKPIs.predictedDailyMarginPct >= 40
+                                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                    : directorKPIs.predictedDailyMarginPct >= 20
+                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                                        : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                            }`}>
+                                {directorKPIs.predictedDailyMarginPct}% Margin
+                            </span>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2">
+                            <div>
+                                <span className="text-[10px] uppercase font-bold text-slate-400 block">Pred. Revenue</span>
+                                <span className="text-xl font-black text-white">{formatCurrency(directorKPIs.predictedDailyRevenue)}</span>
+                            </div>
+                            <div>
+                                <span className="text-[10px] uppercase font-bold text-slate-400 block">Daily Cost</span>
+                                <span className="text-xl font-black text-rose-300">{formatCurrency(directorKPIs.predictedDailyCost)}</span>
+                            </div>
+                            <div className="text-right">
+                                <span className="text-[10px] uppercase font-bold text-slate-400 block">Net Est.</span>
+                                <span className={`text-xl font-black ${directorKPIs.predictedDailyProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                    {formatCurrency(directorKPIs.predictedDailyProfit)}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                            <span>Labor Cost: <strong className="text-slate-200">{formatCurrency(directorKPIs.dailyLaborCost)}</strong></span>
+                            <span>Parts/POs: <strong className="text-slate-200">{formatCurrency(directorKPIs.dailyPartsCost)}</strong></span>
+                            <span>Billed Today: <strong className="text-emerald-300">{formatCurrency(directorKPIs.invoicedToday)}</strong></span>
+                        </div>
+                    </div>
+
+                    {/* 2. Cars On Site & Workshop Capacity */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setCockpitFilter('all-onsite');
+                                setActiveTab('cockpit');
+                            }}
+                            className="bg-slate-900 border border-slate-800 hover:border-indigo-500/50 rounded-2xl p-3.5 text-left shadow-sm transition active:scale-[0.98] cursor-pointer"
+                        >
+                            <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                                    <Car size={13} className="text-sky-400" /> Cars On Site
+                                </span>
+                                <ChevronRight size={14} className="text-slate-500" />
+                            </div>
+                            <div className="text-2xl font-black text-white mt-1">{directorKPIs.totalVehiclesInCare}</div>
+                            <div className="flex flex-wrap gap-1.5 mt-2 text-[10px] font-semibold">
+                                <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300">{directorKPIs.workshopOnSiteCount} Workshop</span>
+                                {directorKPIs.storageOnSiteCount > 0 && (
+                                    <span className="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300">{directorKPIs.storageOnSiteCount} Storage</span>
+                                )}
+                                {directorKPIs.rentalsOutCount > 0 && (
+                                    <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">{directorKPIs.rentalsOutCount} Loan Out</span>
+                                )}
+                            </div>
+                        </button>
+
+                        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 text-left shadow-sm">
+                            <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                                    <Gauge size={13} className="text-indigo-400" /> Bay Utilisation
+                                </span>
+                                <span className="text-[11px] font-black text-indigo-300">{directorKPIs.utilizationPct}%</span>
+                            </div>
+                            <div className="text-2xl font-black text-white mt-1">
+                                {directorKPIs.scheduledHoursToday.toFixed(1)}h <span className="text-xs font-semibold text-slate-400">/ {directorKPIs.dailyCapacityHours}h</span>
+                            </div>
+                            <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2">
+                                <div
+                                    className={`h-full rounded-full ${directorKPIs.utilizationPct >= 85 ? 'bg-emerald-500' : directorKPIs.utilizationPct >= 55 ? 'bg-indigo-500' : 'bg-amber-500'}`}
+                                    style={{ width: `${directorKPIs.utilizationPct}%` }}
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 3. Workshop Live Status Grid */}
+                    <div className="grid grid-cols-4 gap-2">
+                        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 text-center shadow-xs">
+                            <Wrench size={16} className="mx-auto text-indigo-400 mb-1" />
+                            <span className="text-lg font-black text-white">{directorKPIs.activeJobsCount}</span>
+                            <span className="text-[9px] text-slate-400 block font-bold uppercase mt-0.5">On Lifts</span>
+                        </div>
+
+                        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 text-center shadow-xs">
+                            <CheckCircle2 size={16} className="mx-auto text-emerald-400 mb-1" />
+                            <span className="text-lg font-black text-white">{directorKPIs.completedTodayCount}</span>
+                            <span className="text-[9px] text-slate-400 block font-bold uppercase mt-0.5">Done Today</span>
+                        </div>
+
+                        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 text-center shadow-xs">
+                            <Clock size={16} className="mx-auto text-amber-400 mb-1" />
+                            <span className="text-lg font-black text-white">{directorKPIs.unallocatedJobsCount}</span>
+                            <span className="text-[9px] text-slate-400 block font-bold uppercase mt-0.5">Unallocated</span>
+                        </div>
+
+                        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-2.5 text-center shadow-xs">
+                            <AlertOctagon size={16} className="mx-auto text-rose-400 mb-1" />
+                            <span className="text-lg font-black text-white">{directorKPIs.urgentFindingsCount}</span>
+                            <span className="text-[9px] text-slate-400 block font-bold uppercase mt-0.5">Urgent Fixes</span>
+                        </div>
+                    </div>
+
+                    {/* 4. WIP & Cashflow Pipeline */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setCockpitFilter('ready-invoice');
+                                setActiveTab('cockpit');
+                            }}
+                            className="bg-slate-900 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-3 text-left transition active:scale-[0.98] cursor-pointer"
+                        >
+                            <span className="text-[10px] font-bold uppercase text-emerald-400 block">Ready to Invoice ({directorKPIs.readyToInvoiceCount})</span>
+                            <span className="text-lg font-black text-white">{formatCurrency(directorKPIs.readyToInvoiceValue)}</span>
+                            <span className="text-[10px] text-slate-400 block mt-0.5">Completed WIP waiting bill</span>
+                        </button>
+
+                        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 text-left">
+                            <span className="text-[10px] font-bold uppercase text-amber-400 block">Unpaid Invoices ({directorKPIs.unpaidInvoicesCount})</span>
+                            <span className="text-lg font-black text-white">{formatCurrency(directorKPIs.unpaidInvoicesTotal)}</span>
+                            <span className="text-[10px] text-slate-400 block mt-0.5">Awaiting Parts: {directorKPIs.awaitingPartsCount} jobs</span>
+                        </div>
+                    </div>
+
+                    {/* 5. MTD Revenue & Profit Hero Card */}
                     <div className="bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-900 border border-indigo-900/60 rounded-2xl p-4 shadow-xl relative overflow-hidden">
                         <div className="flex items-center justify-between text-xs text-indigo-300 font-semibold mb-1">
                             <span className="flex items-center gap-1.5">
@@ -1536,14 +1855,26 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                             </span>
                         </div>
 
-                        <div className="text-3xl font-black text-white tracking-tight mt-1">
-                            {formatCurrency(directorKPIs.totalInvoiced)}
+                        <div className="flex items-baseline justify-between mt-1">
+                            <div className="text-3xl font-black text-white tracking-tight">
+                                {formatCurrency(directorKPIs.totalInvoiced)}
+                            </div>
+                            <div className="text-right">
+                                <span className="text-[10px] uppercase text-slate-400 block">MTD Net (ex-POs)</span>
+                                <span className={`text-sm font-black ${directorKPIs.mtdNetEstimate >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                    {formatCurrency(directorKPIs.mtdNetEstimate)}
+                                </span>
+                            </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-slate-800/80 text-xs">
+                        <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-800/80 text-xs">
                             <div>
-                                <span className="text-slate-400 block text-[10px] uppercase font-bold">Labor Produced</span>
+                                <span className="text-slate-400 block text-[10px] uppercase font-bold">Labor Billed</span>
                                 <span className="font-bold text-slate-200">{formatCurrency(directorKPIs.netLabor)}</span>
+                            </div>
+                            <div>
+                                <span className="text-slate-400 block text-[10px] uppercase font-bold">MTD Parts/POs</span>
+                                <span className="font-bold text-rose-300">{formatCurrency(directorKPIs.mtdTotalCosts)}</span>
                             </div>
                             <div>
                                 <span className="text-slate-400 block text-[10px] uppercase font-bold">Open Quotes ({directorKPIs.openEstimatesCount})</span>
@@ -1552,28 +1883,94 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                         </div>
                     </div>
 
-                    {/* Workshop Live Status Grid */}
-                    <div className="grid grid-cols-3 gap-2.5">
-                        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 text-center shadow-xs">
-                            <Wrench size={18} className="mx-auto text-indigo-400 mb-1" />
-                            <span className="text-xl font-black text-white">{directorKPIs.activeJobsCount}</span>
-                            <span className="text-[10px] text-slate-400 block font-bold uppercase mt-0.5">On Lifts</span>
+                    {/* 6. Sales & Dealership Pulse (Cars & Motorcycles) */}
+                    {(directorKPIs.showroomStockCount > 0 || directorKPIs.activeProspectsCount > 0) && (
+                        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-sm">
+                            <div className="flex items-center justify-between mb-2.5">
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                                    <ShoppingBag size={14} className="text-rose-400" />
+                                    Sales &amp; Showroom Pulse
+                                </h3>
+                                <span className="text-[10px] text-slate-400">{directorKPIs.activeProspectsCount} Active Leads</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 text-xs">
+                                <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/50">
+                                    <span className="text-[10px] text-slate-400 uppercase font-bold block">Showroom Stock</span>
+                                    <span className="text-base font-black text-white">{directorKPIs.showroomStockCount} units</span>
+                                </div>
+                                <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/50">
+                                    <span className="text-[10px] text-slate-400 uppercase font-bold block">Stock Value</span>
+                                    <span className="text-base font-black text-indigo-300">{formatCurrency(directorKPIs.showroomStockValue)}</span>
+                                </div>
+                                <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/50">
+                                    <span className="text-[10px] text-slate-400 uppercase font-bold block">Deposits Held</span>
+                                    <span className="text-base font-black text-emerald-400">{formatCurrency(directorKPIs.depositsHeld)}</span>
+                                </div>
+                            </div>
                         </div>
+                    )}
 
-                        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 text-center shadow-xs">
-                            <CheckCircle2 size={18} className="mx-auto text-emerald-400 mb-1" />
-                            <span className="text-xl font-black text-white">{directorKPIs.completedTodayCount}</span>
-                            <span className="text-[10px] text-slate-400 block font-bold uppercase mt-0.5">Done Today</span>
+                    {/* 7. Division Breakdown (tap to filter) */}
+                    {directorKPIs.entitySnapshots.length > 1 && (
+                        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-sm">
+                            <div className="flex items-center justify-between mb-2.5">
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                                    <Building2 size={14} className="text-indigo-400" />
+                                    By Division
+                                </h3>
+                                {selectedEntityId && selectedEntityId !== 'all' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => onSelectEntity('all')}
+                                        className="text-[10px] font-bold text-indigo-400 hover:underline cursor-pointer"
+                                    >
+                                        Show All
+                                    </button>
+                                )}
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                                {directorKPIs.entitySnapshots.map(ent => (
+                                    <button
+                                        key={ent.id}
+                                        type="button"
+                                        onClick={() => onSelectEntity(ent.id)}
+                                        className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                                            selectedEntityId === ent.id
+                                                ? 'bg-indigo-950/60 border-indigo-500'
+                                                : 'bg-slate-800/50 border-slate-700/50 hover:border-slate-600'
+                                        }`}
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-xs font-bold text-white truncate">{ent.fullName}</span>
+                                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 shrink-0 ml-1">
+                                                {ent.onSite} on site
+                                            </span>
+                                        </div>
+                                        <div className="text-[11px] text-slate-400 mt-1">
+                                            MTD: <strong className="text-slate-200">{formatCurrency(ent.mtdInvoiced)}</strong>
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
                         </div>
+                    )}
 
-                        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 text-center shadow-xs">
-                            <AlertOctagon size={18} className="mx-auto text-rose-400 mb-1" />
-                            <span className="text-xl font-black text-white">{directorKPIs.urgentFindingsCount}</span>
-                            <span className="text-[10px] text-slate-400 block font-bold uppercase mt-0.5">Urgent Fixes</span>
+                    {/* Team Attendance / Pending Leave Alert */}
+                    {(directorKPIs.absentTodayCount > 0 || directorKPIs.pendingAbsenceCount > 0) && (
+                        <div className="bg-slate-900 border border-amber-500/30 rounded-2xl px-4 py-3 flex items-center justify-between text-xs">
+                            <span className="flex items-center gap-2 text-amber-200 font-semibold">
+                                <Users size={14} className="text-amber-400" />
+                                Team: {directorKPIs.absentTodayCount} off today
+                            </span>
+                            {directorKPIs.pendingAbsenceCount > 0 && (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold text-[10px] border border-amber-500/30">
+                                    {directorKPIs.pendingAbsenceCount} Leave Pending
+                                </span>
+                            )}
                         </div>
-                    </div>
+                    )}
 
-                    {/* Urgent Inquiries Stream */}
+                    {/* 8. Urgent Inquiries Stream */}
                     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-sm">
                         <div className="flex items-center justify-between mb-3">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
