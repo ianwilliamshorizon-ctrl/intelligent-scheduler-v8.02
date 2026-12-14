@@ -39,25 +39,39 @@ export const assignNominalCode = (
     const rawDescription = 'name' in item
         ? (item as any).name
         : ((item as any).description ?? (item as any).notes ?? '');
+    const extraSearchText = [
+        rawDescription,
+        (item as any).partNumber,
+        (item as any).servicePackageName,
+    ].filter(Boolean).join(' ');
     const itemType: NominalCodeItemType = 'name' in item ? 'Purchase' : getLineItemType(item as EstimateLineItem | PurchaseOrderLineItem);
     
-    const lowercasedDescription = String(rawDescription || '').toLowerCase();
-    const lowercasedSupplier = String(supplierName || '').toLowerCase();
+    const lowercasedDescription = String(extraSearchText || '').toLowerCase().trim();
+    const lowercasedSupplier = String(supplierName || '').toLowerCase().trim();
+    const normalizedEntityId = String(entityId || '').toLowerCase().trim();
+    const normalizedItemType = String(itemType || '').toLowerCase().trim();
     
-    // 1. Filter rules that could possibly match
-    const relevantRules = (rules || []).filter(rule => 
-        (rule.entityId === 'all' || rule.entityId === entityId) &&
-        rule.itemType === itemType
-    );
+    // 1. Filter rules that could possibly match (case-insensitive)
+    const relevantRules = (rules || []).filter(rule => {
+        const ruleEntity = String(rule.entityId || '').toLowerCase().trim();
+        const ruleType = String(rule.itemType || '').toLowerCase().trim();
+        return (ruleEntity === 'all' || ruleEntity === normalizedEntityId) && ruleType === normalizedItemType;
+    });
 
     // 2. Sort by priority, highest first
-    relevantRules.sort((a, b) => b.priority - a.priority);
+    relevantRules.sort((a, b) => (b.priority || 0) - (a.priority || 0));
+
+    const parseKeywords = (raw: unknown): string[] => {
+        if (!raw) return [];
+        const list = Array.isArray(raw) ? raw : String(raw).split(/[,;\n]+/);
+        return list.map(k => String(k).toLowerCase().trim()).filter(Boolean);
+    };
     
     // 3. Find the first rule that matches
     for (const rule of relevantRules) {
-        const keywords = rule.keywords ? rule.keywords.toLowerCase().split(',').map(k => k.trim()).filter(Boolean) : [];
-        const excludeKeywords = rule.excludeKeywords ? rule.excludeKeywords.toLowerCase().split(',').map(k => k.trim()).filter(Boolean) : [];
-        const supplierKeywords = rule.supplierKeywords ? rule.supplierKeywords.toLowerCase().split(',').map(k => k.trim()).filter(Boolean) : [];
+        const keywords = parseKeywords(rule.keywords);
+        const excludeKeywords = parseKeywords(rule.excludeKeywords);
+        const supplierKeywords = parseKeywords(rule.supplierKeywords);
         
         let matches = keywords.length === 0 && supplierKeywords.length === 0; // If no conditions, it's a catch-all
         
