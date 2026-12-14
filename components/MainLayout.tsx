@@ -4,7 +4,7 @@ import { useData } from '../core/state/DataContext';
 import { 
     Menu, LogOut, Settings, Building2, UserCheck, LayoutDashboard, 
     Calendar, Wrench, Briefcase, FileText, ShoppingCart, Car, Bike, 
-    Archive, Truck, MessageSquare, Phone, CalendarDays, GitPullRequest, Search, X, HelpCircle, Building, AlertCircle, BarChart3, Sparkles, Smartphone, MoveVertical, Headphones, Award
+    Archive, Truck, MessageSquare, Phone, CalendarDays, GitPullRequest, Search, X, HelpCircle, Building, AlertCircle, BarChart3, Sparkles, Smartphone, MoveVertical, Headphones, Award, Layers, Minimize2
 } from 'lucide-react';
 import * as T from '../types';
 import { useAppSpacing } from '../core/hooks/useAppSpacing';
@@ -25,11 +25,23 @@ const MainLayout: React.FC<{
         currentUser, selectedEntityId, setSelectedEntityId, 
         allWorkshops, logout, platformFeatures
     } = useApp();
-    const { roles, customers, vehicles, parts, trainingRecords } = useData();
+    const { roles, customers, vehicles, parts, trainingRecords, jobs, inquiries, estimates, saleVehicles } = useData();
     const { isAppSpacing } = useAppSpacing();
     const cpdSummary = getUserCpdSummary(currentUser, trainingRecords);
 
     const [isSidebarOpen, setIsSidebarOpen] = useState(window.innerWidth >= 1024);
+    const [menuStyle, setMenuStyle] = useState<'minimal' | 'rich'>(() => {
+        try {
+            return localStorage.getItem('brooks_menu_style') === 'minimal' ? 'minimal' : 'rich';
+        } catch {
+            return 'rich';
+        }
+    });
+    const toggleMenuStyle = (next: 'minimal' | 'rich') => {
+        setMenuStyle(next);
+        try { localStorage.setItem('brooks_menu_style', next); } catch {}
+    };
+    const isMinimalMenu = menuStyle === 'minimal';
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearchFocused, setIsSearchFocused] = useState(false);
 
@@ -65,22 +77,38 @@ const MainLayout: React.FC<{
     }, [searchQuery, customers, vehicles, parts]);
 
     const navItems = [
-        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-        { id: 'dispatch', label: 'Dispatch', icon: Calendar },
-        { id: 'workflow', label: 'Workflow', icon: GitPullRequest },
-        { id: 'concierge', label: 'Service Stream', icon: Wrench },
-        { id: 'jobs', label: 'Jobs', icon: Briefcase },
-        { id: 'estimates', label: 'Estimates', icon: FileText },
-        { id: 'invoices', label: 'Invoices', icon: FileText },
-        { id: 'purchaseOrders', label: 'Purchase Orders', icon: ShoppingCart },
-        { id: 'sales', label: 'Car Sales', icon: Car },
-        { id: 'motorcycleSales', label: 'Motorcycle Sales', icon: Bike },
-        { id: 'storage', label: 'Vehicle Storage', icon: Archive },
-        { id: 'rentals', label: 'Rentals', icon: Truck },
-        { id: 'communications', label: 'Comms', icon: MessageSquare },
-        { id: 'inquiries', label: 'Inquiries', icon: Phone },
-        { id: 'absence', label: 'Absence', icon: CalendarDays },
+        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Operations' },
+        { id: 'dispatch', label: 'Dispatch', icon: Calendar, group: 'Operations' },
+        { id: 'workflow', label: 'Workflow', icon: GitPullRequest, group: 'Operations' },
+        { id: 'concierge', label: 'Service Stream', icon: Wrench, group: 'Operations' },
+        { id: 'jobs', label: 'Jobs', icon: Briefcase, group: 'Operations' },
+        { id: 'estimates', label: 'Estimates', icon: FileText, group: 'Commercial & Billing' },
+        { id: 'invoices', label: 'Invoices', icon: FileText, group: 'Commercial & Billing' },
+        { id: 'purchaseOrders', label: 'Purchase Orders', icon: ShoppingCart, group: 'Commercial & Billing' },
+        { id: 'sales', label: 'Car Sales', icon: Car, group: 'Dealership & Fleet' },
+        { id: 'motorcycleSales', label: 'Motorcycle Sales', icon: Bike, group: 'Dealership & Fleet' },
+        { id: 'storage', label: 'Vehicle Storage', icon: Archive, group: 'Dealership & Fleet' },
+        { id: 'rentals', label: 'Rentals', icon: Truck, group: 'Dealership & Fleet' },
+        { id: 'communications', label: 'Comms', icon: MessageSquare, group: 'Comms & Team' },
+        { id: 'inquiries', label: 'Inquiries', icon: Phone, group: 'Comms & Team' },
+        { id: 'absence', label: 'Absence', icon: CalendarDays, group: 'Comms & Team' },
     ];
+
+    const navBadges = useMemo(() => {
+        const matchesEntity = (eid?: string | null) => !selectedEntityId || selectedEntityId === 'all' || eid === selectedEntityId;
+        const activeJobs = (jobs || []).filter(j => matchesEntity(j.entityId) && j.status !== 'Cancelled' && j.status !== 'Complete').length;
+        const openInquiries = (inquiries || []).filter(i => (!selectedEntityId || selectedEntityId === 'all' || !i.entityId || i.entityId === selectedEntityId) && (i.status === 'Inbox' || i.status === 'New Requests' || (i as any).isUrgent)).length;
+        const openEstimates = (estimates || []).filter(e => matchesEntity(e.entityId) && (e.status === 'Draft' || e.status === 'Sent')).length;
+        const carStock = (saleVehicles || []).filter(s => matchesEntity(s.entityId) && s.assetCategory !== 'motorcycle' && (s.status === 'Available' || s.status === 'For Sale' || s.status === 'Reserved')).length;
+        const bikeStock = (saleVehicles || []).filter(s => matchesEntity(s.entityId) && s.assetCategory === 'motorcycle' && (s.status === 'Available' || s.status === 'For Sale' || s.status === 'Reserved')).length;
+        return {
+            jobs: activeJobs,
+            inquiries: openInquiries,
+            estimates: openEstimates,
+            sales: carStock,
+            motorcycleSales: bikeStock,
+        } as Record<string, number>;
+    }, [jobs, inquiries, estimates, saleVehicles, selectedEntityId]);
 
     const activeEntityObj = allWorkshops.find(e => e.id === selectedEntityId);
     const isMotorcycleEntity = Boolean(
@@ -125,8 +153,8 @@ const MainLayout: React.FC<{
 
             <aside className={`
                 fixed inset-y-0 left-0 z-50 lg:relative
-                ${isSidebarOpen ? 'w-64 translate-x-0' : 'w-0 -translate-x-full lg:translate-x-0 lg:w-20'} 
-                bg-slate-900 text-white transition-all duration-300 flex flex-col flex-shrink-0 overflow-hidden
+                ${isSidebarOpen ? (isMinimalMenu ? 'w-56 translate-x-0' : 'w-64 translate-x-0') : 'w-0 -translate-x-full lg:translate-x-0 lg:w-[70px]'} 
+                ${isMinimalMenu ? 'bg-slate-950 border-r border-slate-800/80' : 'bg-slate-900'} text-white transition-all duration-300 flex flex-col flex-shrink-0 overflow-hidden
             `}>
                 <div className={`p-4 flex items-center border-b border-slate-800 flex-shrink-0 transition-all duration-200 ${
                     isAppSpacing ? 'h-20 pt-5 pb-3' : 'h-16'
@@ -148,28 +176,81 @@ const MainLayout: React.FC<{
                     </button>
                 </div>
                 
-                <nav className="flex-grow overflow-y-auto py-4 scrollbar-hide">
-                    <div className="px-2 space-y-1">
-                        {visibleNavItems.map(item => (
-                            <button 
-                                key={item.id}
-                                data-view={item.id}
-                                onClick={() => {
-                                    setCurrentView(item.id as T.ViewType);
-                                    if (window.innerWidth < 1024) setIsSidebarOpen(false);
-                                }} 
-                                className={`w-full flex items-center p-3 rounded-lg transition-colors ${
-                                    currentView === item.id 
-                                    ? 'bg-indigo-600 text-white' 
-                                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                                }`}
-                                title={!isSidebarOpen ? item.label : undefined}
-                            >
-                                <item.icon size={22} className="min-w-[22px]" />
-                                {(isSidebarOpen || window.innerWidth < 1024) && <span className="ml-3 font-medium">{item.label}</span>}
-                            </button>
-                        ))}
-                    </div>
+                <nav className="flex-grow overflow-y-auto py-3 scrollbar-hide">
+                    {isMinimalMenu ? (
+                        <div className="px-2 space-y-0.5">
+                            {visibleNavItems.map(item => {
+                                const isActive = currentView === item.id;
+                                return (
+                                    <button 
+                                        key={item.id}
+                                        data-view={item.id}
+                                        onClick={() => {
+                                            setCurrentView(item.id as T.ViewType);
+                                            if (window.innerWidth < 1024) setIsSidebarOpen(false);
+                                        }} 
+                                        className={`w-full flex items-center px-3 py-2.5 rounded-lg transition-all text-sm ${
+                                            isActive
+                                                ? 'bg-slate-800/90 text-white border-l-2 border-indigo-400 font-semibold'
+                                                : 'text-slate-400 hover:bg-slate-900 hover:text-slate-100'
+                                        }`}
+                                        title={!isSidebarOpen ? item.label : undefined}
+                                    >
+                                        <item.icon size={19} className={`min-w-[19px] ${isActive ? 'text-indigo-400' : ''}`} />
+                                        {(isSidebarOpen || window.innerWidth < 1024) && <span className="ml-3 truncate">{item.label}</span>}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    ) : (
+                        <div className="px-2.5 space-y-4">
+                            {(['Operations', 'Commercial & Billing', 'Dealership & Fleet', 'Comms & Team'] as const).map(groupName => {
+                                const groupItems = visibleNavItems.filter(i => i.group === groupName);
+                                if (groupItems.length === 0) return null;
+                                return (
+                                    <div key={groupName} className="space-y-1">
+                                        {(isSidebarOpen || window.innerWidth < 1024) && (
+                                            <div className="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                                                {groupName}
+                                            </div>
+                                        )}
+                                        {groupItems.map(item => {
+                                            const isActive = currentView === item.id;
+                                            const badgeCount = navBadges[item.id] || 0;
+                                            return (
+                                                <button 
+                                                    key={item.id}
+                                                    data-view={item.id}
+                                                    onClick={() => {
+                                                        setCurrentView(item.id as T.ViewType);
+                                                        if (window.innerWidth < 1024) setIsSidebarOpen(false);
+                                                    }} 
+                                                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all ${
+                                                        isActive
+                                                            ? 'bg-indigo-600 text-white shadow-md shadow-indigo-950/50'
+                                                            : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                                                    }`}
+                                                    title={!isSidebarOpen ? item.label : undefined}
+                                                >
+                                                    <span className="flex items-center min-w-0">
+                                                        <item.icon size={20} className="min-w-[20px]" />
+                                                        {(isSidebarOpen || window.innerWidth < 1024) && <span className="ml-3 font-medium text-sm truncate">{item.label}</span>}
+                                                    </span>
+                                                    {(isSidebarOpen || window.innerWidth < 1024) && badgeCount > 0 && (
+                                                        <span className={`ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                                            isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-indigo-300 border border-slate-700'
+                                                        }`}>
+                                                            {badgeCount}
+                                                        </span>
+                                                    )}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
                 </nav>
 
                 <div className="px-2 pb-2 space-y-1.5">
@@ -232,7 +313,7 @@ const MainLayout: React.FC<{
 
             <div className="flex-grow flex flex-col h-full overflow-hidden w-full">
                 
-                <header className={`bg-white border-b border-gray-200 flex items-center justify-between px-2 lg:px-6 flex-shrink-0 z-30 shadow-sm transition-all duration-200 ${
+                <header className={`bg-white/95 backdrop-blur-sm border-b border-gray-200/80 flex items-center justify-between px-2 lg:px-6 flex-shrink-0 z-30 shadow-xs transition-all duration-200 ${
                     isAppSpacing ? 'h-20 pt-4 pb-2' : 'h-16'
                 }`}>
                     <div className="flex items-center gap-2 lg:gap-4 flex-1 min-w-0">
@@ -298,15 +379,40 @@ const MainLayout: React.FC<{
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-1 sm:gap-2 lg:gap-4 ml-2 flex-shrink-0 overflow-x-auto max-w-[62vw] sm:max-w-none">
+                    <div className="flex items-center gap-1 sm:gap-2 lg:gap-3 ml-2 flex-shrink-0 overflow-x-auto max-w-[62vw] sm:max-w-none">
+                        <div className="hidden md:flex items-center bg-slate-100 p-0.5 rounded-full border border-slate-200/80" title="Switch menu style between Minimalist and Feature-Rich">
+                            <button
+                                type="button"
+                                onClick={() => toggleMenuStyle('minimal')}
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                                    isMinimalMenu ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                                }`}
+                            >
+                                <Minimize2 size={12} /> Minimal
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => toggleMenuStyle('rich')}
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                                    !isMinimalMenu ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                                }`}
+                            >
+                                <Layers size={12} /> Rich
+                            </button>
+                        </div>
+
                         {onOpenAssistant && (
                             <button 
                                 onClick={onOpenAssistant} 
                                 title="Open Brookspeed Master Tech AI Assistant"
-                                className="p-2 text-purple-600 hover:text-purple-700 hover:bg-purple-50 rounded-full transition-colors flex items-center gap-1.5 font-bold text-xs"
+                                className={`rounded-full transition-colors flex items-center gap-1.5 font-bold text-xs ${
+                                    isMinimalMenu
+                                        ? 'p-2 text-slate-600 hover:text-purple-700 hover:bg-purple-50'
+                                        : 'px-3 py-1.5 bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200/70'
+                                }`}
                             >
-                                <Sparkles size={20} className="animate-pulse text-purple-600" />
-                                <span className="hidden xl:inline">AI Tech Assistant</span>
+                                <Sparkles size={18} className="text-purple-600" />
+                                {!isMinimalMenu && <span className="hidden xl:inline">AI Tech</span>}
                             </button>
                         )}
 
@@ -314,10 +420,14 @@ const MainLayout: React.FC<{
                             <button 
                                 onClick={onOpenBookingAssistant} 
                                 title="Open Intelligent Booking Assistant (Receptionist and Customer Modes)"
-                                className="p-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-full transition-colors flex items-center gap-1.5 font-bold text-xs"
+                                className={`rounded-full transition-colors flex items-center gap-1.5 font-bold text-xs ${
+                                    isMinimalMenu
+                                        ? 'p-2 text-slate-600 hover:text-indigo-700 hover:bg-indigo-50'
+                                        : 'px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200/70'
+                                }`}
                             >
-                                <Headphones size={20} className="text-indigo-600" />
-                                <span className="hidden xl:inline">Booking Assistant</span>
+                                <Headphones size={18} className="text-indigo-600" />
+                                {!isMinimalMenu && <span className="hidden xl:inline">Booking Assistant</span>}
                             </button>
                         )}
 
