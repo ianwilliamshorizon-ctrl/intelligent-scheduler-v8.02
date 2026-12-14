@@ -1,8 +1,10 @@
 
 import { EstimateLineItem, Purchase, NominalCodeRule, NominalCodeItemType, PurchaseOrderLineItem } from '../types';
 
-function getLineItemType(item: EstimateLineItem | PurchaseOrderLineItem): NominalCodeItemType {
-    if (item.description.toLowerCase().includes('mot test')) return 'MOT';
+function getLineItemType(item?: EstimateLineItem | PurchaseOrderLineItem | null): NominalCodeItemType {
+    if (!item) return 'Purchase';
+    const desc = String((item as any).description || '').toLowerCase();
+    if (desc.includes('mot test')) return 'MOT';
     
     // Check for properties specific to EstimateLineItem (Sales side)
     if ('isCourtesyCar' in item && item.isCourtesyCar) return 'CourtesyCar';
@@ -31,15 +33,18 @@ export const assignNominalCode = (
     rules: NominalCodeRule[],
     supplierName?: string // NEW: Optional supplier name for matching
 ): string | null => {
-    
-    const description = 'name' in item ? (item as any).name : (item as any).description;
+    if (!item) return null;
+
+    const rawDescription = 'name' in item
+        ? (item as any).name
+        : ((item as any).description ?? (item as any).notes ?? '');
     const itemType: NominalCodeItemType = 'name' in item ? 'Purchase' : getLineItemType(item as EstimateLineItem | PurchaseOrderLineItem);
     
-    const lowercasedDescription = description.toLowerCase();
-    const lowercasedSupplier = (supplierName || '').toLowerCase();
+    const lowercasedDescription = String(rawDescription || '').toLowerCase();
+    const lowercasedSupplier = String(supplierName || '').toLowerCase();
     
     // 1. Filter rules that could possibly match
-    const relevantRules = rules.filter(rule => 
+    const relevantRules = (rules || []).filter(rule => 
         (rule.entityId === 'all' || rule.entityId === entityId) &&
         rule.itemType === itemType
     );
