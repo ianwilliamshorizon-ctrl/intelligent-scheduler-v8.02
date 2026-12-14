@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Invoice, PurchaseOrder, NominalCode, NominalCodeRule, Customer, TaxRate, Vehicle, Supplier } from '../types';
-import { X, Download, Loader2 } from 'lucide-react';
+import { X, Download, Loader2, Wand2 } from 'lucide-react';
+import { toast } from 'react-toastify';
 import { assignNominalCode } from '../services/nominalCodeService';
 import { formatDate } from '../core/utils/dateUtils';
 import { formatCurrency } from '../utils/formatUtils';
@@ -195,6 +196,46 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
     const handleCodeOverride = (itemId: string, newCodeId: string | null) => {
         setProcessedItems(prev => prev.map(item => item.id === itemId ? { ...item, assignedCodeId: newCodeId } : item));
     };
+
+    const unassignedCount = useMemo(
+        () => filteredItems.filter(item => !item.assignedCodeId).length,
+        [filteredItems]
+    );
+
+    const handleAutoMatchRules = () => {
+        let newlyMatched = 0;
+        let totalMatched = 0;
+        const filteredIds = new Set(filteredItems.map(i => i.id));
+
+        setProcessedItems(prev => prev.map(item => {
+            if (!filteredIds.has(item.id)) return item;
+            if (item.assignedCodeId) {
+                totalMatched++;
+                return item;
+            }
+            const ruleMatch = assignNominalCode(
+                { ...(item.originalItem as any), nominalCodeId: undefined },
+                item.entityId || '',
+                nominalCodeRules,
+                item.supplierName
+            );
+            if (ruleMatch) {
+                newlyMatched++;
+                totalMatched++;
+                return { ...item, assignedCodeId: ruleMatch };
+            }
+            return item;
+        }));
+
+        const remaining = filteredItems.length - totalMatched;
+        if (newlyMatched > 0) {
+            toast.success(`Auto-matched ${newlyMatched} line${newlyMatched === 1 ? '' : 's'} using nominal code rules.${remaining > 0 ? ` (${remaining} unassigned)` : ''}`);
+        } else if (remaining === 0) {
+            toast.info('All visible lines already have nominal codes assigned.');
+        } else {
+            toast.warning(`No additional rules matched (${remaining} line${remaining === 1 ? '' : 's'} still unassigned).`);
+        }
+    };
     
     const downloadCSV = () => {
         // --- FILE 1: XERO IMPORT DETAIL ---
@@ -318,9 +359,26 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                             </div>
                         )}
                     </div>
-                     <button onClick={downloadCSV} className="flex items-center py-2 px-6 bg-green-600 text-white font-bold rounded-lg shadow-md hover:bg-green-700 transition-colors">
-                        <Download size={18} className="mr-2"/> Download CSV for Xero
-                    </button>
+                    <div className="flex items-center gap-3">
+                        <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
+                            unassignedCount > 0
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}>
+                            {unassignedCount > 0 ? `${unassignedCount} Unassigned` : 'All Lines Matched'}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={handleAutoMatchRules}
+                            className="flex items-center py-2 px-4 bg-indigo-600 text-white font-bold rounded-lg shadow-md hover:bg-indigo-700 transition-colors cursor-pointer"
+                            title="Apply nominal code rules to unassigned lines"
+                        >
+                            <Wand2 size={16} className="mr-2" /> Auto-Match Rules
+                        </button>
+                        <button onClick={downloadCSV} className="flex items-center py-2 px-6 bg-green-600 text-white font-bold rounded-lg shadow-md hover:bg-green-700 transition-colors cursor-pointer">
+                            <Download size={18} className="mr-2"/> Download CSV for Xero
+                        </button>
+                    </div>
                 </div>
 
                 <main className="flex-grow overflow-y-auto">
