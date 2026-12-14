@@ -9,6 +9,7 @@ interface ProcessedItem {
   id: string;
   sourceId: string; // Invoice or PO ID
   sourceDate: string;
+  secondaryDate?: string; // Payment Date (invoices) or Receipted Invoice Date (purchases)
   customerName: string;
   supplierName?: string;
   vehicleRegistration: string;
@@ -76,9 +77,10 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                         taxCodeId: ''
                     }
                 ];
+                const paymentDate = invoice.paymentDate || (invoice.payments && invoice.payments.length > 0 ? invoice.payments[invoice.payments.length - 1].date : '') || '';
                 itemsToProcess.forEach(lineItem => {
                     const supplierName = lineItem.supplierId ? supplierMap.get(lineItem.supplierId) : '';
-                    const assignedCodeId = assignNominalCode(lineItem, invoice.entityId || '', nominalCodeRules, supplierName);
+                    const assignedCodeId = (lineItem as any).nominalCodeId || assignNominalCode(lineItem, invoice.entityId || '', nominalCodeRules, supplierName);
                     const net = (lineItem.quantity || 0) * (lineItem.unitPrice || 0);
                     const taxRate = taxRatesMap.get(lineItem.taxCodeId || '');
                     const vat = taxRate ? net * (taxRate.rate / 100) : 0;
@@ -86,6 +88,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                         id: `${invoice.id}-${lineItem.id}`,
                         sourceId: invoice.id,
                         sourceDate: invoice.issueDate,
+                        secondaryDate: paymentDate,
                         customerName: customerMap.get(invoice.customerId) || 'Unknown',
                         vehicleRegistration: vehicleReg,
                         supplierReference: '', // Not applicable for invoices
@@ -103,7 +106,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
             const pos = items as PurchaseOrder[];
             pos.forEach(po => {
                 const supplierName = po.supplierId ? supplierMap.get(po.supplierId) : '';
-                const baseDate = po.orderDate || '';
+                const baseDate = po.supplierInvoiceDate || po.orderDate || '';
                 
                 if (rollup) {
                     // Summarize the whole PO as one line
@@ -121,6 +124,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                         id: po.id,
                         sourceId: po.id,
                         sourceDate: baseDate,
+                        secondaryDate: po.supplierInvoiceDate || '',
                         customerName: 'N/A',
                         supplierName: supplierName || 'N/A',
                         vehicleRegistration: po.vehicleRegistrationRef || '',
@@ -143,6 +147,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                             id: `${po.id}-${lineItem.id}`,
                             sourceId: po.id,
                             sourceDate: baseDate,
+                            secondaryDate: po.supplierInvoiceDate || '',
                             customerName: 'N/A',
                             supplierName: supplierName || 'N/A',
                             vehicleRegistration: po.vehicleRegistrationRef || '',
@@ -163,6 +168,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                         id: po.id,
                         sourceId: po.id,
                         sourceDate: baseDate,
+                        secondaryDate: po.supplierInvoiceDate || '',
                         customerName: 'N/A',
                         supplierName: supplierName || 'N/A',
                         vehicleRegistration: po.vehicleRegistrationRef || '',
@@ -196,7 +202,8 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
         const detailHeaders = [
             "ContactName", "EmailAddress", "POAddressLine1", "POAddressLine2", "POAddressLine3", "POAddressLine4", 
             "POCity", "PORegion", "POPostalCode", "POCountry", "InvoiceNumber", "Reference", 
-            "InvoiceDate", "DueDate", "InventoryItemCode", "Description", "Quantity", 
+            "InvoiceDate", "DueDate", type === 'invoices' ? "PaymentDate" : "ReceiptedInvoiceDate",
+            "InventoryItemCode", "Description", "Quantity", 
             "UnitAmount", "Discount", "AccountCode", "TaxType", "TaxAmount", 
             "TrackingName1", "TrackingOption1", "TrackingName2", "TrackingOption2", "Currency"
         ];
@@ -220,6 +227,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                 item.supplierReference || item.vehicleRegistration, // Reference
                 item.sourceDate, // InvoiceDate
                 item.sourceDate, // DueDate (Simplified)
+                item.secondaryDate || '', // PaymentDate / ReceiptedInvoiceDate
                 "", // InventoryItemCode
                 `"${item.description.replace(/"/g, '""')}"`, // Description
                 "1", // Quantity
@@ -321,7 +329,8 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                             <tr>
                                 <th className="p-2 text-left font-semibold text-gray-600">ID</th>
                                 <th className="p-2 text-left font-semibold text-gray-600">Date</th>
-                                <th className="p-2 text-left font-semibold text-gray-600">Supplier</th>
+                                <th className="p-2 text-left font-semibold text-gray-600">{type === 'purchases' ? 'Receipted Inv. Date' : 'Payment Date'}</th>
+                                <th className="p-2 text-left font-semibold text-gray-600">{type === 'purchases' ? 'Supplier' : 'Customer'}</th>
                                 <th className="p-2 text-left font-semibold text-gray-600">Reference</th>
                                 <th className="p-2 text-left font-semibold text-gray-600">Description</th>
                                 <th className="p-2 text-right font-semibold text-gray-600">Net</th>
@@ -335,6 +344,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                                 <tr key={item.id} className="hover:bg-indigo-50">
                                     <td className="p-2 font-mono">{item.sourceId}</td>
                                     <td className="p-2">{item.sourceDate}</td>
+                                    <td className="p-2 text-gray-600">{item.secondaryDate || '-'}</td>
                                     <td className="p-2">{type === 'purchases' ? (item.supplierName || 'N/A') : item.customerName}</td>
                                     <td className="p-2 font-mono">{type === 'purchases' ? (item.supplierReference || item.vehicleRegistration || '-') : item.vehicleRegistration}</td>
                                     <td className="p-2">{item.description}</td>

@@ -230,6 +230,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
         status: 'Draft',
         type: 'Standard',
         orderDate: formatDate(new Date()),
+        supplierInvoiceDate: '',
         jobId: '',
     });
     const { showError, showSuccess } = useToaster();
@@ -313,6 +314,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                     vehicleRegistrationRef: data.vehicleRegistrationRef || '',
                     supplierReference: data.supplierReference || '',
                     secondarySupplierReference: data.secondarySupplierReference || '',
+                    supplierInvoiceDate: data.supplierInvoiceDate || '',
                     notes: data.notes || '',
                     status: data.status || 'Draft',
                     type: data.type || 'Standard',
@@ -333,6 +335,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                     vehicleRegistrationRef: '',
                     supplierReference: '',
                     secondarySupplierReference: '',
+                    supplierInvoiceDate: '',
                     type: 'Standard',
                     jobId: jobId || '',
                 };
@@ -898,6 +901,10 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                         <div>
                             <label className="font-semibold text-sm text-gray-700">Order Date</label>
                             <input type="date" name="orderDate" value={formData.orderDate || ''} onChange={handleChange} className="w-full p-2 border rounded mt-1" />
+                        </div>
+                        <div>
+                            <label className="font-semibold text-sm text-gray-700">Receipted Invoice Date</label>
+                            <input type="date" name="supplierInvoiceDate" value={formData.supplierInvoiceDate || ''} onChange={handleChange} className="w-full p-2 border rounded mt-1" />
                         </div>
                     </div>
 

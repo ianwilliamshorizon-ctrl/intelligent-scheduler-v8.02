@@ -34,6 +34,7 @@ export const assignNominalCode = (
     supplierName?: string // NEW: Optional supplier name for matching
 ): string | null => {
     if (!item) return null;
+    if ((item as any).nominalCodeId) return (item as any).nominalCodeId;
 
     const rawDescription = 'name' in item
         ? (item as any).name

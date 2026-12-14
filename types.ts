@@ -466,6 +466,7 @@ export interface EstimateLineItem {
     receivedQuantity?: number;
     optionGroupId?: string;        // For grouping mutual options (e.g. Option 1 vs Option 2)
     optionLabel?: string;          // e.g. "Option 1", "Option 2"
+    nominalCodeId?: string;        // Per-line nominal code override
 }
 
 export interface EstimateVersionSnapshot {
@@ -528,6 +529,7 @@ export interface Invoice {
     customerId: string;
     issueDate: string; 
     dueDate: string; 
+    paymentDate?: string;
     status: 'Draft' | 'Sent' | 'Part Paid' | 'Paid' | 'Overdue' | 'Archived' | 'Archived Not Paid';
     lineItems: any[];
     payments: Payment[];
@@ -580,6 +582,7 @@ export interface PurchaseOrder {
     entityId?: string;
     vehicleRegistrationRef?: string;
     orderDate?: string; 
+    supplierInvoiceDate?: string; // Receipted supplier invoice date (YYYY-MM-DD)
     notes?: string;
     lineItems?: PurchaseOrderLineItem[];
     supplierReference?: string;

@@ -165,6 +165,10 @@ const PurchaseOrderViewModal: React.FC<PurchaseOrderViewModalProps> = ({
                             <p>{purchaseOrder.orderDate}</p>
                         </div>
                         <div>
+                            <label className="font-bold text-gray-600 block">Receipted Invoice Date</label>
+                            <p>{purchaseOrder.supplierInvoiceDate || 'N/A'}</p>
+                        </div>
+                        <div>
                             <label className="font-bold text-gray-600 block">Supplier Reference</label>
                             <p>{purchaseOrder.supplierReference || 'N/A'}</p>
                         </div>

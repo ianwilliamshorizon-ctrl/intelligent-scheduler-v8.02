@@ -61,6 +61,7 @@ const CheckOutModal: React.FC<CheckOutModalProps> = ({ isOpen, onClose, onSave, 
             onUpdateInvoice({ 
                 ...invoice, 
                 payments: updatedPayments,
+                paymentDate: payment?.date || invoice.paymentDate || new Date().toISOString().split('T')[0],
                 status: newStatus,
                 totalAmount: calculatedTotal,
                 financeNotes: financeNotes || invoice.financeNotes

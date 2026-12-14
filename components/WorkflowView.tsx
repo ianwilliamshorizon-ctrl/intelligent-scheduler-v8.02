@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Job, Vehicle, Customer, Engineer, User, PurchaseOrder } from '../types';
-import { ClipboardCheck, FileText, CheckCircle, Car, User as UserIcon, MessageSquare, Clock, Wrench, PlayCircle, Search, X, PauseCircle, Wand2, Package as PackageIcon, UserPlus } from 'lucide-react';
+import { ClipboardCheck, FileText, CheckCircle, Car, User as UserIcon, MessageSquare, Clock, Wrench, PlayCircle, Search, X, PauseCircle, Wand2, Package as PackageIcon, UserPlus, LogIn } from 'lucide-react';
 import { formatReadableDate, getRelativeDate } from '../core/utils/dateUtils';
 import { TIME_SEGMENTS, SEGMENT_DURATION_MINUTES, END_HOUR, END_MINUTE } from '../constants';
 import { useData } from '../core/state/DataContext';
@@ -144,9 +144,10 @@ interface WorkflowViewProps {
     onRestart: (jobId: string, segmentId: string) => void;
     onOpenAssistant: (jobId: string) => void;
     onOpenPurchaseOrder: (po: PurchaseOrder) => void;
+    onCheckIn?: (jobId: string) => void;
 }
 
-const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, engineers, onQcApprove, onGenerateInvoice, onEditJob, onOpenAssistant, onStartWork, onEngineerComplete, onPause, onRestart, onOpenPurchaseOrder }) => {
+const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, engineers, onQcApprove, onGenerateInvoice, onEditJob, onOpenAssistant, onStartWork, onEngineerComplete, onPause, onRestart, onOpenPurchaseOrder, onCheckIn }) => {
     const { purchaseOrders, saveRecord, forceRefresh, storageLocations } = useData();
     
     // Auto-refresh data every 30 seconds to keep all users in sync
@@ -275,7 +276,7 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
             onEngineerComplete,
             onPause: (id: string, sId: string) => onPause(id, sId),
             onRestart,
-            onCheckIn: (id: string) => {}, // Not used here but needed by SummaryJobCard Props
+            onCheckIn: onCheckIn || (() => {}),
             onQcApprove,
             onUpdateJob: (updatedJob: Job) => saveRecord('jobs', updatedJob),
         };
@@ -377,6 +378,13 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
                          <p className="text-xs text-gray-600 truncate">{job.technicianObservations.join(', ')}</p>
                     </div>
                  )}
+                {job.vehicleStatus === 'Awaiting Arrival' && onCheckIn && !isEngineerView && (
+                    <div className="mt-2 pt-2 border-t text-right">
+                        <button onClick={(e) => { e.stopPropagation(); onCheckIn(job.id); }} className="px-3 py-1.5 text-xs bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 shadow-sm transition-all active:scale-95 inline-flex items-center gap-1">
+                            <LogIn size={12}/> Check In Vehicle
+                        </button>
+                    </div>
+                )}
                 {title === 'Pending QC' && !isEngineerView && (
                     <div className="mt-2 pt-2 border-t text-right">
                         <button onClick={(e) => { e.stopPropagation(); onQcApprove(job.id); }} className="px-3 py-1.5 text-xs bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 shadow-sm transition-all active:scale-95">Quality Sign-off</button>
