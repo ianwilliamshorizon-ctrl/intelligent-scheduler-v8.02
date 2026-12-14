@@ -5,7 +5,7 @@ import {
     CheckCircle2, AlertTriangle, ArrowRight, DollarSign, Wrench, 
     Volume2, CheckSquare, Square, Layers, Info, Headphones, UserPlus, Search,
     CheckCircle, MessageSquare, Bell, FileText, Gauge, CalendarCheck, AlertCircle, RefreshCw, Eye, Send,
-    Settings, Trash2, RotateCcw
+    Settings, Trash2, RotateCcw, Zap
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useData } from '../core/state/DataContext';
@@ -164,6 +164,20 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
 
     // Navigation & Mode
     const [mode, setMode] = useState<'receptionist' | 'online'>((initialMode as 'receptionist' | 'online') || 'receptionist');
+    const [isSimplifiedMode, setIsSimplifiedMode] = useState<boolean>(() => {
+        try {
+            return localStorage.getItem('brooks_booking_simplified_mode') === 'true';
+        } catch {
+            return false;
+        }
+    });
+    const toggleSimplifiedMode = () => {
+        setIsSimplifiedMode(prev => {
+            const next = !prev;
+            try { localStorage.setItem('brooks_booking_simplified_mode', String(next)); } catch {}
+            return next;
+        });
+    };
     const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
 
     // Step 1: Customer & Vehicle State
@@ -1580,7 +1594,20 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                     </div>
 
                     {/* Mode Toggle Switch */}
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={toggleSimplifiedMode}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 border cursor-pointer ${
+                                isSimplifiedMode
+                                    ? 'bg-sky-500 text-white border-sky-400 shadow-md'
+                                    : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:text-white hover:border-slate-500'
+                            }`}
+                            title="Toggle simplified quick-capture view without phone scripts & narrative"
+                        >
+                            <Zap size={14} />
+                            <span>{isSimplifiedMode ? 'Simplified: ON' : 'Simplified View'}</span>
+                        </button>
                         <div className="bg-slate-800/90 p-1.5 rounded-2xl border border-slate-700 flex items-center shadow-inner">
                             <button
                                 onClick={() => setMode('receptionist')}
@@ -1714,7 +1741,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                                             </p>
                                         </div>
                                     </div>
-                                    {mode === 'receptionist' && (
+                                    {mode === 'receptionist' && !isSimplifiedMode && (
                                         <span className="text-xs text-indigo-700 font-serif italic hidden md:inline">
                                             Script: &ldquo;What service or repairs can we take care of for your vehicle today?&rdquo;
                                         </span>
@@ -1873,7 +1900,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                                 {/* COLUMN 2: SCRIPT + VEHICLE DATA + CUSTOMER DATA STACKED */}
                                 <div className="xl:col-span-7 space-y-4">
                             {/* RECEPTIONIST SCRIPT / GUIDANCE HEADER AT TOP OF COL 2 */}
-                            {mode === 'receptionist' && (
+                            {mode === 'receptionist' && !isSimplifiedMode && (
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                     {/* What to Say */}
                                     <div className="bg-amber-50/80 border-2 border-amber-300 rounded-2xl p-4 shadow-sm relative">
@@ -2257,7 +2284,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                                             <ShieldCheck size={20} className="text-indigo-600" />
                                             <span>GDPR Compliance &amp; Communication Preferences</span>
                                         </div>
-                                        {mode === 'receptionist' && (
+                                        {mode === 'receptionist' && !isSimplifiedMode && (
                                             <span className="text-xs text-indigo-700 italic font-serif">
                                                 Script: &ldquo;May I confirm your preferred method for booking confirmations and annual MOT/service reminders?&rdquo;
                                             </span>
@@ -2361,7 +2388,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                         <div className="space-y-6 max-w-5xl mx-auto">
 
                             {/* RECEPTIONIST SCRIPT FOR PRESENTING TIERS (LARGER FONT) */}
-                            {mode === 'receptionist' && (
+                            {mode === 'receptionist' && !isSimplifiedMode && (
                                 <div className="bg-amber-50/80 border-2 border-amber-300 rounded-2xl p-5 shadow-sm">
                                     <div className="flex items-center justify-between mb-3">
                                         <span className="text-xs font-black uppercase tracking-wider text-amber-900 flex items-center gap-2">
@@ -2972,7 +2999,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                         <div className="space-y-6 max-w-5xl mx-auto">
                             
                             {/* EXPLICIT [RECEPTIONIST UPSELL GUIDANCE] BLOCK */}
-                            {mode === 'receptionist' && (
+                            {mode === 'receptionist' && !isSimplifiedMode && (
                                 <div className="bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-950 text-white rounded-3xl p-6 border-2 border-indigo-700/60 shadow-2xl space-y-5">
                                     <div className="flex items-center justify-between border-b border-indigo-800 pb-3">
                                         <div className="flex items-center gap-3">
@@ -3170,7 +3197,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                                                         </div>
                                                         <p className="text-sm text-slate-600 mb-1.5">{addon.description}</p>
                                                         
-                                                        {mode === 'receptionist' && (
+                                                        {mode === 'receptionist' && !isSimplifiedMode && (
                                                             <div className="mt-2.5 bg-amber-50 text-amber-950 p-2.5 rounded-xl text-xs sm:text-sm font-serif italic border border-amber-200">
                                                                 <span className="font-sans font-bold not-italic text-amber-900 block text-[11px] uppercase">Pitch Script:</span>
                                                                 &ldquo;{addon.script}&rdquo;
@@ -3228,7 +3255,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                         <div className="space-y-6 max-w-5xl mx-auto">
                             
                             {/* RECEPTIONIST CLOSING SCRIPT (LARGER TYPE) */}
-                            {mode === 'receptionist' && (
+                            {mode === 'receptionist' && !isSimplifiedMode && (
                                 <div className="bg-amber-50/80 border-2 border-amber-300 rounded-2xl p-5 shadow-sm">
                                     <div className="flex items-center justify-between mb-3">
                                         <span className="text-xs font-black uppercase tracking-wider text-amber-900 flex items-center gap-2">
