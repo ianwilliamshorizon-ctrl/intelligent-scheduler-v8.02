@@ -744,10 +744,18 @@ const DashboardView: React.FC<DashboardViewProps> = (props) => {
             r.id === currentUser.role
         );
         
-        // Priority 1: userRole.baseRole if set
-        // Priority 2: match currentUser.role or userRole.name directly
+        // Check explicit Director role before baseRole (since role_director has baseRole: 'Admin' for permissions)
+        const roleName = (currentUser.role || userRole?.name || '').toLowerCase().trim();
         const rawRole = (userRole?.baseRole || currentUser.role || userRole?.name || 'Dispatcher').toLowerCase().trim();
 
+        if (roleName.includes('director') || rawRole.includes('director')) {
+            return (
+                <div className="space-y-6">
+                    <SummaryMetrics jobs={jobs} selectedEntityId={selectedEntityId || 'all'} today={today} setCurrentView={setCurrentView} storageBookings={storageBookings} />
+                    <DirectorsDashboard />
+                </div>
+            );
+        }
         if (rawRole.includes('admin') || rawRole.includes('dispatch')) {
             return <AdminDispatcherDashboard {...props} onOpenInquiry={props.onOpenInquiry as any} onSelectDivision={onSelectDivision} />;
         }
@@ -759,14 +767,6 @@ const DashboardView: React.FC<DashboardViewProps> = (props) => {
         }
         if (rawRole.includes('concierge')) {
             return <ConciergeDashboard {...props} onSelectDivision={onSelectDivision} />;
-        }
-        if (rawRole.includes('director')) {
-            return (
-                <div className="space-y-6">
-                    <SummaryMetrics jobs={jobs} selectedEntityId={selectedEntityId || 'all'} today={today} setCurrentView={setCurrentView} storageBookings={storageBookings} />
-                    <DirectorsDashboard />
-                </div>
-            );
         }
 
         // For ALL other roles (and any custom roles), render the Universal Role Dashboard

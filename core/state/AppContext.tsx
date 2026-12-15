@@ -204,7 +204,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
                 // When authenticated, ensure we sync data
                 refreshData(); 
                 
-                const profile = users.find(u => u.email?.toLowerCase() === fbUser.email?.toLowerCase());
+                const fbEmail = fbUser.email?.trim().toLowerCase();
+                const profile = users.find(u => u.id === fbUser.uid) || users.find(u => u.email?.trim().toLowerCase() === fbEmail);
                 if (profile) {
                     setCurrentUser(profile);
                     setIsAuthenticated(true);
