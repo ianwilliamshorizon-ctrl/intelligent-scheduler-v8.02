@@ -561,7 +561,7 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
         const depositsHeld = saleVehicles
             .filter(sv => matchesEntity(sv.entityId) && sv.status === 'Reserved')
             .reduce((sum, sv) => sum + (sv.depositAmount || 0), 0);
-        const activeProspectsCount = prospects.filter(p => matchesEntity(p.entityId) && p.status !== 'Won' && p.status !== 'Lost' && p.status !== 'Archived').length;
+        const activeProspectsCount = prospects.filter(p => matchesEntity(p.entityId) && p.status !== 'Converted' && p.status !== 'Lost' && p.status !== 'Archived').length;
 
         // Team Attendance
         const absentTodayCount = absenceRequests.filter(a => a.status === 'Approved' && a.startDate <= todayStr && a.endDate >= todayStr).length;

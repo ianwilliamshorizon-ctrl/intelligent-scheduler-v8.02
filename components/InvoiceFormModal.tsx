@@ -144,7 +144,7 @@ interface InvoiceFormModalProps {
     vehicles: Vehicle[];
     onSaveVehicle: (vehicle: Vehicle) => void;
     businessEntities: BusinessEntity[];
-    taxRates: TaxRate[]; nominalCodes: NominalCode[]; suggestedNominalCodeId?: string | null;
+    taxRates: TaxRate[];
     servicePackages: ServicePackage[];
     parts: Part[];
     invoices: Invoice[];
