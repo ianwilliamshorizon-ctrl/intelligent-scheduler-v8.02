@@ -2,7 +2,9 @@
 import React, { useState } from 'react';
 import { useData } from '../../../core/state/DataContext';
 import { NominalCode, NominalCodeRule } from '../../../types';
-import { PlusCircle } from 'lucide-react';
+import { PlusCircle, RefreshCw } from 'lucide-react';
+import { getInitialNominalCodes } from '../../../core/data/initialData';
+import { saveDocument } from '../../../core/db';
 import NominalCodeFormModal from '../../NominalCodeFormModal';
 import NominalCodeRuleFormModal from '../../NominalCodeRuleFormModal';
 import { useManagementTable } from '../hooks/useManagementTable';
@@ -22,6 +24,44 @@ export const ManagementNominalCodesTab: React.FC<ManagementNominalCodesTabProps>
 
     const [selectedRule, setSelectedRule] = useState<NominalCodeRule | null>(null);
     const [isRuleModalOpen, setIsRuleModalOpen] = useState(false);
+    const [isSyncingCodes, setIsSyncingCodes] = useState(false);
+
+    const handleLoadStandardCodes = async () => {
+        setIsSyncingCodes(true);
+        try {
+            const standardCodes = getInitialNominalCodes();
+            const existingByCode = new Map(nominalCodes.map(nc => [nc.code.trim().toUpperCase(), nc]));
+            const merged = [...nominalCodes];
+            const toSave: NominalCode[] = [];
+
+            for (const std of standardCodes) {
+                const existing = existingByCode.get(std.code.trim().toUpperCase());
+                if (existing) {
+                    const updated: NominalCode = {
+                        ...existing,
+                        name: std.name,
+                        description: std.description,
+                    };
+                    const idx = merged.findIndex(m => m.id === existing.id);
+                    if (idx > -1) merged[idx] = updated;
+                    toSave.push(updated);
+                } else {
+                    merged.push(std);
+                    toSave.push(std);
+                }
+            }
+
+            merged.sort((a, b) => a.code.localeCompare(b.code));
+            setNominalCodes(merged);
+            await Promise.all(toSave.map(nc => saveDocument('brooks_nominalCodes', nc)));
+            onShowStatus(`Synced ${standardCodes.length} standard nominal codes to database.`, 'success');
+        } catch (err) {
+            console.error(err);
+            onShowStatus('Failed to sync standard nominal codes.', 'error');
+        } finally {
+            setIsSyncingCodes(false);
+        }
+    };
 
     const filteredCodes = nominalCodes.filter(nc => 
         nc.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -46,19 +86,32 @@ export const ManagementNominalCodesTab: React.FC<ManagementNominalCodesTabProps>
         <div className="space-y-6">
             <div>
                 <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-lg font-bold text-gray-700">Financial Nominal Codes</h3>
-                    <button onClick={() => { setSelectedCode(null); setIsCodeModalOpen(true); }} className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 shadow flex items-center gap-2 text-sm">
-                        <PlusCircle size={16}/> Add Code
-                    </button>
+                    <h3 className="text-lg font-bold text-gray-700">Financial Nominal Codes ({nominalCodes.length})</h3>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={handleLoadStandardCodes}
+                            disabled={isSyncingCodes}
+                            className="bg-indigo-600 text-white px-3 py-2 rounded hover:bg-indigo-700 shadow flex items-center gap-2 text-sm disabled:opacity-50 cursor-pointer"
+                            title="Sync the updated Turnover, Cost of Sales, and Administrative Costs nominal codes into your live database"
+                        >
+                            <RefreshCw size={15} className={isSyncingCodes ? 'animate-spin' : ''} />
+                            {isSyncingCodes ? 'Syncing...' : 'Sync Standard Codes'}
+                        </button>
+                        <button onClick={() => { setSelectedCode(null); setIsCodeModalOpen(true); }} className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 shadow flex items-center gap-2 text-sm cursor-pointer">
+                            <PlusCircle size={16}/> Add Code
+                        </button>
+                    </div>
                 </div>
                 <div className="overflow-y-auto max-h-[30vh] border rounded-lg">
                     <table className="w-full text-sm text-left">
-                        <thead className="bg-gray-100 sticky top-0"><tr><th className="p-2">Code</th><th className="p-2">Name</th><th className="p-2">Secondary Code</th><th className="p-2">Actions</th></tr></thead>
+                        <thead className="bg-gray-100 sticky top-0"><tr><th className="p-2">Code</th><th className="p-2">Name</th><th className="p-2">Category</th><th className="p-2">Secondary Code</th><th className="p-2">Actions</th></tr></thead>
                         <tbody>
                             {filteredCodes.map(nc => (
                                 <tr key={nc.id} className="border-b hover:bg-gray-50">
                                     <td className="p-2 font-mono font-bold">{nc.code}</td>
                                     <td className="p-2">{nc.name}</td>
+                                    <td className="p-2 text-xs text-gray-500">{nc.description || '-'}</td>
                                     <td className="p-2 font-mono text-xs">{nc.secondaryCode || '-'}</td>
                                     <td className="p-2">
                                         <button onClick={() => { setSelectedCode(nc); setIsCodeModalOpen(true); }} className="text-indigo-600 hover:underline mr-2">Edit</button>
