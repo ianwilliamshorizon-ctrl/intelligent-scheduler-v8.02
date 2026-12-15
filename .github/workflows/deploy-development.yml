@@ -45,7 +45,13 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.auth.outputs.credentials_file_path }}
         run: npx -y firebase-tools@15.11.0 hosting:sites:create intelligent-scheduling-dev --project dev --non-interactive || true
 
-      - name: Deploy to Firebase (Hosting & Functions)
+      - name: Deploy Functions to Firebase (Dev)
+        continue-on-error: true
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.auth.outputs.credentials_file_path }}
-        run: npx -y firebase-tools@15.11.0 deploy --project dev --only hosting,functions --force
+        run: npx -y firebase-tools@15.11.0 deploy --project dev --only functions:generatecontent,functions:geminiGenerateContent,functions:synthesizeSpeech,functions:transcribeSpeech,functions:sendEmail,functions:sendBackupPasswordResetEmail,functions:inboundEmailWebhook,functions:getUsersList,functions:debugInquiry,functions:triggerEmailSync,functions:forceSyncAttachments --non-interactive --force
+
+      - name: Deploy Hosting to Firebase (Dev)
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.auth.outputs.credentials_file_path }}
+        run: npx -y firebase-tools@15.11.0 deploy --project dev --only hosting --non-interactive --force
