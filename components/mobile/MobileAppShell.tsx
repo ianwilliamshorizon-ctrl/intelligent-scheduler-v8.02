@@ -12,6 +12,7 @@ import {
     FileText, Key, Mail, Gauge, PoundSterling, Archive, ShoppingBag, HelpCircle
 } from 'lucide-react';
 import { useData } from '../../core/state/DataContext';
+import { isDev } from '../../core/config/firebaseConfig';
 import { formatReadableDate, formatScheduledArrivalDate, getEffectiveJobScheduledDate } from '../../core/utils/dateUtils';
 import { TIME_SEGMENTS } from '../../constants';
 import {
@@ -681,6 +682,11 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
 
     return (
         <div className="h-full w-full flex-1 overflow-y-auto overscroll-y-contain -webkit-overflow-scrolling-touch bg-slate-950 text-slate-100 flex flex-col font-sans pb-32 touch-pan-y">
+            {isDev() && (
+                <div className="bg-amber-400 text-slate-950 text-[11px] font-black uppercase tracking-widest py-1 px-3 text-center flex items-center justify-center gap-1.5 shadow-sm z-40 shrink-0">
+                    <AlertTriangle size={13} /> DEV ENVIRONMENT — TEST DATA ONLY
+                </div>
+            )}
             {/* Top Bar: Frosted Glass & Safe Area */}
             <header className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-xl border-b border-slate-800/80 px-3.5 pt-[max(12px,calc(env(safe-area-inset-top,0px)+0.5rem))] pb-2.5 shadow-md">
                 <div className="flex items-center justify-between max-w-2xl mx-auto w-full">

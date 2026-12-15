@@ -4,10 +4,11 @@ import { useData } from '../core/state/DataContext';
 import { 
     Menu, LogOut, Settings, Building2, UserCheck, LayoutDashboard, 
     Calendar, Wrench, Briefcase, FileText, ShoppingCart, Car, Bike, 
-    Archive, Truck, MessageSquare, Phone, CalendarDays, GitPullRequest, Search, X, HelpCircle, Building, AlertCircle, BarChart3, Sparkles, Smartphone, MoveVertical, Headphones, Award, Layers, Minimize2
+    Archive, Truck, MessageSquare, Phone, CalendarDays, GitPullRequest, Search, X, HelpCircle, Building, AlertCircle, AlertTriangle, BarChart3, Sparkles, Smartphone, MoveVertical, Headphones, Award, Layers, Minimize2
 } from 'lucide-react';
 import * as T from '../types';
 import { useAppSpacing } from '../core/hooks/useAppSpacing';
+import { isDev } from '../core/config/firebaseConfig';
 import { getUserCpdSummary } from '../core/data/trainingModules';
 import { isFeatureEnabled } from '../core/config/featureFlags';
 
@@ -312,7 +313,13 @@ const MainLayout: React.FC<{
             </aside>
 
             <div className="flex-grow flex flex-col h-full overflow-hidden w-full">
-                
+                {isDev() && (
+                    <div className="bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-widest py-1.5 px-4 text-center flex items-center justify-center gap-2 border-b border-amber-500 shadow-xs flex-shrink-0 z-40">
+                        <AlertTriangle size={14} />
+                        <span>DEV ENVIRONMENT (intelligent-scheduling-dev) — Changes here do not affect Production</span>
+                        <AlertTriangle size={14} />
+                    </div>
+                )}
                 <header className={`bg-white/95 backdrop-blur-sm border-b border-gray-200/80 flex items-center justify-between px-2 lg:px-6 flex-shrink-0 z-30 shadow-xs transition-all duration-200 ${
                     isAppSpacing ? 'h-20 pt-4 pb-2' : 'h-16'
                 }`}>

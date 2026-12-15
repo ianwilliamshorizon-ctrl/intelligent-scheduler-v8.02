@@ -93,8 +93,8 @@ const LoginView: React.FC<LoginViewProps> = ({ users, onLogin, environment, busi
         }`}>
             <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up">
                 {activeEnv !== 'production' && (
-                    <div className={`${activeEnv === 'uat' ? 'bg-orange-500' : 'bg-blue-600'} text-white text-[10px] font-bold uppercase tracking-widest py-1 text-center flex items-center justify-center gap-1`}>
-                        <AlertTriangle size={10} /> {activeEnv} Mode - Non-Secure Credentials Permitted <AlertTriangle size={10} />
+                    <div className={`${activeEnv === 'uat' ? 'bg-orange-500 text-white' : 'bg-amber-400 text-slate-950'} text-xs font-black uppercase tracking-widest py-2 px-3 text-center flex items-center justify-center gap-2 shadow-sm`}>
+                        <AlertTriangle size={14} /> {activeEnv === 'development' ? 'DEV ENVIRONMENT — TEST PLATFORM' : `${activeEnv} Mode`} <AlertTriangle size={14} />
                     </div>
                 )}
 

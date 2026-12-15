@@ -3,10 +3,16 @@ import { getFirestore } from 'firebase/firestore';
 import { getAuth } from 'firebase/auth';
 import { getStorage } from 'firebase/storage';
 
-// 1. Environment Detection (Minimal for logging)
+// 1. Environment Detection (covers Vite dev server, --mode development builds, and dev hosting domain)
 export const isDev = () => {
-    // @ts-ignore
-    return !!(import.meta.env && import.meta.env.DEV);
+    const env: Record<string, any> = (typeof import.meta !== 'undefined' && (import.meta as any).env) ? (import.meta as any).env : {};
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    return Boolean(
+        env.DEV ||
+        env.MODE === 'development' ||
+        String(env.VITE_FIREBASE_PROJECT_ID || '').includes('-dev') ||
+        host.includes('intelligent-scheduling-dev')
+    );
 };
 
 export const currentEnvironment: 'Production' | 'Development' = isDev() ? 'Development' : 'Production';
