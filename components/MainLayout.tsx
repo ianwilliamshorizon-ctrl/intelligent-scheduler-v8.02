@@ -90,7 +90,7 @@ const MainLayout: React.FC<{
         { id: 'storage', label: 'Vehicle Storage', icon: Archive, group: 'Dealership & Fleet' },
         { id: 'rentals', label: 'Rentals', icon: Truck, group: 'Dealership & Fleet' },
         { id: 'communications', label: 'Comms', icon: MessageSquare, group: 'Comms & Team' },
-        { id: 'inquiries', label: 'Inquiries', icon: Phone, group: 'Comms & Team' },
+        { id: 'inquiries', label: 'Enquiries', icon: Phone, group: 'Comms & Team' },
         { id: 'absence', label: 'Absence', icon: CalendarDays, group: 'Comms & Team' },
     ];
 

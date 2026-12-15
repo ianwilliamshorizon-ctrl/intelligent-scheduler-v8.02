@@ -314,7 +314,7 @@ const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision
     const quickActions: { id: T.ViewType, label: string, icon: React.ElementType }[] = [
         { id: 'dispatch', label: 'Dispatch', icon: CalendarCheck },
         { id: 'concierge', label: 'Service Stream', icon: Wrench },
-        { id: 'inquiries', label: 'Inquiries', icon: MessageSquare },
+        { id: 'inquiries', label: 'Enquiries', icon: MessageSquare },
     ];
 
     const allowedActions = quickActions.filter(action => 
@@ -336,14 +336,14 @@ const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:flex-1 lg:min-h-[260px]">
                 <OnSiteByDivisionCard jobs={jobs} businessEntities={businessEntities} storageBookings={storageBookings} onSelectDivision={onSelectDivision} />
-                <Widget title="Escalated / Urgent Inquiries" icon={MessageSquare}>
+                <Widget title="Escalated / Urgent Enquiries" icon={MessageSquare}>
                     <div className="space-y-3">
                         {escalatedInquiries.length > 0 ? escalatedInquiries.map(inq => (
                              <div 
                                 key={inq.id} 
                                 className="p-3 bg-red-50 rounded-lg border border-red-200 cursor-pointer hover:bg-red-100 hover:border-red-400 group transition-all duration-200 shadow-sm hover:shadow-md" 
                                 onClick={(e) => { e.stopPropagation(); onOpenInquiry(inq); }}
-                                title="Click to view inquiry"
+                                title="Click to view enquiry"
                              >
                                  <div className="flex justify-between items-start">
                                      <div>
@@ -353,7 +353,7 @@ const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision
                                  </div>
                                  <p className="text-xs text-gray-600 truncate mt-2">{inq.message}</p>
                              </div>
-                        )) : <p className="text-sm text-gray-500 text-center py-8">No escalated/urgent inquiries.</p>}
+                        )) : <p className="text-sm text-gray-500 text-center py-8">No escalated/urgent enquiries.</p>}
                     </div>
                 </Widget>
                 <Widget title="Unallocated Job Queue" icon={Clock}>
@@ -492,7 +492,7 @@ const SalesDashboard: React.FC<DashboardViewProps & { onSelectDivision: (id: str
                             <p className="font-bold text-indigo-900">Need help with a job?</p>
                             <p className="text-sm text-indigo-700">Use the context-aware assistant on any job card for technical info or service package details.</p>
                         </div>
-                        <button onClick={() => setCurrentView('inquiries')} className="px-6 py-2 bg-indigo-600 text-white rounded-lg font-bold shadow-md hover:bg-indigo-700 transition">View Inquiries</button>
+                        <button onClick={() => setCurrentView('inquiries')} className="px-6 py-2 bg-indigo-600 text-white rounded-lg font-bold shadow-md hover:bg-indigo-700 transition">View Enquiries</button>
                     </div>
                 </Widget>
             </div>
@@ -577,7 +577,7 @@ const UniversalRoleDashboard: React.FC<DashboardViewProps & { onSelectDivision: 
         { id: 'storage', label: 'Vehicle Storage', description: 'Secure storage units, check-ins, and agreements', icon: Archive, color: 'bg-purple-600' },
         { id: 'rentals', label: 'Rentals & Courtesy Cars', description: 'Fleet hire, courtesy cars, and agreements', icon: Truck, color: 'bg-orange-600' },
         { id: 'communications', label: 'Communications', description: 'Customer messaging, email notifications & SMS', icon: MessageSquare, color: 'bg-pink-600' },
-        { id: 'inquiries', label: 'Inquiries', description: 'Inbound booking leads, quotes, and customer calls', icon: Phone, color: 'bg-blue-700' },
+        { id: 'inquiries', label: 'Enquiries', description: 'Inbound booking leads, quotes, and customer calls', icon: Phone, color: 'bg-blue-700' },
         { id: 'absence', label: 'Staff Absence', description: 'Holiday booking, team availability, and coverage', icon: CalendarDays, color: 'bg-lime-600' },
         { id: 'directors-dashboard', label: 'Executive Summary', description: 'Strategic metrics, financial baselines, and KPIs', icon: Building, color: 'bg-slate-700' },
     ];
@@ -688,7 +688,7 @@ const UniversalRoleDashboard: React.FC<DashboardViewProps & { onSelectDivision: 
                                     onClick={() => setCurrentView('inquiries')}
                                     className="w-full py-2 px-3 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold rounded-lg shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
-                                    <Phone size={14} /> View Customer Inquiries
+                                    <Phone size={14} /> View Customer Enquiries
                                 </button>
                             )}
                         </div>

@@ -1988,14 +1988,14 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                         <div className="flex items-center justify-between mb-3">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                                 <Sparkles size={14} className="text-amber-400" />
-                                Action Inquiries ({directorKPIs.urgentInquiries.length})
+                                Action Enquiries ({directorKPIs.urgentInquiries.length})
                             </h3>
                             <span className="text-[10px] text-slate-400">Tap to dial</span>
                         </div>
 
                         <div className="space-y-2">
                             {directorKPIs.urgentInquiries.length === 0 ? (
-                                <p className="text-xs text-slate-500 py-3 text-center">No urgent inquiries waiting.</p>
+                                <p className="text-xs text-slate-500 py-3 text-center">No urgent enquiries waiting.</p>
                             ) : (
                                 directorKPIs.urgentInquiries.map(inq => (
                                     <div

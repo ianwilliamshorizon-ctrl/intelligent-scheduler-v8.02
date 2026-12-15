@@ -334,7 +334,7 @@ const EstimatesView = ({ onOpenEstimateModal, onViewEstimate, onSmartCreateClick
                                                 <button onClick={() => onViewEstimate(estimate)} className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-full" title="View"><Eye size={16} /></button>
                                                 <button onClick={() => onOpenEstimateModal(estimate)} className="p-1.5 text-indigo-600 hover:bg-indigo-100 rounded-full" title="Edit"><Edit size={16} /></button>
                                                 {!estimate.jobId && onCreateInquiry && (
-                                                    <button onClick={() => onCreateInquiry(estimate)} className="p-1.5 text-orange-600 hover:bg-orange-100 rounded-full" title="Log Inquiry">
+                                                    <button onClick={() => onCreateInquiry(estimate)} className="p-1.5 text-orange-600 hover:bg-orange-100 rounded-full" title="Log Enquiry">
                                                         <MessageSquare size={16} />
                                                     </button>
                                                 )}

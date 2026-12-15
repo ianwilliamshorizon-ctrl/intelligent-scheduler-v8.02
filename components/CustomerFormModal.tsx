@@ -437,10 +437,10 @@ const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                         </div>
                     </Section>
 
-                    <Section title={`Inquiries (${customerInquiries.length})`} icon={MessageSquare}>
+                    <Section title={`Enquiries (${customerInquiries.length})`} icon={MessageSquare}>
                         <div className="space-y-2 max-h-[500px] overflow-y-auto pr-2">
                             {customerInquiries.length === 0 ? (
-                                <p className="text-center py-8 text-gray-400 text-sm">No inquiries from this customer.</p>
+                                <p className="text-center py-8 text-gray-400 text-sm">No enquiries from this customer.</p>
                             ) : (
                                 customerInquiries.map((inq: any) => (
                                     <div key={inq.id} className="p-3 bg-white border rounded shadow-sm hover:border-indigo-300 transition-colors cursor-pointer" onClick={() => onViewInquiry?.(inq)}>

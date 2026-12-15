@@ -1866,7 +1866,7 @@ const InquiriesView: React.FC<InquiriesViewProps> = (props) => {
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
                         <div className="flex items-center gap-2">
-                            <h2 className="text-2xl font-bold text-gray-800">Inquiries</h2>
+                            <h2 className="text-2xl font-bold text-gray-800">Enquiries</h2>
                             {syncStatus && (
                                 <div 
                                     className={`w-3 h-3 rounded-full shadow-sm border border-white ${
@@ -1963,7 +1963,7 @@ const InquiriesView: React.FC<InquiriesViewProps> = (props) => {
                         </button>
 
                         <button onClick={() => props.onOpenInquiryModal({})} className="flex items-center gap-2 py-2 px-4 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition">
-                            <PlusCircle size={16}/> Log Inquiry
+                            <PlusCircle size={16}/> Log Enquiry
                         </button>
                     </div>
                 </div>
