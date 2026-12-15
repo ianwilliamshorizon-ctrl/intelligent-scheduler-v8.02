@@ -160,7 +160,7 @@ const MainLayout: React.FC<{
                     isAppSpacing ? 'h-20 pt-5 pb-3' : 'h-16'
                 } ${isSidebarOpen ? 'justify-between' : 'justify-center'}`}>
                     {isSidebarOpen && (
-                        <div className="hidden lg:flex flex-col">
+                        <div className="flex flex-col">
                             <span className="font-bold text-xl tracking-tight leading-tight">BROOKSPEED</span>
                             <span className="text-[10px] text-slate-400 font-mono tracking-wider">v{typeof __APP_VERSION_NUM__ !== 'undefined' ? __APP_VERSION_NUM__ : '8.02.001'}</span>
                         </div>
@@ -292,7 +292,7 @@ const MainLayout: React.FC<{
                 </div>
 
                 <div 
-                    className="p-3 border-t border-slate-800 text-[11px] text-slate-400 text-center font-mono select-none hidden lg:flex items-center justify-center gap-1.5 hover:text-white transition-colors cursor-pointer"
+                    className="p-3 border-t border-slate-800 text-[11px] text-slate-400 text-center font-mono select-none flex items-center justify-center gap-1.5 hover:text-white transition-colors cursor-pointer"
                     onClick={() => {
                         fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
                             .then(r => r.json())
@@ -304,9 +304,9 @@ const MainLayout: React.FC<{
                     }}
                     title="System Online — Click to check for updates"
                 >
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>
-                        {isSidebarOpen ? `v${typeof __APP_VERSION_NUM__ !== 'undefined' ? __APP_VERSION_NUM__ : '8.02.001'}` : `v${(typeof __APP_VERSION_NUM__ !== 'undefined' ? __APP_VERSION_NUM__ : '8.02.001').split('.')[0] || '8'}`}
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                    <span className="truncate">
+                        {`v${typeof __APP_VERSION_NUM__ !== 'undefined' ? __APP_VERSION_NUM__ : '8.02.001'}`}
                     </span>
                 </div>
             </aside>
@@ -434,7 +434,9 @@ const MainLayout: React.FC<{
                         <div className="hidden sm:flex items-center gap-3">
                             <div className="flex flex-col items-end">
                                 <span className="text-xs font-bold text-gray-900 leading-none">{currentUser.name}</span>
-                                <span className="text-[10px] text-gray-500 uppercase">{currentUser.role}</span>
+                                <span className="text-[10px] text-gray-500 uppercase">
+                                    {currentUser.role} • <span className="font-mono text-indigo-600">v{typeof __APP_VERSION_NUM__ !== 'undefined' ? __APP_VERSION_NUM__ : '8.02.001'}</span>
+                                </span>
                             </div>
                         </div>
 

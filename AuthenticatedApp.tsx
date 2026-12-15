@@ -599,6 +599,7 @@ const AuthenticatedApp = () => {
                             }}
                             onSwitchToDesktop={() => handleToggleMobileMode(false)}
                             onOpenInquiry={(inq) => setters.setInquiryModal({isOpen: true, inquiry: inq})}
+                            onOpenHelpCentre={() => setIsHelpCentreOpen(true)}
                         />
                     </Suspense>
                     <AppModals modals={modalsState} setters={setters} actions={modalActions} commonProps={commonProps} />

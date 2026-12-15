@@ -9,7 +9,7 @@ import {
     RefreshCw, Monitor, Search, Car, User as UserIcon, Clock,
     TrendingUp, Building2, ChevronRight, X, Camera, AlertTriangle,
     ShieldAlert, Sparkles, Check, Play, ArrowRight, Layers, Users,
-    FileText, Key, Mail, Gauge, PoundSterling, Archive, ShoppingBag
+    FileText, Key, Mail, Gauge, PoundSterling, Archive, ShoppingBag, HelpCircle
 } from 'lucide-react';
 import { useData } from '../../core/state/DataContext';
 import { formatReadableDate, formatScheduledArrivalDate, getEffectiveJobScheduledDate } from '../../core/utils/dateUtils';
@@ -41,6 +41,7 @@ interface MobileAppShellProps {
     onSaveJob: (job: Job) => Promise<void> | void;
     onSwitchToDesktop: () => void;
     onOpenInquiry?: (inquiry: Inquiry) => void;
+    onOpenHelpCentre?: () => void;
 }
 
 export const MobileAppShell: React.FC<MobileAppShellProps> = ({
@@ -59,7 +60,8 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
     inspectionDiagrams = [],
     onSaveJob,
     onSwitchToDesktop,
-    onOpenInquiry
+    onOpenInquiry,
+    onOpenHelpCentre
 }) => {
     // Determine default tab based on user role (Directors/Admins/Dispatchers see all jobs)
     const isDirectorOrAdmin = currentUser.role === 'Director' || currentUser.role === 'Admin' || currentUser.role === 'admin' || currentUser.role === 'Dispatcher' || currentUser.role !== 'Engineer';
@@ -726,6 +728,17 @@ export const MobileAppShell: React.FC<MobileAppShellProps> = ({
                                 title="Sync pending changes"
                             >
                                 <RefreshCw size={13} className={isSyncing ? 'animate-spin text-indigo-400' : ''} />
+                            </button>
+                        )}
+
+                        {onOpenHelpCentre && (
+                            <button
+                                onClick={onOpenHelpCentre}
+                                className="p-1.5 px-2 rounded-lg bg-slate-800/90 hover:bg-slate-800 text-indigo-300 border border-slate-700/80 text-[11px] font-semibold flex items-center gap-1 active:scale-95 transition"
+                                title="Open Help & CPD"
+                            >
+                                <HelpCircle size={13} />
+                                <span className="hidden xs:inline">CPD</span>
                             </button>
                         )}
 
