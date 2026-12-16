@@ -197,6 +197,17 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
         }
     };
 
+    const handleUpdateProspect = async (updated: Prospect, successMessage?: string) => {
+        setProspects(prev => prev.map(p => (p.id === updated.id ? updated : p)));
+        try {
+            await saveDocument('brooks_prospects', updated);
+            if (successMessage) toast.success(successMessage);
+        } catch (err) {
+            console.error('Failed to update prospect:', err);
+            toast.error('Failed to save opportunity update.');
+        }
+    };
+
     const handleMessageLogged = async (prospect: Prospect, channel: SalesMessageChannel, summary: string) => {
         const now = new Date().toISOString();
         const typeMap: Record<SalesMessageChannel, 'WhatsApp' | 'SMS' | 'Email'> = {
@@ -667,6 +678,9 @@ const SalesView: React.FC<SalesViewProps> = ({ entity, defaultCategory = 'all', 
                     onEditProspect={onEditProspect}
                     onAdvanceStage={handleAdvanceStage}
                     onUpdateInterest={handleUpdateInterest}
+                    onUpdateProspect={handleUpdateProspect}
+                    currentUserId={currentUser?.id}
+                    currentUserName={currentUser?.name || 'Staff'}
                     onManageSaleVehicle={onManageSaleVehicle}
                     onViewCustomer={onViewCustomer}
                     onSendBrochure={(p) => setBrochureModalState({ isOpen: true, prospect: p })}

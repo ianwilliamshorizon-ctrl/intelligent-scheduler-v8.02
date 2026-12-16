@@ -17,10 +17,18 @@ import {
     MessageCircle,
     Edit,
     UserCheck,
-    XCircle
+    XCircle,
+    StickyNote,
+    ChevronDown,
+    ChevronUp,
+    History,
+    Save,
+    Send
 } from 'lucide-react';
 import {
     Prospect,
+    ProspectActivityEntry,
+    ProspectActivityType,
     ProspectClassification,
     SaleVehicle,
     Vehicle,
@@ -41,6 +49,9 @@ interface SalesCrmPipelineProps {
     onEditProspect: (prospect: Prospect) => void;
     onAdvanceStage: (prospect: Prospect, nextStage: SalesPipelineStage) => Promise<void> | void;
     onUpdateInterest: (prospect: Prospect, level: 'Hot' | 'Warm' | 'Cold') => Promise<void> | void;
+    onUpdateProspect?: (prospect: Prospect, successMessage?: string) => Promise<void> | void;
+    currentUserId?: string;
+    currentUserName?: string;
     onManageSaleVehicle: (saleVehicle: SaleVehicle) => void;
     onViewCustomer: (customerId: string) => void;
     onSendBrochure?: (prospect: Prospect) => void;
@@ -89,6 +100,9 @@ export const SalesCrmPipeline: React.FC<SalesCrmPipelineProps> = ({
     onEditProspect,
     onAdvanceStage,
     onUpdateInterest,
+    onUpdateProspect,
+    currentUserId,
+    currentUserName,
     onManageSaleVehicle,
     onViewCustomer,
     onSendBrochure,
@@ -98,6 +112,72 @@ export const SalesCrmPipeline: React.FC<SalesCrmPipelineProps> = ({
     const [stageFilter, setStageFilter] = useState<'all_active' | SalesPipelineStage>('all_active');
     const [classificationFilter, setClassificationFilter] = useState<'all' | ProspectClassification>('all');
     const [dueOnly, setDueOnly] = useState(false);
+
+    // Inline Actions & Notes state per card
+    const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
+    const [actionType, setActionType] = useState<ProspectActivityType>('Call');
+    const [actionSummary, setActionSummary] = useState('');
+    const [actionFollowUp, setActionFollowUp] = useState('');
+    const [notesDraft, setNotesDraft] = useState('');
+    const [savingCardId, setSavingCardId] = useState<string | null>(null);
+
+    const toggleCardPanel = (prospect: Prospect) => {
+        if (expandedCardId === prospect.id) {
+            setExpandedCardId(null);
+            return;
+        }
+        setExpandedCardId(prospect.id);
+        setActionType('Call');
+        setActionSummary('');
+        setActionFollowUp(prospect.nextFollowUpDate || '');
+        setNotesDraft(prospect.notes || '');
+    };
+
+    const handleLogInlineAction = async (prospect: Prospect) => {
+        if (!onUpdateProspect || !actionSummary.trim()) return;
+        setSavingCardId(prospect.id);
+        try {
+            const now = new Date().toISOString();
+            const entry: ProspectActivityEntry = {
+                id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                timestamp: now,
+                userId: currentUserId,
+                userName: currentUserName || 'Staff',
+                type: actionType,
+                summary: actionSummary.trim(),
+            };
+            const isContactAction = ['Call', 'Email', 'SMS', 'WhatsApp', 'Test Drive/Ride'].includes(actionType);
+            const updated: Prospect = {
+                ...prospect,
+                lastContactedAt: isContactAction ? now : prospect.lastContactedAt,
+                nextFollowUpDate: actionFollowUp || prospect.nextFollowUpDate,
+                status:
+                    isContactAction && (prospect.status === 'Active' || prospect.status === 'New')
+                        ? 'Contacted'
+                        : prospect.status,
+                activityLog: [entry, ...(prospect.activityLog || [])],
+            };
+            await onUpdateProspect(updated, `${actionType} logged for ${prospect.name}`);
+            setActionSummary('');
+        } finally {
+            setSavingCardId(null);
+        }
+    };
+
+    const handleSaveInlineNote = async (prospect: Prospect) => {
+        if (!onUpdateProspect) return;
+        setSavingCardId(prospect.id);
+        try {
+            const trimmed = notesDraft.trim();
+            const updated: Prospect = {
+                ...prospect,
+                notes: trimmed || undefined,
+            };
+            await onUpdateProspect(updated, `Notes updated for ${prospect.name}`);
+        } finally {
+            setSavingCardId(null);
+        }
+    };
 
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
     const entityMap = useMemo(() => new Map(businessEntities.map(e => [e.id, e])), [businessEntities]);
@@ -432,12 +512,162 @@ export const SalesCrmPipeline: React.FC<SalesCrmPipelineProps> = ({
                                         )}
                                     </div>
 
+                                    {prospect.notes && (
+                                        <div className="flex items-start gap-1.5 text-[11px] text-amber-900 bg-amber-50/80 px-2.5 py-1.5 rounded-lg border border-amber-200">
+                                            <StickyNote size={12} className="text-amber-600 mt-0.5 shrink-0" />
+                                            <span className="line-clamp-2 whitespace-pre-wrap">{prospect.notes}</span>
+                                        </div>
+                                    )}
+
                                     {latestActivity && (
-                                        <div className="flex items-start gap-1.5 text-[11px] text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100">
-                                            <MessageSquare size={12} className="text-indigo-500 mt-0.5 shrink-0" />
-                                            <span className="line-clamp-2">
-                                                <strong>{latestActivity.type}:</strong> {latestActivity.summary}
+                                        <div className="flex items-start justify-between gap-2 text-[11px] text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100">
+                                            <div className="flex items-start gap-1.5 min-w-0">
+                                                <MessageSquare size={12} className="text-indigo-500 mt-0.5 shrink-0" />
+                                                <span className="line-clamp-2">
+                                                    <strong>{latestActivity.type}:</strong> {latestActivity.summary}
+                                                </span>
+                                            </div>
+                                            <span className="text-[10px] text-slate-400 shrink-0">
+                                                {new Date(latestActivity.timestamp).toLocaleDateString('en-GB')}
                                             </span>
+                                        </div>
+                                    )}
+
+                                    {/* Inline Actions & Notes Toggle */}
+                                    {onUpdateProspect && (
+                                        <div className="pt-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => toggleCardPanel(prospect)}
+                                                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50/70 hover:bg-indigo-100 px-2.5 py-1 rounded-lg border border-indigo-200 transition cursor-pointer"
+                                            >
+                                                <History size={12} />
+                                                <span>
+                                                    Actions &amp; Notes ({(prospect.activityLog || []).length})
+                                                </span>
+                                                {expandedCardId === prospect.id ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                                            </button>
+
+                                            {expandedCardId === prospect.id && (
+                                                <div className="mt-2 p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+                                                    {/* Quick Record Action */}
+                                                    <div className="space-y-1.5">
+                                                        <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                                                            Record Action
+                                                        </div>
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                                            <select
+                                                                value={actionType}
+                                                                onChange={e => setActionType(e.target.value as ProspectActivityType)}
+                                                                className="px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-semibold text-slate-700"
+                                                                aria-label="Action type"
+                                                            >
+                                                                <option value="Call">Call</option>
+                                                                <option value="Email">Email</option>
+                                                                <option value="WhatsApp">WhatsApp</option>
+                                                                <option value="SMS">SMS</option>
+                                                                <option value="Quote">Quote</option>
+                                                                <option value="Test Drive/Ride">Test Drive / Ride</option>
+                                                                <option value="Deposit">Deposit</option>
+                                                                <option value="Note">Note</option>
+                                                            </select>
+                                                            <input
+                                                                type="date"
+                                                                value={actionFollowUp}
+                                                                onChange={e => setActionFollowUp(e.target.value)}
+                                                                className="px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-700"
+                                                                title="Optional next follow-up date"
+                                                                aria-label="Next follow-up date"
+                                                            />
+                                                        </div>
+                                                        <div className="flex gap-1.5">
+                                                            <input
+                                                                type="text"
+                                                                value={actionSummary}
+                                                                onChange={e => setActionSummary(e.target.value)}
+                                                                onKeyDown={e => {
+                                                                    if (e.key === 'Enter' && actionSummary.trim()) {
+                                                                        e.preventDefault();
+                                                                        handleLogInlineAction(prospect);
+                                                                    }
+                                                                }}
+                                                                placeholder="e.g. Spoke with buyer, wants finance quote..."
+                                                                className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                                                            />
+                                                            <button
+                                                                type="button"
+                                                                disabled={!actionSummary.trim() || savingCardId === prospect.id}
+                                                                onClick={() => handleLogInlineAction(prospect)}
+                                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg text-xs font-bold cursor-pointer shrink-0"
+                                                            >
+                                                                <Send size={12} />
+                                                                <span>Log</span>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Inline Opportunity Notes */}
+                                                    <div className="space-y-1.5 pt-2 border-t border-slate-200">
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wide flex items-center gap-1">
+                                                                <StickyNote size={12} className="text-amber-600" />
+                                                                Opportunity Notes
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                disabled={savingCardId === prospect.id || notesDraft.trim() === (prospect.notes || '').trim()}
+                                                                onClick={() => handleSaveInlineNote(prospect)}
+                                                                className="inline-flex items-center gap-1 px-2 py-1 bg-amber-600 hover:bg-amber-700 disabled:opacity-40 text-white rounded-md text-[11px] font-bold cursor-pointer"
+                                                            >
+                                                                <Save size={11} />
+                                                                <span>Save Note</span>
+                                                            </button>
+                                                        </div>
+                                                        <textarea
+                                                            rows={2}
+                                                            value={notesDraft}
+                                                            onChange={e => setNotesDraft(e.target.value)}
+                                                            placeholder="Add persistent notes about this opportunity (preferences, trade-in details, finance terms)..."
+                                                            className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-amber-500 outline-none resize-y"
+                                                        />
+                                                    </div>
+
+                                                    {/* Recent Activity Log */}
+                                                    {(prospect.activityLog || []).length > 0 && (
+                                                        <div className="space-y-1 pt-2 border-t border-slate-200">
+                                                            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                                                                Recent Activity
+                                                            </div>
+                                                            <div className="max-h-36 overflow-y-auto space-y-1 pr-0.5">
+                                                                {(prospect.activityLog || []).slice(0, 6).map(entry => (
+                                                                    <div
+                                                                        key={entry.id}
+                                                                        className="text-[11px] bg-white px-2 py-1.5 rounded-lg border border-slate-200 flex items-start justify-between gap-2"
+                                                                    >
+                                                                        <div className="min-w-0">
+                                                                            <span className="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px] mr-1.5">
+                                                                                {entry.type}
+                                                                            </span>
+                                                                            <span className="text-slate-700">{entry.summary}</span>
+                                                                            {entry.userName && (
+                                                                                <span className="text-[10px] text-slate-400 ml-1">
+                                                                                    ({entry.userName})
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                        <span className="text-[10px] text-slate-400 shrink-0 whitespace-nowrap">
+                                                                            {new Date(entry.timestamp).toLocaleDateString('en-GB', {
+                                                                                day: '2-digit',
+                                                                                month: 'short',
+                                                                            })}
+                                                                        </span>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
                                     )}
                                 </div>
