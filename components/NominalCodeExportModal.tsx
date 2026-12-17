@@ -7,52 +7,62 @@ import { formatDate } from '../core/utils/dateUtils';
 import { formatCurrency } from '../utils/formatUtils';
 
 interface ProcessedItem {
-  id: string;
-  sourceId: string; // Invoice or PO ID
-  sourceDate: string;
-  secondaryDate?: string; // Payment Date (invoices) or Receipted Invoice Date (purchases)
-  customerName: string;
-  supplierName?: string;
-  vehicleRegistration: string;
-  supplierReference: string;
-  description: string;
-  net: number;
-  vat: number;
-  gross: number;
-  assignedCodeId: string | null;
-  originalItem: Invoice['lineItems'][0] | Purchase | PurchaseOrder['lineItems'][0] | PurchaseOrder;
-  entityId: string;
+    id: string;
+    sourceId: string; // Invoice or PO ID
+    sourceDate: string;
+    secondaryDate?: string; // Payment Date (invoices) or Receipted Invoice Date (purchases)
+    customerName: string;
+    supplierName?: string;
+    vehicleRegistration: string;
+    supplierReference: string;
+    description: string;
+    net: number;
+    vat: number;
+    gross: number;
+    assignedCodeId: string | null;
+    originalItem: Invoice['lineItems'][0] | Purchase | PurchaseOrder['lineItems'][0] | PurchaseOrder;
+    entityId: string;
 }
 
 interface NominalCodeExportModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  type: 'invoices' | 'purchases';
-  items: (Invoice | PurchaseOrder)[];
-  nominalCodes: NominalCode[];
-  nominalCodeRules: NominalCodeRule[];
-  customers: Customer[];
-  vehicles: Vehicle[];
-  taxRates: TaxRate[];
-  suppliers: Supplier[];
+    isOpen: boolean;
+    onClose: () => void;
+    type: 'invoices' | 'purchases';
+    items: (Invoice | PurchaseOrder)[];
+    nominalCodes: NominalCode[];
+    nominalCodeRules: NominalCodeRule[];
+    customers: Customer[];
+    vehicles: Vehicle[];
+    taxRates: TaxRate[];
+    suppliers: Supplier[];
 }
 
 const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
-  isOpen,
-  onClose,
-  type,
-  items,
-  nominalCodes,
-  nominalCodeRules,
-  customers,
-  vehicles,
-  taxRates,
-  suppliers
+    isOpen,
+    onClose,
+    type,
+    items,
+    nominalCodes,
+    nominalCodeRules,
+    customers,
+    vehicles,
+    taxRates,
+    suppliers
 }) => {
     const [processedItems, setProcessedItems] = useState<ProcessedItem[]>([]);
     const [startDate, setStartDate] = useState(() => formatDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
     const [endDate, setEndDate] = useState(() => formatDate(new Date()));
     const [rollup, setRollup] = useState(false);
+    const isPurchases = type !== 'invoices';
+
+    const normalizeIsoDate = (raw?: string): string => {
+        if (!raw) return '';
+        const trimmed = String(raw).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return trimmed.slice(0, 10);
+        const ukMatch = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+        if (ukMatch) return `${ukMatch[3]}-${ukMatch[2]}-${ukMatch[1]}`;
+        return trimmed;
+    };
 
     const customerMap = useMemo(() => new Map(customers.map(c => [c.id, `${c.forename} ${c.surname}`])), [customers]);
     const vehicleMap = useMemo(() => new Map(vehicles.map(v => [v.id, v.registration])), [vehicles]);
@@ -88,7 +98,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                     allProcessedItems.push({
                         id: `${invoice.id}-${lineItem.id}`,
                         sourceId: invoice.id,
-                        sourceDate: invoice.issueDate,
+                        sourceDate: normalizeIsoDate(invoice.issueDate),
                         secondaryDate: paymentDate,
                         customerName: customerMap.get(invoice.customerId) || 'Unknown',
                         vehicleRegistration: vehicleReg,
@@ -109,7 +119,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                 if ('purchasePrice' in rawItem || 'purchaseDate' in rawItem) {
                     const purchase = rawItem as Purchase;
                     const supplierName = purchase.supplierId ? supplierMap.get(purchase.supplierId) : '';
-                    const baseDate = purchase.purchaseDate || '';
+                    const baseDate = normalizeIsoDate(purchase.purchaseDate);
                     const net = Number(purchase.purchasePrice || 0);
                     const taxRate = taxRatesMap.get(purchase.taxCodeId || '');
                     const vat = taxRate ? net * (taxRate.rate / 100) : 0;
@@ -138,8 +148,8 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                 // Handle PurchaseOrder records
                 const po = rawItem as PurchaseOrder;
                 const supplierName = po.supplierId ? supplierMap.get(po.supplierId) : '';
-                const baseDate = po.supplierInvoiceDate || po.orderDate || '';
-                
+                const baseDate = normalizeIsoDate(po.orderDate || po.supplierInvoiceDate);
+
                 if (rollup) {
                     // Summarize the whole PO as one line
                     const lineItems = po.lineItems || [];
@@ -148,7 +158,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                     const firstTaxCodeId = lineItems[0]?.taxCodeId || po.lineItems?.[0]?.taxCodeId || '';
                     const taxRate = taxRatesMap.get(firstTaxCodeId);
                     const vat = taxRate ? net * (taxRate.rate / 100) : 0;
-                    
+
                     // Assign nominal code based on PO description or first item
                     const assignedCodeId = assignNominalCode(lineItems[0] || po as any, po.entityId || '', nominalCodeRules, supplierName);
 
@@ -218,10 +228,23 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
         }
 
         setProcessedItems(allProcessedItems);
+
+        // If items exist but none fall in the current startDate..endDate window, auto-fit to the passed items' dates
+        const dated = allProcessedItems.map(i => i.sourceDate).filter(Boolean).sort();
+        if (dated.length > 0) {
+            const anyInRange = allProcessedItems.some(i => i.sourceDate >= startDate && i.sourceDate <= endDate);
+            if (!anyInRange) {
+                setStartDate(dated[0]);
+                setEndDate(dated[dated.length - 1]);
+            }
+        }
     }, [isOpen, type, items, nominalCodeRules, customerMap, vehicleMap, taxRatesMap, supplierMap, rollup]);
 
     const filteredItems = useMemo(() => {
-        return processedItems.filter(item => item.sourceDate >= startDate && item.sourceDate <= endDate);
+        return processedItems.filter(item => {
+            if (!item.sourceDate) return true;
+            return item.sourceDate >= startDate && item.sourceDate <= endDate;
+        });
     }, [processedItems, startDate, endDate]);
 
     const handleCodeOverride = (itemId: string, newCodeId: string | null) => {
@@ -267,23 +290,23 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
             toast.warning(`No additional rules matched (${remaining} line${remaining === 1 ? '' : 's'} still unassigned).`);
         }
     };
-    
+
     const downloadCSV = () => {
         // --- FILE 1: XERO IMPORT DETAIL ---
         // Official Xero headers for Invoices and Bills
         const detailHeaders = [
-            "ContactName", "EmailAddress", "POAddressLine1", "POAddressLine2", "POAddressLine3", "POAddressLine4", 
-            "POCity", "PORegion", "POPostalCode", "POCountry", "InvoiceNumber", "Reference", 
+            "ContactName", "EmailAddress", "POAddressLine1", "POAddressLine2", "POAddressLine3", "POAddressLine4",
+            "POCity", "PORegion", "POPostalCode", "POCountry", "InvoiceNumber", "Reference",
             "InvoiceDate", "DueDate", type === 'invoices' ? "PaymentDate" : "ReceiptedInvoiceDate",
-            "InventoryItemCode", "Description", "Quantity", 
-            "UnitAmount", "Discount", "AccountCode", "TaxType", "TaxAmount", 
+            "InventoryItemCode", "Description", "Quantity",
+            "UnitAmount", "Discount", "AccountCode", "TaxType", "TaxAmount",
             "TrackingName1", "TrackingOption1", "TrackingName2", "TrackingOption2", "Currency"
         ];
-        
+
         const detailRows = filteredItems.map(item => {
             const nominalCode = item.assignedCodeId ? nominalCodeMap.get(item.assignedCodeId) : null;
             const xeroAccountCode = nominalCode?.secondaryCode || nominalCode?.code || ''; // Prefer secondaryCode for Xero mapping
-            
+
             // Map our tax rates to Xero tax types if possible, otherwise use original code/rate
             const taxRate = taxRates.find(t => {
                 const itemTaxId = (item.originalItem as any).taxCodeId;
@@ -291,7 +314,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
             });
             const xeroTaxType = taxRate ? taxRate.name : '20% (VAT on Income)'; // Fallback
 
-            const contactName = type === 'purchases' ? (item.supplierName || item.customerName) : item.customerName;
+            const contactName = isPurchases ? (item.supplierName || item.customerName) : item.customerName;
 
             return [
                 `"${contactName.replace(/"/g, '""')}"`, // ContactName
@@ -352,7 +375,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
         const summaryLink = document.createElement("a");
         summaryLink.setAttribute("href", encodeURI(summaryCsvContent));
         summaryLink.setAttribute("download", `Nominal_Summary_${type}_${formatDate(new Date())}.csv`);
-        
+
         // Small delay to ensure both downloads trigger in most browsers
         setTimeout(() => {
             document.body.appendChild(summaryLink);
@@ -379,12 +402,12 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                             <span>to</span>
                             <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="p-2 border rounded-lg shadow-sm" />
                         </div>
-                        {type === 'purchases' && (
+                        {isPurchases && (
                             <div className="flex items-center gap-2">
-                                <input 
-                                    type="checkbox" 
-                                    id="rollupToggle" 
-                                    checked={rollup} 
+                                <input
+                                    type="checkbox"
+                                    id="rollupToggle"
+                                    checked={rollup}
                                     onChange={e => setRollup(e.target.checked)}
                                     className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
                                 />
@@ -393,11 +416,10 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                         )}
                     </div>
                     <div className="flex items-center gap-3">
-                        <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
-                            unassignedCount > 0
+                        <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${unassignedCount > 0
                                 ? 'bg-amber-50 text-amber-800 border-amber-200'
                                 : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        }`}>
+                            }`}>
                             {unassignedCount > 0 ? `${unassignedCount} Unassigned` : 'All Lines Matched'}
                         </span>
                         <button
@@ -409,7 +431,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                             <Wand2 size={16} className="mr-2" /> Auto-Match Rules
                         </button>
                         <button onClick={downloadCSV} className="flex items-center py-2 px-6 bg-green-600 text-white font-bold rounded-lg shadow-md hover:bg-green-700 transition-colors cursor-pointer">
-                            <Download size={18} className="mr-2"/> Download CSV for Xero
+                            <Download size={18} className="mr-2" /> Download CSV for Xero
                         </button>
                     </div>
                 </div>
@@ -420,8 +442,8 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                             <tr>
                                 <th className="p-2 text-left font-semibold text-gray-600">ID</th>
                                 <th className="p-2 text-left font-semibold text-gray-600">Date</th>
-                                <th className="p-2 text-left font-semibold text-gray-600">{type === 'purchases' ? 'Receipted Inv. Date' : 'Payment Date'}</th>
-                                <th className="p-2 text-left font-semibold text-gray-600">{type === 'purchases' ? 'Supplier' : 'Customer'}</th>
+                                <th className="p-2 text-left font-semibold text-gray-600">{isPurchases ? 'Receipted Inv. Date' : 'Payment Date'}</th>
+                                <th className="p-2 text-left font-semibold text-gray-600">{isPurchases ? 'Supplier' : 'Customer'}</th>
                                 <th className="p-2 text-left font-semibold text-gray-600">Reference</th>
                                 <th className="p-2 text-left font-semibold text-gray-600">Description</th>
                                 <th className="p-2 text-right font-semibold text-gray-600">Net</th>
@@ -436,8 +458,8 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                                     <td className="p-2 font-mono">{item.sourceId}</td>
                                     <td className="p-2">{item.sourceDate}</td>
                                     <td className="p-2 text-gray-600">{item.secondaryDate || '-'}</td>
-                                    <td className="p-2">{type === 'purchases' ? (item.supplierName || 'N/A') : item.customerName}</td>
-                                    <td className="p-2 font-mono">{type === 'purchases' ? (item.supplierReference || item.vehicleRegistration || '-') : item.vehicleRegistration}</td>
+                                    <td className="p-2">{isPurchases ? (item.supplierName || 'N/A') : item.customerName}</td>
+                                    <td className="p-2 font-mono">{isPurchases ? (item.supplierReference || item.vehicleRegistration || '-') : item.vehicleRegistration}</td>
                                     <td className="p-2">{item.description}</td>
                                     <td className="p-2 text-right">{formatCurrency(item.net)}</td>
                                     <td className="p-2 text-right">{formatCurrency(item.vat)}</td>
