@@ -127,7 +127,7 @@ const PurchaseOrdersView = ({ onOpenPurchaseOrderModal, onExport, onOpenBatchUpd
                             <BarChart3 size={16}/> Financial &amp; Purchase Reports
                         </button>
                     )}
-                    <button onClick={() => onExport(filteredPurchaseOrders, 'purchases')} className="flex items-center gap-2 py-2 px-4 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:bg-gray-700">
+                    <button onClick={() => onExport((purchaseOrders || []).filter(po => selectedEntityId === 'all' || !po.entityId || po.entityId === selectedEntityId), 'purchases')} className="flex items-center gap-2 py-2 px-4 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:bg-gray-700">
                         <Download size={16}/> Export for Accounts
                     </button>
                      <button onClick={handlePrintList} className="flex items-center gap-2 py-2 px-4 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:bg-gray-700">
