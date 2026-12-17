@@ -101,6 +101,7 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                         sourceDate: normalizeIsoDate(invoice.issueDate),
                         secondaryDate: paymentDate,
                         customerName: customerMap.get(invoice.customerId) || 'Unknown',
+                        supplierName: supplierName || undefined,
                         vehicleRegistration: vehicleReg,
                         supplierReference: '', // Not applicable for invoices
                         description: lineItem.description,
@@ -257,35 +258,32 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
     );
 
     const handleAutoMatchRules = () => {
-        let newlyMatched = 0;
+        let updatedCount = 0;
         let totalMatched = 0;
         const filteredIds = new Set(filteredItems.map(i => i.id));
 
         setProcessedItems(prev => prev.map(item => {
             if (!filteredIds.has(item.id)) return item;
-            if (item.assignedCodeId) {
-                totalMatched++;
-                return item;
-            }
             const ruleMatch = assignNominalCode(
                 { ...(item.originalItem as any), nominalCodeId: undefined },
                 item.entityId || '',
                 nominalCodeRules,
                 item.supplierName
             );
-            if (ruleMatch) {
-                newlyMatched++;
-                totalMatched++;
+            const nextCodeId = ruleMatch || item.assignedCodeId;
+            if (nextCodeId) totalMatched++;
+            if (ruleMatch && ruleMatch !== item.assignedCodeId) {
+                updatedCount++;
                 return { ...item, assignedCodeId: ruleMatch };
             }
             return item;
         }));
 
         const remaining = filteredItems.length - totalMatched;
-        if (newlyMatched > 0) {
-            toast.success(`Auto-matched ${newlyMatched} line${newlyMatched === 1 ? '' : 's'} using nominal code rules.${remaining > 0 ? ` (${remaining} unassigned)` : ''}`);
+        if (updatedCount > 0) {
+            toast.success(`Auto-matched / updated ${updatedCount} line${updatedCount === 1 ? '' : 's'} using nominal code rules.${remaining > 0 ? ` (${remaining} unassigned)` : ''}`);
         } else if (remaining === 0) {
-            toast.info('All visible lines already have nominal codes assigned.');
+            toast.info('All visible lines already match the current nominal code rules.');
         } else {
             toast.warning(`No additional rules matched (${remaining} line${remaining === 1 ? '' : 's'} still unassigned).`);
         }
