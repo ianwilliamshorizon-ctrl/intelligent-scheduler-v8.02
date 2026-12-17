@@ -157,7 +157,7 @@ const PurchasesView: React.FC<PurchasesViewProps> = ({ purchases, onSavePurchase
             <header className="flex justify-between items-center mb-4 flex-shrink-0">
                 <h2 className="text-2xl font-bold text-gray-800">Purchases</h2>
                  <div className="flex gap-2">
-                    <button onClick={() => onOpenExportModal('purchases', filteredPurchases)} className="flex items-center gap-2 py-2 px-4 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:bg-gray-700">
+                    <button onClick={() => onOpenExportModal('purchases', purchases)} className="flex items-center gap-2 py-2 px-4 bg-gray-600 text-white font-semibold rounded-lg shadow-md hover:bg-gray-700">
                         <Download size={16}/> Export for Accounts
                     </button>
                     <button onClick={() => setModal({ type: 'batch_purchase', data: null })} className="flex items-center gap-2 py-2 px-4 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700">

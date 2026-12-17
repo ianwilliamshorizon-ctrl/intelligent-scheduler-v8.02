@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Invoice, PurchaseOrder, NominalCode, NominalCodeRule, Customer, TaxRate, Vehicle, Supplier } from '../types';
+import { Invoice, Purchase, PurchaseOrder, NominalCode, NominalCodeRule, Customer, TaxRate, Vehicle, Supplier } from '../types';
 import { X, Download, Loader2, Wand2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { assignNominalCode } from '../services/nominalCodeService';
@@ -20,7 +20,7 @@ interface ProcessedItem {
   vat: number;
   gross: number;
   assignedCodeId: string | null;
-  originalItem: Invoice['lineItems'][0] | PurchaseOrder['lineItems'][0] | PurchaseOrder;
+  originalItem: Invoice['lineItems'][0] | Purchase | PurchaseOrder['lineItems'][0] | PurchaseOrder;
   entityId: string;
 }
 
@@ -103,9 +103,40 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
                     });
                 });
             });
-        } else { // Purchases (PurchaseOrders)
-            const pos = items as PurchaseOrder[];
-            pos.forEach(po => {
+        } else { // Purchases (Purchase or PurchaseOrder)
+            (items as (Purchase | PurchaseOrder)[]).forEach(rawItem => {
+                // Handle individual Purchase records (from PurchasesView)
+                if ('purchasePrice' in rawItem || 'purchaseDate' in rawItem) {
+                    const purchase = rawItem as Purchase;
+                    const supplierName = purchase.supplierId ? supplierMap.get(purchase.supplierId) : '';
+                    const baseDate = purchase.purchaseDate || '';
+                    const net = Number(purchase.purchasePrice || 0);
+                    const taxRate = taxRatesMap.get(purchase.taxCodeId || '');
+                    const vat = taxRate ? net * (taxRate.rate / 100) : 0;
+                    const assignedCodeId = purchase.nominalCodeId || assignNominalCode(purchase, purchase.entityId || '', nominalCodeRules, supplierName);
+
+                    allProcessedItems.push({
+                        id: purchase.id,
+                        sourceId: purchase.id,
+                        sourceDate: baseDate,
+                        secondaryDate: baseDate,
+                        customerName: 'N/A',
+                        supplierName: supplierName || 'N/A',
+                        vehicleRegistration: '',
+                        supplierReference: purchase.supplierReference || '',
+                        description: purchase.name || `Purchase ${purchase.id}`,
+                        net,
+                        vat,
+                        gross: net + vat,
+                        assignedCodeId,
+                        originalItem: purchase,
+                        entityId: purchase.entityId || '',
+                    });
+                    return;
+                }
+
+                // Handle PurchaseOrder records
+                const po = rawItem as PurchaseOrder;
                 const supplierName = po.supplierId ? supplierMap.get(po.supplierId) : '';
                 const baseDate = po.supplierInvoiceDate || po.orderDate || '';
                 
@@ -260,8 +291,10 @@ const NominalCodeExportModal: React.FC<NominalCodeExportModalProps> = ({
             });
             const xeroTaxType = taxRate ? taxRate.name : '20% (VAT on Income)'; // Fallback
 
+            const contactName = type === 'purchases' ? (item.supplierName || item.customerName) : item.customerName;
+
             return [
-                `"${item.customerName.replace(/"/g, '""')}"`, // ContactName
+                `"${contactName.replace(/"/g, '""')}"`, // ContactName
                 "", // EmailAddress
                 "", "", "", "", "", "", "", "", // POAddress fields
                 item.sourceId, // InvoiceNumber
