@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, memo, useDeferredValue, useCallbac
 import { VList } from 'virtua';
 import { useData } from '../../../core/state/DataContext';
 import { Customer, Vehicle, Job, Estimate, Invoice } from '../../../types';
-import { PlusCircle, Trash2, Upload, RefreshCw, Search, Mail, Phone, MapPin, Copy } from 'lucide-react';
+import { PlusCircle, Trash2, Upload, RefreshCw, Search, Mail, Phone, MapPin, Copy, Archive } from 'lucide-react';
 import { useManagementTable } from '../hooks/useManagementTable';
 import { generateCustomerId, generateCustomerSearchField } from '../../../core/utils/customerUtils';
 import { isDuplicateCustomer } from '../../../core/utils/deduplicationUtils';
@@ -10,6 +10,7 @@ import { parseCsv, validateCsvData } from '../../../utils/csvUtils';
 import { toast } from 'react-toastify';
 import CustomerFormModal from '../../CustomerFormModal';
 import DuplicateCustomersModal from '../DuplicateCustomersModal';
+import ArchiveInactiveCustomersModal from '../ArchiveInactiveCustomersModal';
 import { db } from '../../../core/db';
 import { writeBatch, doc, collection } from 'firebase/firestore';
 
@@ -124,6 +125,8 @@ export const ManagementCustomersTab: React.FC<ManagementCustomersTabProps> = ({ 
     const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
+    const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
+    const [archiveViewFilter, setArchiveViewFilter] = useState<'active' | 'archived' | 'all'>('active');
     const [isImporting, setIsImporting] = useState(false);
     const [isPending, startTransition] = useTransition();
 
@@ -143,13 +146,20 @@ export const ManagementCustomersTab: React.FC<ManagementCustomersTabProps> = ({ 
         }));
     }, [customers]);
 
+    const archivedCount = useMemo(() => customers.filter(c => c.isArchived).length, [customers]);
+
     const filtered = useMemo(() => {
-        if (!deferredSearch) return searchableItems;
+        const byArchive = searchableItems.filter(c => {
+            if (archiveViewFilter === 'active') return !c.isArchived;
+            if (archiveViewFilter === 'archived') return Boolean(c.isArchived);
+            return true;
+        });
+        if (!deferredSearch) return byArchive;
         const searchWords = deferredSearch.toLowerCase().split(' ').filter(word => word.length > 0);
-        return searchableItems.filter(c => 
+        return byArchive.filter(c => 
             searchWords.every(word => c._low.includes(word))
         );
-    }, [searchableItems, deferredSearch]);
+    }, [searchableItems, deferredSearch, archiveViewFilter]);
 
     const handleEdit = useCallback((id: string) => {
         startTransition(() => {
@@ -266,10 +276,44 @@ export const ManagementCustomersTab: React.FC<ManagementCustomersTabProps> = ({ 
                     )}
                     <div className="text-sm text-gray-400 italic">
                         {isPending && <RefreshCw size={12} className="animate-spin inline mr-2" />}
-                        {deferredSearch ? `Matched ${filtered.length} customers` : `${customers.length} total records`}
+                        {deferredSearch ? `Matched ${filtered.length} customers` : `${filtered.length} shown (${customers.length} total)`}
                     </div>
+                    {archivedCount > 0 && (
+                        <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200 text-xs font-bold">
+                            <button
+                                type="button"
+                                onClick={() => setArchiveViewFilter('active')}
+                                className={`px-2.5 py-1 rounded-md cursor-pointer ${archiveViewFilter === 'active' ? 'bg-white text-indigo-700 shadow-xs' : 'text-gray-600'}`}
+                            >
+                                Active ({customers.length - archivedCount})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setArchiveViewFilter('archived')}
+                                className={`px-2.5 py-1 rounded-md cursor-pointer ${archiveViewFilter === 'archived' ? 'bg-white text-amber-700 shadow-xs' : 'text-gray-600'}`}
+                            >
+                                Archived ({archivedCount})
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setArchiveViewFilter('all')}
+                                className={`px-2.5 py-1 rounded-md cursor-pointer ${archiveViewFilter === 'all' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600'}`}
+                            >
+                                All
+                            </button>
+                        </div>
+                    )}
                 </div>
                 <div className="flex gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setIsArchiveModalOpen(true)}
+                        className="flex items-center gap-2 bg-white text-gray-700 border border-gray-300 px-4 py-2 rounded-lg hover:bg-amber-50 hover:border-amber-300 cursor-pointer shadow-sm text-sm font-semibold"
+                        title="Audit invoiced activity and archive inactive customers"
+                    >
+                        <Archive size={16} className="text-amber-600"/>
+                        Archive Inactive
+                    </button>
                     <button
                         type="button"
                         onClick={() => setIsDuplicateModalOpen(true)}
@@ -368,6 +412,23 @@ export const ManagementCustomersTab: React.FC<ManagementCustomersTabProps> = ({ 
                     inquiries={inquiries}
                     onViewCustomer={(id) => {
                         setIsDuplicateModalOpen(false);
+                        setSelectedCustomerId(id);
+                        setIsModalOpen(true);
+                    }}
+                />
+            )}
+
+            {isArchiveModalOpen && (
+                <ArchiveInactiveCustomersModal
+                    isOpen={isArchiveModalOpen}
+                    onClose={() => setIsArchiveModalOpen(false)}
+                    customers={customers}
+                    invoices={invoices}
+                    jobs={jobs}
+                    estimates={estimates}
+                    vehicles={vehicles}
+                    onViewCustomer={(id) => {
+                        setIsArchiveModalOpen(false);
                         setSelectedCustomerId(id);
                         setIsModalOpen(true);
                     }}

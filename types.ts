@@ -129,6 +129,9 @@ export interface Customer {
     autoSendReminders?: boolean;
     searchField?: string;
     createdDate?: string;
+    isArchived?: boolean;
+    archivedAt?: string;
+    archivedReason?: string;
 }
 
 /**
