@@ -45,9 +45,15 @@ interface CustomerActivitySummary {
 }
 
 const getVehicleYear = (v: Vehicle): string | null => {
-    if (v.year && v.year > 1900) return String(v.year);
-    if (v.manufactureDate && /^\d{4}/.test(v.manufactureDate.trim())) {
-        return v.manufactureDate.trim().slice(0, 4);
+    if (v.year && Number(v.year) > 1900) return String(Number(v.year));
+    const rawMfg = v.manufactureDate as unknown;
+    if (rawMfg !== undefined && rawMfg !== null) {
+        if (typeof (rawMfg as any).toDate === 'function') {
+            return String((rawMfg as any).toDate().getFullYear());
+        }
+        const raw = String(rawMfg).trim();
+        const match = raw.match(/\b(19|20)\d{2}\b/);
+        if (match) return match[0];
     }
     return null;
 };
@@ -192,8 +198,8 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
         const invYears = new Set<string>();
 
         (vehicles || []).forEach(v => {
-            const mk = (v.make || '').trim();
-            const md = (v.model || '').trim();
+            const mk = String(v.make || '').trim();
+            const md = String(v.model || '').trim();
             const yr = getVehicleYear(v);
             if (mk) makes.add(mk);
             if (md && (makeFilter === 'all' || mk.toLowerCase() === makeFilter.toLowerCase())) {
@@ -240,8 +246,8 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
 
             if (makeFilter !== 'all' || modelFilter !== 'all' || vehicleYearFilter !== 'all') {
                 const matchesVehicle = item.customerVehicles.some(v => {
-                    const mkOk = makeFilter === 'all' || (v.make || '').trim().toLowerCase() === makeFilter.toLowerCase();
-                    const mdOk = modelFilter === 'all' || (v.model || '').trim().toLowerCase() === modelFilter.toLowerCase();
+                    const mkOk = makeFilter === 'all' || String(v.make || '').trim().toLowerCase() === makeFilter.toLowerCase();
+                    const mdOk = modelFilter === 'all' || String(v.model || '').trim().toLowerCase() === modelFilter.toLowerCase();
                     const yrOk = vehicleYearFilter === 'all' || getVehicleYear(v) === vehicleYearFilter;
                     return mkOk && mdOk && yrOk;
                 });
@@ -252,9 +258,9 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
             const c = item.customer;
             const vehMatch = item.customerVehicles.some(
                 v =>
-                    (v.make || '').toLowerCase().includes(q) ||
-                    (v.model || '').toLowerCase().includes(q) ||
-                    (v.registration || '').toLowerCase().includes(q)
+                    String(v.make || '').toLowerCase().includes(q) ||
+                    String(v.model || '').toLowerCase().includes(q) ||
+                    String(v.registration || '').toLowerCase().includes(q)
             );
             return (
                 vehMatch ||
@@ -307,7 +313,7 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
         setIsExecuting(true);
         const now = new Date().toISOString();
         const reason = archive ? `Not invoiced in last ${yearsWindow} year(s) (cutoff ${cutoffDate})` : undefined;
-        const idSet = new Set(idsToUpdate);
+        const committedSet = new Set<string>();
 
         try {
             // Firestore batches allow max 500 operations per commit; chunk at 400
@@ -324,11 +330,12 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
                     );
                 });
                 await batch.commit();
+                chunk.forEach(id => committedSet.add(id));
             }
 
             setCustomers(prev =>
                 prev.map(c =>
-                    idSet.has(c.id)
+                    committedSet.has(c.id)
                         ? {
                               ...c,
                               isArchived: archive,
@@ -341,13 +348,32 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
 
             toast.success(
                 archive
-                    ? `Archived ${idsToUpdate.length} inactive customer${idsToUpdate.length === 1 ? '' : 's'}.`
-                    : `Restored ${idsToUpdate.length} customer${idsToUpdate.length === 1 ? '' : 's'} to active.`
+                    ? `Archived ${committedSet.size} inactive customer${committedSet.size === 1 ? '' : 's'}.`
+                    : `Restored ${committedSet.size} customer${committedSet.size === 1 ? '' : 's'} to active.`
             );
             setSelectedIds(new Set());
         } catch (err: any) {
             console.error('Customer archive batch update failed:', err);
-            toast.error(`Failed to update customers: ${err?.message || 'Unknown error'}`);
+            if (committedSet.size > 0) {
+                setCustomers(prev =>
+                    prev.map(c =>
+                        committedSet.has(c.id)
+                            ? {
+                                  ...c,
+                                  isArchived: archive,
+                                  archivedAt: archive ? now : undefined,
+                                  archivedReason: archive ? reason : undefined,
+                              }
+                            : c
+                    )
+                );
+            }
+            const isQuota = err?.code === 'resource-exhausted' || String(err?.message || '').toLowerCase().includes('quota');
+            toast.error(
+                isQuota
+                    ? `Firestore quota reached after ${committedSet.size} updates. Please try a smaller selection or wait for quota reset.`
+                    : `Failed to update customers: ${err?.message || 'Unknown error'}`
+            );
         } finally {
             setIsExecuting(false);
         }
