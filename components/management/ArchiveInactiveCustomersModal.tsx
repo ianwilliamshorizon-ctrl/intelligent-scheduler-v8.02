@@ -39,9 +39,18 @@ interface CustomerActivitySummary {
     hasUnpaidInvoice: boolean;
     lastJobOrEstimateDate: string | null;
     vehicleCount: number;
+    customerVehicles: Vehicle[];
     isInvoicedWithinWindow: boolean;
     hasRecentActivityWithinWindow: boolean;
 }
+
+const getVehicleYear = (v: Vehicle): string | null => {
+    if (v.year && v.year > 1900) return String(v.year);
+    if (v.manufactureDate && /^\d{4}/.test(v.manufactureDate.trim())) {
+        return v.manufactureDate.trim().slice(0, 4);
+    }
+    return null;
+};
 
 const normalizeDateStr = (raw?: string | null): string | null => {
     if (!raw) return null;
@@ -72,6 +81,10 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
     const [protectRecentJobs, setProtectRecentJobs] = useState(true);
     const [protectUnpaidInvoices, setProtectUnpaidInvoices] = useState(true);
     const [onlyNeverInvoiced, setOnlyNeverInvoiced] = useState(false);
+    const [makeFilter, setMakeFilter] = useState<string>('all');
+    const [modelFilter, setModelFilter] = useState<string>('all');
+    const [vehicleYearFilter, setVehicleYearFilter] = useState<string>('all');
+    const [invoiceYearFilter, setInvoiceYearFilter] = useState<string>('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [isExecuting, setIsExecuting] = useState(false);
@@ -109,10 +122,12 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
             }
         });
 
-        const vehCountByCustomer = new Map<string, number>();
+        const vehsByCustomer = new Map<string, Vehicle[]>();
         (vehicles || []).forEach(v => {
             if (!v.customerId) return;
-            vehCountByCustomer.set(v.customerId, (vehCountByCustomer.get(v.customerId) || 0) + 1);
+            const list = vehsByCustomer.get(v.customerId) || [];
+            list.push(v);
+            vehsByCustomer.set(v.customerId, list);
         });
 
         return customers.map(customer => {
@@ -121,6 +136,7 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
             const lastJobOrEstimateDate = jobEstLastDate.get(customer.id) || null;
             const isInvoicedWithinWindow = Boolean(lastInvoiceDate && lastInvoiceDate >= cutoffDate);
             const hasRecentJobOrEst = Boolean(lastJobOrEstimateDate && lastJobOrEstimateDate >= cutoffDate);
+            const custVehs = vehsByCustomer.get(customer.id) || [];
 
             return {
                 customer,
@@ -128,7 +144,8 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
                 invoiceCount: inv?.count || 0,
                 hasUnpaidInvoice: inv?.hasUnpaid || false,
                 lastJobOrEstimateDate,
-                vehicleCount: vehCountByCustomer.get(customer.id) || 0,
+                vehicleCount: custVehs.length,
+                customerVehicles: custVehs,
                 isInvoicedWithinWindow,
                 hasRecentActivityWithinWindow: isInvoicedWithinWindow || hasRecentJobOrEst,
             };
@@ -168,6 +185,37 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
         return { activeList: active, candidateList: candidates, archivedList: archived };
     }, [activitySummaries, protectRecentJobs, protectUnpaidInvoices]);
 
+    const { availableMakes, availableModels, availableVehicleYears, availableInvoiceYears } = useMemo(() => {
+        const makes = new Set<string>();
+        const models = new Set<string>();
+        const vehYears = new Set<string>();
+        const invYears = new Set<string>();
+
+        (vehicles || []).forEach(v => {
+            const mk = (v.make || '').trim();
+            const md = (v.model || '').trim();
+            const yr = getVehicleYear(v);
+            if (mk) makes.add(mk);
+            if (md && (makeFilter === 'all' || mk.toLowerCase() === makeFilter.toLowerCase())) {
+                models.add(md);
+            }
+            if (yr) vehYears.add(yr);
+        });
+
+        activitySummaries.forEach(s => {
+            if (s.lastInvoiceDate && s.lastInvoiceDate.length >= 4) {
+                invYears.add(s.lastInvoiceDate.slice(0, 4));
+            }
+        });
+
+        return {
+            availableMakes: Array.from(makes).sort((a, b) => a.localeCompare(b)),
+            availableModels: Array.from(models).sort((a, b) => a.localeCompare(b)),
+            availableVehicleYears: Array.from(vehYears).sort((a, b) => b.localeCompare(a)),
+            availableInvoiceYears: Array.from(invYears).sort((a, b) => b.localeCompare(a)),
+        };
+    }, [vehicles, makeFilter, activitySummaries]);
+
     const displayedRows = useMemo(() => {
         const base =
             activeTab === 'candidates'
@@ -181,9 +229,35 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
             if (activeTab === 'candidates' && onlyNeverInvoiced && item.invoiceCount > 0) {
                 return false;
             }
+
+            if (invoiceYearFilter === 'never') {
+                if (item.invoiceCount > 0) return false;
+            } else if (invoiceYearFilter !== 'all') {
+                if (!item.lastInvoiceDate || !item.lastInvoiceDate.startsWith(invoiceYearFilter)) {
+                    return false;
+                }
+            }
+
+            if (makeFilter !== 'all' || modelFilter !== 'all' || vehicleYearFilter !== 'all') {
+                const matchesVehicle = item.customerVehicles.some(v => {
+                    const mkOk = makeFilter === 'all' || (v.make || '').trim().toLowerCase() === makeFilter.toLowerCase();
+                    const mdOk = modelFilter === 'all' || (v.model || '').trim().toLowerCase() === modelFilter.toLowerCase();
+                    const yrOk = vehicleYearFilter === 'all' || getVehicleYear(v) === vehicleYearFilter;
+                    return mkOk && mdOk && yrOk;
+                });
+                if (!matchesVehicle) return false;
+            }
+
             if (!q) return true;
             const c = item.customer;
+            const vehMatch = item.customerVehicles.some(
+                v =>
+                    (v.make || '').toLowerCase().includes(q) ||
+                    (v.model || '').toLowerCase().includes(q) ||
+                    (v.registration || '').toLowerCase().includes(q)
+            );
             return (
+                vehMatch ||
                 c.id.toLowerCase().includes(q) ||
                 `${c.forename || ''} ${c.surname || ''}`.toLowerCase().includes(q) ||
                 (c.companyName || '').toLowerCase().includes(q) ||
@@ -193,7 +267,18 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
                 (c.postcode || '').toLowerCase().includes(q)
             );
         });
-    }, [activeTab, candidateList, activeList, archivedList, searchQuery, onlyNeverInvoiced]);
+    }, [
+        activeTab,
+        candidateList,
+        activeList,
+        archivedList,
+        searchQuery,
+        onlyNeverInvoiced,
+        makeFilter,
+        modelFilter,
+        vehicleYearFilter,
+        invoiceYearFilter,
+    ]);
 
     const invoicedInWindowCount = useMemo(
         () => activitySummaries.filter(s => !s.customer.isArchived && s.isInvoicedWithinWindow).length,
@@ -394,6 +479,90 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
                     </div>
                 </div>
 
+                {/* Manufacturer, Model & Refined Year Filters */}
+                <div className="px-6 py-2.5 bg-indigo-50/50 border-b border-indigo-100 flex flex-wrap items-center gap-3 shrink-0 text-xs">
+                    <span className="font-bold text-indigo-900 uppercase tracking-wide text-[11px] flex items-center gap-1">
+                        <Car size={13} className="text-indigo-600" /> Refine By:
+                    </span>
+                    <select
+                        value={makeFilter}
+                        onChange={e => {
+                            setMakeFilter(e.target.value);
+                            setModelFilter('all');
+                            setSelectedIds(new Set());
+                        }}
+                        className="px-2.5 py-1.5 bg-white border border-indigo-200 rounded-lg font-semibold text-gray-700"
+                        aria-label="Filter by Manufacturer"
+                    >
+                        <option value="all">All Manufacturers</option>
+                        {availableMakes.map(mk => (
+                            <option key={mk} value={mk}>{mk}</option>
+                        ))}
+                    </select>
+
+                    <select
+                        value={modelFilter}
+                        onChange={e => {
+                            setModelFilter(e.target.value);
+                            setSelectedIds(new Set());
+                        }}
+                        className="px-2.5 py-1.5 bg-white border border-indigo-200 rounded-lg font-semibold text-gray-700 max-w-[200px]"
+                        aria-label="Filter by Model"
+                    >
+                        <option value="all">All Models</option>
+                        {availableModels.map(md => (
+                            <option key={md} value={md}>{md}</option>
+                        ))}
+                    </select>
+
+                    <select
+                        value={vehicleYearFilter}
+                        onChange={e => {
+                            setVehicleYearFilter(e.target.value);
+                            setSelectedIds(new Set());
+                        }}
+                        className="px-2.5 py-1.5 bg-white border border-indigo-200 rounded-lg font-semibold text-gray-700"
+                        aria-label="Filter by Vehicle Year"
+                    >
+                        <option value="all">All Vehicle Years</option>
+                        {availableVehicleYears.map(yr => (
+                            <option key={yr} value={yr}>{yr} Vehicle</option>
+                        ))}
+                    </select>
+
+                    <select
+                        value={invoiceYearFilter}
+                        onChange={e => {
+                            setInvoiceYearFilter(e.target.value);
+                            setSelectedIds(new Set());
+                        }}
+                        className="px-2.5 py-1.5 bg-white border border-indigo-200 rounded-lg font-semibold text-gray-700"
+                        aria-label="Filter by Last Invoice Year"
+                    >
+                        <option value="all">All Invoice Years</option>
+                        <option value="never">Never Invoiced</option>
+                        {availableInvoiceYears.map(yr => (
+                            <option key={yr} value={yr}>Last Invoiced {yr}</option>
+                        ))}
+                    </select>
+
+                    {(makeFilter !== 'all' || modelFilter !== 'all' || vehicleYearFilter !== 'all' || invoiceYearFilter !== 'all') && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setMakeFilter('all');
+                                setModelFilter('all');
+                                setVehicleYearFilter('all');
+                                setInvoiceYearFilter('all');
+                                setSelectedIds(new Set());
+                            }}
+                            className="px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 underline cursor-pointer"
+                        >
+                            Clear Filters
+                        </button>
+                    )}
+                </div>
+
                 {/* Tabs + Search + Bulk Actions */}
                 <div className="px-6 py-2.5 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
                     <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-gray-200">
@@ -562,11 +731,27 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
                                                     <span className="text-gray-400">—</span>
                                                 )}
                                             </td>
-                                            <td className="p-3 text-center text-gray-700 font-semibold">
-                                                <span className="inline-flex items-center gap-1">
-                                                    <Car size={11} className="text-gray-400" />
-                                                    {row.vehicleCount}
-                                                </span>
+                                            <td className="p-3 text-left text-gray-700">
+                                                {row.customerVehicles.length === 0 ? (
+                                                    <span className="text-gray-400">0</span>
+                                                ) : (
+                                                    <div className="space-y-0.5">
+                                                        {row.customerVehicles.slice(0, 2).map(v => {
+                                                            const yr = getVehicleYear(v);
+                                                            return (
+                                                                <div key={v.id} className="text-[11px] font-semibold text-gray-700 truncate max-w-[180px]">
+                                                                    <Car size={10} className="inline mr-1 text-gray-400" />
+                                                                    {yr ? `${yr} ` : ''}{v.make} {v.model}
+                                                                </div>
+                                                            );
+                                                        })}
+                                                        {row.customerVehicles.length > 2 && (
+                                                            <div className="text-[10px] text-gray-400">
+                                                                +{row.customerVehicles.length - 2} more
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
                                             </td>
                                             <td className="p-3 text-right">
                                                 {onViewCustomer && (
