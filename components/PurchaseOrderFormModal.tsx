@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { PurchaseOrder, PurchaseOrderLineItem, Supplier, BusinessEntity, TaxRate, Part, Vehicle, Customer, Job, Estimate, EstimateLineItem, ServicePackage } from '../types';
-import { Save, PlusCircle, Trash2, X, CheckSquare, ArrowDownCircle, AlertTriangle, Info, Printer, Mail, Phone, Plus, RefreshCw } from 'lucide-react';
+import { Save, PlusCircle, Trash2, X, CheckSquare, ArrowDownCircle, AlertTriangle, Info, Printer, Mail, Phone, Plus, RefreshCw, ArrowRightLeft } from 'lucide-react';
 import { useData } from '../core/state/DataContext';
 import { findServicePackageMatchesForPO, ServicePackageSyncPreview } from '../utils/servicePackagePriceSync';
 import UpdateServicePackagePricingModal from './UpdateServicePackagePricingModal';
@@ -33,6 +33,7 @@ interface PurchaseOrderLineItemRowProps {
     isNewItem: boolean;
     isLockedByJob: boolean;
     onAddNewPart: (lineItemId: string, searchTerm: string) => void;
+    onTransferLineItem?: (item: PurchaseOrderLineItem) => void;
 }
 
 const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
@@ -47,6 +48,7 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
     isNewItem,
     isLockedByJob,
     onAddNewPart,
+    onTransferLineItem,
 }) => {
     const [descriptionSearch, setDescriptionSearch] = useState(item.description || '');
     const [showResults, setShowResults] = useState(false);
@@ -164,7 +166,17 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
                 {formatCurrency((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0))}
             </div>
 
-            <div className="col-span-1 flex justify-center items-center">
+            <div className="col-span-1 flex justify-center items-center gap-1">
+                {!hasBeenReceived && !isCredit && onTransferLineItem && (
+                    <button
+                        type="button"
+                        onClick={() => onTransferLineItem(item)}
+                        className="p-1 text-indigo-600 hover:bg-indigo-50 rounded cursor-pointer"
+                        title="Transfer / Reorder this item from another supplier"
+                    >
+                        <ArrowRightLeft size={14} />
+                    </button>
+                )}
                 {canReceive && hasBeenReceived ? (
                     <button type="button" onClick={() => onLineItemChange(item.id, 'returnStatus', isPendingReturn ? 'None' : 'Pending')} className={`p-1 rounded ${isPendingReturn ? 'bg-amber-100 text-amber-600' : 'text-gray-300 hover:text-amber-500'}`} title={isPendingReturn ? 'Cancel Return Request' : 'Mark Item for Return'}>
                         <AlertTriangle size={16} fill={isPendingReturn ? "currentColor" : "none"}/>
@@ -240,6 +252,10 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
     const [isPrinting, setIsPrinting] = useState(false);
     const [refAssignMode, setRefAssignMode] = useState<'car_job' | 'consumable' | 'individual'>('car_job');
+    const [transferItem, setTransferItem] = useState<PurchaseOrderLineItem | null>(null);
+    const [transferSupplierId, setTransferSupplierId] = useState<string>('');
+    const [transferUnitPrice, setTransferUnitPrice] = useState<string>('');
+    const [isTransferring, setIsTransferring] = useState(false);
 
     const saveAndLinkPo = useCallback((poToSave: PurchaseOrder, updatedParts?: Part[], updatedEstimate?: Estimate) => {
         onSave(poToSave, updatedParts, updatedEstimate);
@@ -487,6 +503,118 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     const removeLineItem = useCallback((id: string) => {
         setFormData(prev => ({ ...prev, lineItems: (prev.lineItems || []).filter(item => item.id !== id) }));
     }, []);
+
+    const openTransferModal = useCallback((item: PurchaseOrderLineItem) => {
+        setTransferItem(item);
+        setTransferSupplierId('');
+        setTransferUnitPrice(String(item.unitPrice ?? 0));
+    }, []);
+
+    const handleConfirmTransfer = async () => {
+        if (!transferItem || !transferSupplierId) {
+            showError('Please select a target supplier.');
+            return;
+        }
+        setIsTransferring(true);
+        try {
+            const newUnitPrice = parseFloat(transferUnitPrice);
+            const effectiveUnitPrice = Number.isFinite(newUnitPrice) ? newUnitPrice : (transferItem.unitPrice || 0);
+            const targetSupplier = suppliers.find(s => String(s.id) === String(transferSupplierId));
+            const entity = businessEntities.find(e => e.id === (formData.entityId || selectedEntityId));
+            const entityShortCode = entity?.shortCode || 'UNK';
+
+            // Look for an existing Draft PO for the target supplier + same job (if any)
+            const existingDraft = allPurchaseOrders.find(
+                po =>
+                    po.id !== formData.id &&
+                    po.status === 'Draft' &&
+                    String(po.supplierId) === String(transferSupplierId) &&
+                    (formData.jobId ? po.jobId === formData.jobId : !po.jobId) &&
+                    po.entityId === (formData.entityId || entity?.id)
+            );
+
+            const transferredLine: PurchaseOrderLineItem = {
+                ...transferItem,
+                id: crypto.randomUUID(),
+                supplierId: transferSupplierId,
+                unitPrice: effectiveUnitPrice,
+                receivedQuantity: 0,
+                returnStatus: 'None',
+            };
+
+            let targetPo: PurchaseOrder;
+            if (existingDraft) {
+                targetPo = {
+                    ...existingDraft,
+                    lineItems: [...(existingDraft.lineItems || []), transferredLine],
+                };
+            } else {
+                const newPoId = generatePurchaseOrderId(allPurchaseOrders, entityShortCode);
+                targetPo = {
+                    id: newPoId,
+                    entityId: formData.entityId || entity?.id || selectedEntityId,
+                    supplierId: transferSupplierId,
+                    vehicleRegistrationRef: formData.vehicleRegistrationRef || 'Transferred Order',
+                    jobId: formData.jobId || undefined,
+                    orderDate: formatDate(new Date()),
+                    status: 'Draft',
+                    type: 'Standard',
+                    notes: formData.id ? `Transferred from PO #${formData.id}` : undefined,
+                    lineItems: [transferredLine],
+                };
+            }
+
+            await dataContext.saveRecord('purchaseOrders', targetPo);
+
+            // Ensure linked Job includes the new PO ID
+            if (formData.jobId) {
+                const linkedJob = jobs.find(j => j.id === formData.jobId);
+                if (linkedJob && !(linkedJob.purchaseOrderIds || []).includes(targetPo.id)) {
+                    const updatedJob: Job = {
+                        ...linkedJob,
+                        purchaseOrderIds: [...(linkedJob.purchaseOrderIds || []), targetPo.id],
+                    };
+                    await dataContext.saveRecord('jobs', updatedJob);
+                }
+            }
+
+            // Remove the line from the current PO (or cancel if it was the only line on an existing PO)
+            const remainingLines = (formData.lineItems || []).filter(li => li.id !== transferItem.id);
+            const updatedCurrentStatus =
+                formData.id && remainingLines.length === 0 ? 'Cancelled' : formData.status;
+            const updatedCurrentNotes =
+                formData.id && remainingLines.length === 0
+                    ? `${formData.notes ? formData.notes + '\n' : ''}Item "${transferItem.description}" transferred to PO #${targetPo.id} (${targetSupplier?.name || transferSupplierId}).`
+                    : formData.notes;
+
+            setFormData(prev => ({
+                ...prev,
+                lineItems: remainingLines,
+                status: updatedCurrentStatus as PurchaseOrder['status'],
+                notes: updatedCurrentNotes,
+            }));
+
+            if (formData.id) {
+                const updatedCurrentPo: PurchaseOrder = {
+                    ...(formData as PurchaseOrder),
+                    lineItems: remainingLines,
+                    status: updatedCurrentStatus as PurchaseOrder['status'],
+                    notes: updatedCurrentNotes,
+                };
+                await dataContext.saveRecord('purchaseOrders', updatedCurrentPo);
+            }
+
+            showSuccess(
+                `Transferred "${transferItem.description}" to ${targetSupplier?.name || 'new supplier'} (PO #${targetPo.id}).`
+            );
+            setTransferItem(null);
+        } catch (err: any) {
+            console.error('Failed to transfer PO line item:', err);
+            showError(err?.message || 'Failed to transfer line item.');
+        } finally {
+            setIsTransferring(false);
+        }
+    };
 
     const handleAddNewPartClick = (lineItemId: string, searchTerm: string) => {
         setTargetLineItemId(lineItemId);
@@ -1095,6 +1223,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                 isNewItem={!originalLineItemIds.has(item.id)}
                                 isLockedByJob={isLockedByJob}
                                 onAddNewPart={handleAddNewPartClick}
+                                onTransferLineItem={!isOriginalStatusReceived ? openTransferModal : undefined}
                             />
                         ))}
                         {['Draft', 'Ordered', 'Partially Received'].includes(formData.status || '') && formData.type !== 'Credit' && (
@@ -1239,6 +1368,84 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                         setIsEmailModalOpen(false);
                     }}
                  />
+            )}
+
+            {transferItem && (
+                <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-xs z-[90] flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 overflow-hidden">
+                        <div className="bg-indigo-700 text-white px-5 py-3.5 flex items-center justify-between">
+                            <h3 className="font-bold text-sm flex items-center gap-2">
+                                <ArrowRightLeft size={16} />
+                                Transfer / Reorder from Another Supplier
+                            </h3>
+                            <button type="button" onClick={() => setTransferItem(null)} className="p-1 hover:bg-white/20 rounded-full cursor-pointer">
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <div className="p-5 space-y-4 text-sm">
+                            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+                                <div className="font-bold text-gray-900">{transferItem.description}</div>
+                                <div className="text-xs text-gray-500 flex justify-between">
+                                    <span>Part No: {transferItem.partNumber || '—'}</span>
+                                    <span>Qty: {transferItem.quantity}</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                                    New Supplier *
+                                </label>
+                                <select
+                                    value={transferSupplierId}
+                                    onChange={e => setTransferSupplierId(e.target.value)}
+                                    className="w-full p-2 border border-gray-300 rounded-lg bg-white text-sm"
+                                >
+                                    <option value="">-- Select Target Supplier --</option>
+                                    {suppliers.map(s => (
+                                        <option key={s.id} value={String(s.id)}>
+                                            {s.name}{String(s.id) === String(formData.supplierId) ? ' (Current)' : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                                    Unit Cost (£)
+                                </label>
+                                <input
+                                    type="number"
+                                    step="0.01"
+                                    value={transferUnitPrice}
+                                    onChange={e => setTransferUnitPrice(e.target.value)}
+                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm"
+                                />
+                            </div>
+
+                            <p className="text-xs text-gray-500 bg-indigo-50 border border-indigo-100 rounded-lg p-2.5">
+                                This will remove the item from the current PO (cancelling it if it is the only item) and add it to an open Draft PO for the selected supplier{formData.jobId ? ` linked to Job #${formData.jobId}` : ''}.
+                            </p>
+
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setTransferItem(null)}
+                                    className="px-4 py-2 text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={!transferSupplierId || isTransferring}
+                                    onClick={handleConfirmTransfer}
+                                    className="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 rounded-lg shadow-sm cursor-pointer"
+                                >
+                                    {isTransferring ? 'Transferring...' : 'Transfer Item'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );
