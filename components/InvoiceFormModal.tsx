@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { toast } from 'react-toastify';
-import { Invoice, Customer, Vehicle, BusinessEntity, TaxRate, ServicePackage, Part, EstimateLineItem as InvoiceLineItem, Job, DiscountCode, NominalCode } from '../types';
-import { assignNominalCode } from '../services/nominalCodeService';
+import { Invoice, Customer, Vehicle, BusinessEntity, TaxRate, ServicePackage, Part, EstimateLineItem as InvoiceLineItem, Job, DiscountCode } from '../types';
 import { Save, PlusCircle, Gauge, Info, FileText, ChevronUp, ChevronDown, Trash2, X, TrendingUp, Plus, Tag, Package } from 'lucide-react';
 import { formatDate, addDays } from '../core/utils/dateUtils';
 import { generateInvoiceId } from '../core/utils/numberGenerators';
@@ -16,19 +15,19 @@ import { ServicePackageSelectionModal } from './ServicePackageSelectionModal';
 
 interface EditableLineItemRowProps {
     item: InvoiceLineItem;
-    taxRates: TaxRate[]; nominalCodes: NominalCode[]; suggestedNominalCodeId?: string | null;
+    taxRates: TaxRate[];
     onLineItemChange: (id: string, field: keyof InvoiceLineItem, value: any) => void;
     onRemoveLineItem: (id: string) => void;
 }
 
-const MemoizedEditableLineItemRow = React.memo(({ item, taxRates, nominalCodes, suggestedNominalCodeId, onLineItemChange, onRemoveLineItem }: EditableLineItemRowProps) => { const effectiveNominalId = item.nominalCodeId || suggestedNominalCodeId || '';
+const MemoizedEditableLineItemRow = React.memo(({ item, taxRates, onLineItemChange, onRemoveLineItem }: EditableLineItemRowProps) => {
     const isPackageComponent = item.isPackageComponent;
     const isPackageHeader = !!item.servicePackageId && !item.isPackageComponent;
 
     if (isPackageHeader) {
         return (
             <div className={`grid grid-cols-12 gap-2 items-center p-2 rounded-lg border bg-indigo-50 border-indigo-200 shadow-sm mb-2`}>
-                <div className="col-span-3 flex items-center gap-2">
+                <div className="col-span-5 flex items-center gap-2">
                     <div className="bg-indigo-600 text-white text-[10px] uppercase font-black px-1.5 py-0.5 rounded">Pkg</div>
                     <input 
                         type="text" 
@@ -59,7 +58,7 @@ const MemoizedEditableLineItemRow = React.memo(({ item, taxRates, nominalCodes, 
                 >
                     {(taxRates || []).map(t => <option key={t.id} value={t.id}>{t.code}</option>)}
                 </select>
-                <select value={effectiveNominalId} onChange={e => onLineItemChange(item.id, 'nominalCodeId', e.target.value || undefined)} className={`col-span-2 p-1 border rounded text-xs bg-white ${!item.nominalCodeId && suggestedNominalCodeId ? 'border-indigo-200 text-indigo-700' : 'border-indigo-100'}`} title="Nominal Code"><option value="">-- Nominal --</option>{(nominalCodes || []).map(nc => <option key={nc.id} value={nc.id}>{nc.code} - {nc.name}</option>)}</select><button onClick={() => onRemoveLineItem(item.id)} className="text-red-500 hover:text-red-700 justify-self-center bg-white p-1 rounded-full shadow-sm">
+                <button onClick={() => onRemoveLineItem(item.id)} className="text-red-500 hover:text-red-700 justify-self-center bg-white p-1 rounded-full shadow-sm">
                     <Trash2 size={14} />
                 </button>
             </div>
@@ -73,7 +72,7 @@ const MemoizedEditableLineItemRow = React.memo(({ item, taxRates, nominalCodes, 
                 placeholder="Description" 
                 value={item.description || ''} 
                 onChange={e => onLineItemChange(item.id, 'description', e.target.value)} 
-                className="col-span-3 p-1 border rounded text-sm disabled:bg-gray-200" 
+                className="col-span-5 p-1 border rounded text-sm disabled:bg-gray-200" 
                 disabled={isPackageComponent} 
             />
             <input 
@@ -108,7 +107,6 @@ const MemoizedEditableLineItemRow = React.memo(({ item, taxRates, nominalCodes, 
                 <option value="">-- Tax --</option>
                 {(taxRates || []).map(t => <option key={t.id} value={t.id}>{t.code}</option>)}
             </select>
-            <select value={effectiveNominalId} onChange={e => onLineItemChange(item.id, 'nominalCodeId', e.target.value || undefined)} className={`col-span-2 p-1 border rounded text-xs bg-white ${!item.nominalCodeId && suggestedNominalCodeId ? 'border-indigo-200 text-indigo-700' : ''}`} title="Nominal Code"><option value="">-- Nominal --</option>{(nominalCodes || []).map(nc => <option key={nc.id} value={nc.id}>{nc.code} - {nc.name}</option>)}</select>
             <button 
                 onClick={() => onRemoveLineItem(item.id)} 
                 className="text-red-500 hover:text-red-700 justify-self-center disabled:opacity-50" 
@@ -157,7 +155,7 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     vehicles, onSaveVehicle, businessEntities, taxRates, servicePackages, parts, invoices, discountCodes,
     selectedEntityId 
 }) => {
-    const { estimates, jobs, nominalCodes = [], nominalCodeRules = [] } = useData();
+    const { estimates, jobs } = useData();
     const [formData, setFormData] = useState<Partial<Invoice>>({});
     const [selectedPackage, setSelectedPackage] = useState<ServicePackage | null>(null);
     const [isPackageSelectionModalOpen, setIsPackageSelectionModalOpen] = useState(false);
@@ -721,22 +719,21 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                     <Section title="Line Items" icon={FileText}>
                         <div className="space-y-4">
                             <div className="hidden lg:grid grid-cols-12 gap-2 text-xs text-gray-500 font-medium px-2">
-                                <div className="col-span-3">Description</div>
+                                <div className="col-span-5">Description</div>
                                 <div className="col-span-1 text-right">Qty/Hrs</div>
                                 <div className="col-span-1 text-right">Cost</div>
                                 <div className="col-span-2 text-right">Sell Price</div>
                                 <div className="col-span-2 text-center">Tax</div>
-                                <div className="col-span-2 text-center">Nominal Code</div>
                                 <div className="col-span-1"></div>
                             </div>
                             {invoiceBreakdown.packages.map(({ header, children }) => (
                                 <div key={header.id} className="space-y-1 border-l-4 border-indigo-400 pl-2">
-                                    <MemoizedEditableLineItemRow item={header} taxRates={taxRates} nominalCodes={nominalCodes} suggestedNominalCodeId={assignNominalCode(header, formData.entityId || '', nominalCodeRules)} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />
-                                    {children.map(child => <MemoizedEditableLineItemRow key={child.id} item={child} taxRates={taxRates} nominalCodes={nominalCodes} suggestedNominalCodeId={assignNominalCode(child, formData.entityId || '', nominalCodeRules)} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />)}
+                                    <MemoizedEditableLineItemRow item={header} taxRates={taxRates} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />
+                                    {children.map(child => <MemoizedEditableLineItemRow key={child.id} item={child} taxRates={taxRates} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />)}
                                 </div>
                             ))}
-                            {invoiceBreakdown.customLabor.map(item => <MemoizedEditableLineItemRow key={item.id} item={item} taxRates={taxRates} nominalCodes={nominalCodes} suggestedNominalCodeId={assignNominalCode(item, formData.entityId || '', nominalCodeRules)} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />)}
-                            {invoiceBreakdown.customParts.map(item => <MemoizedEditableLineItemRow key={item.id} item={item} taxRates={taxRates} nominalCodes={nominalCodes} suggestedNominalCodeId={assignNominalCode(item, formData.entityId || '', nominalCodeRules)} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />)}
+                            {invoiceBreakdown.customLabor.map(item => <MemoizedEditableLineItemRow key={item.id} item={item} taxRates={taxRates} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />)}
+                            {invoiceBreakdown.customParts.map(item => <MemoizedEditableLineItemRow key={item.id} item={item} taxRates={taxRates} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />)}
 
                             <div className="flex flex-wrap gap-2 pt-2 border-t">
                                 <button type="button" onClick={() => addLineItem(true)} className="flex items-center gap-2 px-3 py-1 bg-indigo-50 text-indigo-700 rounded-lg hover:bg-indigo-100 text-sm font-medium">
