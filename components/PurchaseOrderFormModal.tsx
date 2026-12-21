@@ -239,6 +239,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     const [targetLineItemId, setTargetLineItemId] = useState<string | null>(null);
     const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
     const [isPrinting, setIsPrinting] = useState(false);
+    const [refAssignMode, setRefAssignMode] = useState<'car_job' | 'consumable' | 'individual'>('car_job');
 
     const saveAndLinkPo = useCallback((poToSave: PurchaseOrder, updatedParts?: Part[], updatedEstimate?: Estimate) => {
         onSave(poToSave, updatedParts, updatedEstimate);
@@ -272,6 +273,69 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
         
         return { associatedVehicle: vehicle, associatedCustomer: customer };
     }, [formData.jobId, purchaseOrder, jobs, vehicles, customers]);
+
+    const carJobOptions = useMemo(() => {
+        const vehMap = new Map((vehicles || []).map(v => [v.id, v]));
+        const custMap = new Map((customers || []).map(c => [c.id, c]));
+        const jobOpts = [...(jobs || [])]
+            .filter(j => j.status !== 'Cancelled' && j.status !== 'Archived')
+            .sort((a, b) => (b.createdAt || b.id).localeCompare(a.createdAt || a.id))
+            .slice(0, 300)
+            .map(j => {
+                const v = j.vehicleId ? vehMap.get(j.vehicleId) : undefined;
+                const c = j.customerId ? custMap.get(j.customerId) : undefined;
+                const reg = v?.registration || 'NO REG';
+                const vehLabel = v ? `${v.make || ''} ${v.model || ''}`.trim() : '';
+                const custLabel = c ? `${c.forename || ''} ${c.surname || ''}`.trim() : '';
+                return {
+                    value: `job:${j.id}`,
+                    label: `${reg}${vehLabel ? ` · ${vehLabel}` : ''} — Job ${j.id}${custLabel ? ` (${custLabel})` : ''}${j.description ? `: ${j.description.slice(0, 40)}` : ''}`,
+                };
+            });
+        const vehOpts = (vehicles || [])
+            .filter(v => v.registration)
+            .slice(0, 300)
+            .map(v => ({
+                value: `veh:${v.id}`,
+                label: `${v.registration} · ${v.make || ''} ${v.model || ''} (Vehicle only)`.trim(),
+            }));
+        return [...jobOpts, ...vehOpts];
+    }, [jobs, vehicles, customers]);
+
+    const individualOptions = useMemo(() => {
+        return (customers || [])
+            .filter(c => !c.isArchived)
+            .map(c => {
+                const fullName = `${c.forename || ''} ${c.surname || ''}`.trim() || c.companyName || c.id;
+                return {
+                    value: fullName,
+                    label: `${fullName}${c.companyName ? ` (${c.companyName})` : ''}${c.postcode ? ` · ${c.postcode}` : ''}`,
+                };
+            });
+    }, [customers]);
+
+    const handleSelectCarOrJob = (val: string | null) => {
+        if (!val) return;
+        if (val.startsWith('job:')) {
+            const targetJobId = val.slice(4);
+            const job = (jobs || []).find(j => j.id === targetJobId);
+            const veh = job?.vehicleId ? (vehicles || []).find(v => v.id === job.vehicleId) : undefined;
+            setFormData(prev => ({
+                ...prev,
+                jobId: targetJobId,
+                vehicleRegistrationRef: veh?.registration || prev.vehicleRegistrationRef || targetJobId,
+            }));
+        } else if (val.startsWith('veh:')) {
+            const targetVehId = val.slice(4);
+            const veh = (vehicles || []).find(v => v.id === targetVehId);
+            if (veh) {
+                setFormData(prev => ({
+                    ...prev,
+                    vehicleRegistrationRef: veh.registration,
+                }));
+            }
+        }
+    };
     
     const title = useMemo(() => {
         if (!formData?.id) return 'Create New Purchase Order';
@@ -847,7 +911,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                         </div>
                         <div>
                              <label className="font-semibold text-sm block text-gray-700">
-                                Internal Ref (Reg/Job)*
+                                Internal Ref (Reg / Job / Item / Person)*
                                 {associatedVehicle && (
                                     <HoverInfo
                                         title="Vehicle Details"
@@ -862,7 +926,13 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                     </HoverInfo>
                                 )}
                             </label>
-                            <input name="vehicleRegistrationRef" value={formData.vehicleRegistrationRef || ''} onChange={handleChange} className="w-full p-2 border rounded mt-1" disabled={isOrderedOrLater} />
+                            <input
+                                name="vehicleRegistrationRef"
+                                value={formData.vehicleRegistrationRef || ''}
+                                onChange={handleChange}
+                                placeholder="e.g. AB12 CDE, Consumables, or Name"
+                                className="w-full p-2 border rounded mt-1"
+                            />
                         </div>
                         <div>
                              <label className="font-semibold text-sm block text-gray-700">
@@ -882,7 +952,90 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                     </HoverInfo>
                                 )}
                             </label>
-                            <input name="jobId" value={formData.jobId || ''} onChange={handleChange} className="w-full p-2 border rounded mt-1" disabled={!!formData.jobId} />
+                            <div className="flex gap-1.5 mt-1">
+                                <input
+                                    name="jobId"
+                                    value={formData.jobId || ''}
+                                    onChange={handleChange}
+                                    placeholder="Optional Job ID"
+                                    className="w-full p-2 border rounded"
+                                />
+                                {formData.jobId && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setFormData(prev => ({ ...prev, jobId: '' }))}
+                                        className="px-2 text-xs font-bold text-gray-500 hover:text-red-600 border rounded bg-white cursor-pointer"
+                                        title="Unlink Job ID"
+                                    >
+                                        Clear
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                        <div className="col-span-1 md:col-span-2 bg-indigo-50/60 border border-indigo-100 rounded-lg p-2.5 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-[11px] font-bold text-indigo-900 uppercase tracking-wide">
+                                    Assign / Retrospective Reference Helper
+                                </span>
+                                <div className="flex bg-white rounded-md p-0.5 border border-indigo-200 text-[11px] font-bold">
+                                    <button
+                                        type="button"
+                                        onClick={() => setRefAssignMode('car_job')}
+                                        className={`px-2.5 py-1 rounded cursor-pointer ${refAssignMode === 'car_job' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-indigo-50'}`}
+                                    >
+                                        Car &amp; Job
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setRefAssignMode('consumable')}
+                                        className={`px-2.5 py-1 rounded cursor-pointer ${refAssignMode === 'consumable' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-indigo-50'}`}
+                                    >
+                                        Consumable / Stock
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setRefAssignMode('individual')}
+                                        className={`px-2.5 py-1 rounded cursor-pointer ${refAssignMode === 'individual' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-indigo-50'}`}
+                                    >
+                                        Named Individual
+                                    </button>
+                                </div>
+                            </div>
+
+                            {refAssignMode === 'car_job' && (
+                                <SearchableSelect
+                                    options={carJobOptions}
+                                    onSelect={handleSelectCarOrJob}
+                                    placeholder="Search by Car Reg, Make/Model, Customer, or Job ID..."
+                                />
+                            )}
+
+                            {refAssignMode === 'consumable' && (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {['Workshop Consumables', 'Shop Stock', 'Tools & Equipment', 'Valeting', 'Misc Parts'].map(preset => (
+                                        <button
+                                            key={preset}
+                                            type="button"
+                                            onClick={() => setFormData(prev => ({ ...prev, vehicleRegistrationRef: preset, jobId: '' }))}
+                                            className="px-2.5 py-1 bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-md text-xs font-semibold cursor-pointer"
+                                        >
+                                            {preset}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+
+                            {refAssignMode === 'individual' && (
+                                <SearchableSelect
+                                    options={individualOptions}
+                                    onSelect={(name) => {
+                                        if (name) {
+                                            setFormData(prev => ({ ...prev, vehicleRegistrationRef: name, jobId: '' }));
+                                        }
+                                    }}
+                                    placeholder="Select customer / individual name (or type directly in Internal Ref)..."
+                                />
+                            )}
                         </div>
                         <div>
                             <label className="font-semibold text-sm text-gray-700">Status</label>
