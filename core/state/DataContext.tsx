@@ -69,8 +69,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const stateHooks = {
         // Tier 1: Core operational collections (instant IDB cache hydration + 30m-4h background sync TTL)
         brooks_jobs: usePersistentState<T.Job[]>('brooks_jobs', getInitialJobs, skipLoad, { syncTtlMs: 30 * 60 * 1000 }),
-        brooks_vehicles: usePersistentState<T.Vehicle[]>('brooks_vehicles', getInitialVehicles, skipLoad, { syncTtlMs: 30 * 60 * 1000 }),
-        brooks_customers: usePersistentState<T.Customer[]>('brooks_customers', getInitialCustomers, skipLoad, { syncTtlMs: 30 * 60 * 1000 }),
+        brooks_vehicles: usePersistentState<T.Vehicle[]>('brooks_vehicles', getInitialVehicles, skipLoad, { syncTtlMs: 60 * 60 * 1000 }),
+        brooks_customers: usePersistentState<T.Customer[]>('brooks_customers', getInitialCustomers, skipLoad, { syncTtlMs: 60 * 60 * 1000 }),
         brooks_estimates: usePersistentState<T.Estimate[]>('brooks_estimates', getInitialEstimates, skipLoad, { syncTtlMs: 30 * 60 * 1000 }),
         brooks_inquiries: usePersistentState<T.Inquiry[]>('brooks_inquiries', getInitialInquiries, skipLoad, { syncTtlMs: 30 * 60 * 1000 }),
         brooks_engineers: usePersistentState<T.Engineer[]>('brooks_engineers', getInitialEngineers, skipLoad, { syncTtlMs: 60 * 60 * 1000 }),
@@ -110,12 +110,34 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     const stateHooksRef = useRef(stateHooks);
     stateHooksRef.current = stateHooks;
+    const inFlightRef = useRef<Map<string, Promise<void>>>(new Map());
+    const lastManualRefreshRef = useRef<Map<string, number>>(new Map());
 
     const forceRefresh = useCallback(async (collectionKey: keyof typeof stateHooks) => {
-        const hook = stateHooksRef.current[collectionKey] as UsePersistentStateTuple<any[]> | undefined;
-        if (hook && typeof hook[2] === 'function') {
-            await hook[2]();
+        const keyStr = String(collectionKey);
+        const resolvedKey = (keyStr.startsWith('brooks_') ? keyStr : `brooks_${keyStr}`) as keyof typeof stateHooks;
+        const hook = stateHooksRef.current[resolvedKey] as UsePersistentStateTuple<any[]> | undefined;
+        if (!hook || typeof hook[2] !== 'function') return;
+
+        // Coalesce concurrent refreshes and throttle rapid repeat calls (<5s)
+        const existing = inFlightRef.current.get(resolvedKey);
+        if (existing) {
+            await existing;
+            return;
         }
+        const lastAt = lastManualRefreshRef.current.get(resolvedKey) || 0;
+        if (Date.now() - lastAt < 5000) return;
+
+        const promise = (async () => {
+            try {
+                await hook[2]();
+                lastManualRefreshRef.current.set(resolvedKey, Date.now());
+            } finally {
+                inFlightRef.current.delete(resolvedKey);
+            }
+        })();
+        inFlightRef.current.set(resolvedKey, promise);
+        await promise;
     }, []);
 
     const saveRecord = useCallback(async <T extends { id: string }>(collectionKey: string, record: T): Promise<T> => {

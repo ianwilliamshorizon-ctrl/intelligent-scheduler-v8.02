@@ -11,6 +11,7 @@ import { TrendingUp, TrendingDown, DollarSign, PieChart, BarChart3, Activity, Lo
 import { formatCurrency } from '../utils/formatUtils';
 
 const HIDDEN_ENTITIES_STORAGE_KEY = 'brooks_directors_hidden_entities';
+const EXCLUDE_TOKEN_LABOR_STORAGE_KEY = 'brooks_directors_exclude_token_labor';
 
 const DirectorsDashboard: React.FC = () => {
     const { jobs = [], estimates = [], invoices = [], purchaseOrders = [], financialBaselines = [], saveRecord, isDataLoaded } = useData();
@@ -19,6 +20,14 @@ const DirectorsDashboard: React.FC = () => {
     const [selectedYear, setSelectedYear] = useState<string>(format(new Date(), 'yyyy'));
     const [compareYear, setCompareYear] = useState<string>('none');
     const [activeTab, setActiveTab] = useState<'overview' | 'monthly-kpis'>('overview');
+    const [excludeTokenLabor, setExcludeTokenLabor] = useState<boolean>(() => {
+        try {
+            const raw = localStorage.getItem(EXCLUDE_TOKEN_LABOR_STORAGE_KEY);
+            return raw === null ? true : raw === 'true';
+        } catch {
+            return true;
+        }
+    });
     const [hiddenEntityIds, setHiddenEntityIds] = useState<string[]>(() => {
         try {
             const raw = localStorage.getItem(HIDDEN_ENTITIES_STORAGE_KEY);
@@ -28,6 +37,14 @@ const DirectorsDashboard: React.FC = () => {
             return [];
         }
     });
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(EXCLUDE_TOKEN_LABOR_STORAGE_KEY, String(excludeTokenLabor));
+        } catch {
+            // Ignore storage quota errors
+        }
+    }, [excludeTokenLabor]);
 
     useEffect(() => {
         try {
@@ -174,7 +191,8 @@ const DirectorsDashboard: React.FC = () => {
                 let cost = 0;
                 inv.lineItems.forEach((li: any) => {
                     rev += (li.unitPrice || 0) * (li.quantity || 0);
-                    cost += (li.unitCost || 0) * (li.quantity || 0);
+                    const effectiveUnitCost = (excludeTokenLabor && li.isLabor) ? 0 : (li.unitCost || 0);
+                    cost += effectiveUnitCost * (li.quantity || 0);
                 });
                 return { rev, cost };
             }
@@ -313,7 +331,7 @@ const DirectorsDashboard: React.FC = () => {
         }), { revenue: 0, grossProfit: 0, netProfit: 0, invoices: 0 });
 
         return { chartData, totals, tableData };
-    }, [resolvedJobs, resolvedEstimates, resolvedInvoices, financialBaselines, selectedEntityId, selectedYear, visibleEntities, isEntityIncluded]);
+    }, [resolvedJobs, resolvedEstimates, resolvedInvoices, financialBaselines, selectedEntityId, selectedYear, visibleEntities, isEntityIncluded, excludeTokenLabor]);
 
     const yoyComparison = useMemo(() => {
         if (compareYear === 'none') return null;
@@ -337,7 +355,10 @@ const DirectorsDashboard: React.FC = () => {
 
         const getInvoiceAmounts = (inv: Invoice) => {
             const net = inv.totalNet !== undefined ? Number(inv.totalNet) : Number(inv.totalAmount || 0) / 1.2;
-            const cost = (inv.lineItems || []).reduce((sum, li) => sum + ((li.unitCost || 0) * (li.quantity || 0)), 0);
+            const cost = (inv.lineItems || []).reduce((sum, li) => {
+                const effectiveUnitCost = (excludeTokenLabor && li.isLabor) ? 0 : (li.unitCost || 0);
+                return sum + (effectiveUnitCost * (li.quantity || 0));
+            }, 0);
             return { rev: net, cost };
         };
 
@@ -416,7 +437,7 @@ const DirectorsDashboard: React.FC = () => {
         }), { revCurrent: 0, revCompare: 0, netCurrent: 0, netCompare: 0, invCurrent: 0, invCompare: 0 });
 
         return { chartData, rows, totals };
-    }, [compareYear, selectedYear, processedData.chartData, resolvedInvoices, financialBaselines, isEntityIncluded]);
+    }, [compareYear, selectedYear, processedData.chartData, resolvedInvoices, financialBaselines, isEntityIncluded, excludeTokenLabor]);
 
     if (!isDataLoaded) {
         return (
@@ -479,6 +500,20 @@ const DirectorsDashboard: React.FC = () => {
                                 ))}
                         </select>
                     </div>
+                    <div className="h-4 w-px bg-gray-100 mx-1"></div>
+                    <button
+                        type="button"
+                        onClick={() => setExcludeTokenLabor(prev => !prev)}
+                        aria-pressed={excludeTokenLabor}
+                        title="Exclude job-level estimated hourly labour costs from Cost of Sales (actual staff salaries are accounted for in Baselines/Overheads)."
+                        className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                            excludeTokenLabor
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100'
+                        }`}
+                    >
+                        {excludeTokenLabor ? '✓ Actual Margins (No Token Labour)' : 'Include Token Labour'}
+                    </button>
                 </div>
             </div>
 
@@ -560,6 +595,7 @@ const DirectorsDashboard: React.FC = () => {
                     selectedEntityId={selectedEntityId}
                     selectedYear={selectedYear}
                     businessEntities={visibleEntities}
+                    excludeTokenLabor={excludeTokenLabor}
                 />
             ) : (
                 <>

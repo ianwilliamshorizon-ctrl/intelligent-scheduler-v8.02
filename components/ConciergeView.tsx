@@ -33,16 +33,7 @@ interface ConciergeViewProps {
 const ConciergeView: React.FC<ConciergeViewProps> = (props) => {
     const { jobs, customers, vehicles, purchaseOrders, invoices, engineers, saveRecord, forceRefresh, storageLocations, inquiries, estimates } = useData();
     
-    // Auto-refresh data every 30 seconds to keep all users in sync
-    useEffect(() => {
-        const interval = setInterval(() => {
-            // We refresh the core entities used in this view
-            forceRefresh('brooks_jobs' as any);
-            forceRefresh('brooks_vehicles' as any);
-            forceRefresh('brooks_customers' as any);
-        }, 30000); 
-        return () => clearInterval(interval);
-    }, [forceRefresh]);
+    // Sync relies on IndexedDB cache + DataContext TTL + explicit saveRecord/forceRefresh to avoid 30s full-collection polling costs.
     const { selectedEntityId, currentUser } = useApp();
     const [searchTerm, setSearchTerm] = useState('');
     const [pauseData, setPauseData] = useState<{ jobId: string, segmentId: string } | null>(null);

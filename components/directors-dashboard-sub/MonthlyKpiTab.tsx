@@ -15,6 +15,7 @@ interface MonthlyKpiTabProps {
     selectedEntityId: string;
     selectedYear: string;
     businessEntities: BusinessEntity[];
+    excludeTokenLabor?: boolean;
 }
 
 interface MonthMetrics {
@@ -51,7 +52,8 @@ export const MonthlyKpiTab: React.FC<MonthlyKpiTabProps> = ({
     purchaseOrders = [],
     selectedEntityId,
     selectedYear,
-    businessEntities = []
+    businessEntities = [],
+    excludeTokenLabor = true
 }) => {
     const getSafeDate = (item: any): Date | null => {
         const dateString = item.orderDate || item.issueDate || item.createdAt || item.scheduledDate;
@@ -73,7 +75,10 @@ export const MonthlyKpiTab: React.FC<MonthlyKpiTabProps> = ({
         }
         const safeItems = items || [];
         const revenue = safeItems.reduce((sum: number, li: any) => sum + (li.isOptional ? 0 : ((li.unitPrice || 0) * (li.quantity || 1))), 0);
-        const cost = safeItems.reduce((sum: number, li: any) => sum + ((li.unitCost || 0) * (li.quantity || 1)), 0);
+        const cost = safeItems.reduce((sum: number, li: any) => {
+            const effectiveUnitCost = (excludeTokenLabor && li.isLabor) ? 0 : (li.unitCost || 0);
+            return sum + (effectiveUnitCost * (li.quantity || 1));
+        }, 0);
         const margin = revenue - cost;
         return { revenue, cost, margin };
     };
@@ -187,7 +192,7 @@ export const MonthlyKpiTab: React.FC<MonthlyKpiTabProps> = ({
         }
 
         return months;
-    }, [jobs, estimates, invoices, purchaseOrders, selectedEntityId, selectedYear]);
+    }, [jobs, estimates, invoices, purchaseOrders, selectedEntityId, selectedYear, excludeTokenLabor]);
 
     // Full Year Totals and Averages
     const yearTotals = useMemo(() => {

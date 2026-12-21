@@ -150,16 +150,7 @@ interface WorkflowViewProps {
 const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, engineers, onQcApprove, onGenerateInvoice, onEditJob, onOpenAssistant, onStartWork, onEngineerComplete, onPause, onRestart, onOpenPurchaseOrder, onCheckIn }) => {
     const { purchaseOrders, saveRecord, forceRefresh, storageLocations } = useData();
     
-    // Auto-refresh data every 30 seconds to keep all users in sync
-    useEffect(() => {
-        const interval = setInterval(() => {
-            // We refresh the core entities used in this view
-            forceRefresh('brooks_jobs' as any);
-            forceRefresh('brooks_vehicles' as any);
-            forceRefresh('brooks_customers' as any);
-        }, 30000); 
-        return () => clearInterval(interval);
-    }, [forceRefresh]);
+    // Sync relies on IndexedDB cache + DataContext TTL + explicit saveRecord/forceRefresh to avoid 30s full-collection polling costs.
     const { currentUser, users, roles } = useApp();
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedEngineerId, setSelectedEngineerId] = useState<string>('all');

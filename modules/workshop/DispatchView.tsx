@@ -74,16 +74,7 @@ const DispatchView: React.FC<DispatchViewProps> = ({
 }) => {
     const { jobs, setJobs, lifts, engineers, setEngineers, customers, vehicles, purchaseOrders, setPurchaseOrders, absenceRequests, businessEntities, estimates, setEstimates, parts, forceRefresh, saveRecord, storageLocations } = useData();
 
-    // Auto-refresh data every 30 seconds to keep all users in sync
-    useEffect(() => {
-        const interval = setInterval(() => {
-            // We refresh the core entities used in this view
-            forceRefresh('brooks_jobs' as any);
-            forceRefresh('brooks_vehicles' as any);
-            forceRefresh('brooks_customers' as any);
-        }, 30000);
-        return () => clearInterval(interval);
-    }, [forceRefresh]);
+    // Sync relies on IndexedDB cache + DataContext TTL + explicit saveRecord/forceRefresh to avoid 30s full-collection polling costs.
     const { selectedEntityId, currentUser, users, setUsers } = useApp();
 
     // -- View State --

@@ -717,17 +717,7 @@ const DashboardView: React.FC<DashboardViewProps> = (props) => {
         );
     }, [jobs, selectedDivision]);
 
-    // Auto-refresh data every 30 seconds to keep all users in sync
-    useEffect(() => {
-        const interval = setInterval(() => {
-            // We refresh the core entities used in this view
-            forceRefresh('brooks_jobs' as any);
-            forceRefresh('brooks_vehicles' as any);
-            forceRefresh('brooks_customers' as any);
-            forceRefresh('brooks_inquiries' as any);
-        }, 30000); 
-        return () => clearInterval(interval);
-    }, [forceRefresh]);
+    // Sync relies on IndexedDB cache + DataContext TTL + explicit saveRecord/forceRefresh to avoid 30s full-collection polling costs.
     const today = getRelativeDate(0);
 
     const getGreeting = () => {
