@@ -67,17 +67,19 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const skipLoad = isCustomerView || !isAuthenticated;
 
     const stateHooks = {
-        // Tier 1: Core operational collections (instant IDB cache hydration + 30m-4h background sync TTL)
+        // Tier 1A: Fast basic startup info (blocks initial isDataLoaded only on lightweight config & active jobs)
         brooks_jobs: usePersistentState<T.Job[]>('brooks_jobs', getInitialJobs, skipLoad, { syncTtlMs: 30 * 60 * 1000 }),
-        brooks_vehicles: usePersistentState<T.Vehicle[]>('brooks_vehicles', getInitialVehicles, skipLoad, { syncTtlMs: 60 * 60 * 1000 }),
-        brooks_customers: usePersistentState<T.Customer[]>('brooks_customers', getInitialCustomers, skipLoad, { syncTtlMs: 60 * 60 * 1000 }),
-        brooks_estimates: usePersistentState<T.Estimate[]>('brooks_estimates', getInitialEstimates, skipLoad, { syncTtlMs: 30 * 60 * 1000 }),
-        brooks_inquiries: usePersistentState<T.Inquiry[]>('brooks_inquiries', getInitialInquiries, skipLoad, { syncTtlMs: 30 * 60 * 1000 }),
         brooks_engineers: usePersistentState<T.Engineer[]>('brooks_engineers', getInitialEngineers, skipLoad, { syncTtlMs: 60 * 60 * 1000 }),
         brooks_lifts: usePersistentState<T.Lift[]>('brooks_lifts', getInitialLifts, skipLoad, { syncTtlMs: 60 * 60 * 1000 }),
         brooks_businessEntities: usePersistentState<T.BusinessEntity[]>('brooks_businessEntities', getInitialBusinessEntities, skipLoad, { syncTtlMs: 4 * 60 * 60 * 1000 }),
         brooks_taxRates: usePersistentState<T.TaxRate[]>('brooks_taxRates', getInitialTaxRates, skipLoad, { syncTtlMs: 4 * 60 * 60 * 1000 }),
         brooks_roles: usePersistentState<T.Role[]>('brooks_roles', getInitialRoles, skipLoad, { syncTtlMs: 4 * 60 * 60 * 1000 }),
+
+        // Tier 1B: Large core datasets (instant IDB cache hydration + 120ms non-blocking background preload)
+        brooks_vehicles: usePersistentState<T.Vehicle[]>('brooks_vehicles', getInitialVehicles, skipLoad, { deferMs: 120, syncTtlMs: 60 * 60 * 1000 }),
+        brooks_customers: usePersistentState<T.Customer[]>('brooks_customers', getInitialCustomers, skipLoad, { deferMs: 120, syncTtlMs: 60 * 60 * 1000 }),
+        brooks_estimates: usePersistentState<T.Estimate[]>('brooks_estimates', getInitialEstimates, skipLoad, { deferMs: 180, syncTtlMs: 30 * 60 * 1000 }),
+        brooks_inquiries: usePersistentState<T.Inquiry[]>('brooks_inquiries', getInitialInquiries, skipLoad, { deferMs: 240, syncTtlMs: 30 * 60 * 1000 }),
 
         // Tier 2A: Secondary workshop collections (staggered background sync + 30m-4h cache TTL)
         brooks_servicePackages: usePersistentState<T.ServicePackage[]>('brooks_servicePackages', getInitialServicePackages, skipLoad, { deferMs: 450, syncTtlMs: 60 * 60 * 1000 }),
