@@ -17,14 +17,12 @@ import EmailPurchaseOrderModal from './EmailPurchaseOrderModal';
 import { sendOutboundEmail } from '../core/services/emailService';
 import { useWorkshopActions } from '../core/hooks/useWorkshopActions';
 import { useApp } from '../core/state/AppContext';
-import SupplierSelectionModal from './SupplierSelectionModal';
 import SearchableSelect from './SearchableSelect';
 import { calculatePackagePrices } from '../core/utils/packageUtils';
 
 interface PurchaseOrderLineItemRowProps {
     item: PurchaseOrderLineItem;
     parts: Part[];
-    suppliers: Supplier[];
     onLineItemChange: (id: string, field: keyof PurchaseOrderLineItem, value: any) => void;
     onRemoveLineItem: (id: string) => void;
     isReceivingDisabled: boolean;
@@ -39,7 +37,6 @@ interface PurchaseOrderLineItemRowProps {
 const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
     item,
     parts,
-    suppliers,
     onLineItemChange,
     onRemoveLineItem,
     isReceivingDisabled,
@@ -52,7 +49,6 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
 }) => {
     const [descriptionSearch, setDescriptionSearch] = useState(item.description || '');
     const [showResults, setShowResults] = useState(false);
-    const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
 
     const filteredParts = useMemo(() => {
         if (descriptionSearch.length < 2) return [];
@@ -85,15 +81,9 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
     const canReceive = !isReceivingDisabled && !isCredit;
     const hasBeenReceived = (item.receivedQuantity || 0) > 0;
 
-    const supplierShortCode = useMemo(() => {
-        if (!item.supplierId) return <span className="text-gray-400">-</span>;
-        const supplier = suppliers.find(s => s.id === item.supplierId);
-        return <span className="font-mono bg-gray-200 px-1 rounded">{supplier?.shortCode || '???'}</span>;
-    }, [item.supplierId, suppliers]);
-
     return (
         <div className={`grid grid-cols-12 gap-2 items-start p-2 border bg-white rounded-lg ${isFullyReceived && isOrderedOrLater ? 'bg-green-50/50' : ''} ${isPendingReturn ? 'bg-amber-50 border-amber-200' : ''} ${isCredit ? 'bg-red-50/30' : ''}`}>
-            <div className="col-span-3 relative">
+            <div className="col-span-4 relative">
                 <input
                     type="text"
                     placeholder="Search Description or Part No..."
@@ -138,26 +128,6 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
                     disabled={isReceivingDisabled}
                     title={`Ordered: ${ordered}`}
                 />
-            </div>
-
-            <div className="col-span-1">
-                <button
-                    type="button"
-                    onClick={() => setIsSupplierModalOpen(true)}
-                    className="w-full p-1 border rounded text-xs text-center hover:bg-gray-50 disabled:bg-gray-200 disabled:cursor-not-allowed h-full truncate"
-                    disabled={fieldsDisabled}
-                    title="Change Supplier"
-                >
-                    {supplierShortCode}
-                </button>
-                {isSupplierModalOpen && (
-                    <SupplierSelectionModal
-                        isOpen={isSupplierModalOpen}
-                        onClose={() => setIsSupplierModalOpen(false)}
-                        onSelect={(supplierId) => onLineItemChange(item.id, 'supplierId', supplierId)}
-                        suppliers={suppliers}
-                    />
-                )}
             </div>
 
             <input type="number" step="0.01" value={item.unitPrice ?? 0} onChange={e => onLineItemChange(item.id, 'unitPrice', e.target.value)} className="col-span-2 p-1 border rounded text-right text-sm disabled:bg-gray-100" placeholder="Unit Cost" disabled={isFullyReceived || isPendingReturn} />
@@ -1216,11 +1186,10 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                         </div>
 
                         <div className="grid grid-cols-12 gap-2 px-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider items-center">
-                            <div className="col-span-3">Description</div>
+                            <div className="col-span-4">Description</div>
                             <div className="col-span-2">Part Number</div>
                             <div className="col-span-1 text-right">Qty</div>
                             <div className="col-span-1 text-right">Rec'd</div>
-                            <div className="col-span-1 text-center">Supp.</div>
                             <div className="col-span-2 text-right">Unit Cost</div>
                             <div className="col-span-1 text-right">Total</div>
                             <div className="col-span-1 text-center">Actions</div>
@@ -1231,7 +1200,6 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                     key={item.id}
                                     item={item}
                                     parts={parts}
-                                    suppliers={suppliers}
                                     onLineItemChange={handleLineItemChange}
                                     onRemoveLineItem={removeLineItem}
                                     isReceivingDisabled={isReceivingDisabled}
