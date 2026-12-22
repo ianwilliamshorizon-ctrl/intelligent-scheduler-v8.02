@@ -120,7 +120,7 @@ export const ArchiveInactiveCustomersModal: React.FC<ArchiveInactiveCustomersMod
             }
         });
         (estimates || []).forEach(est => {
-            if (!est.customerId || est.status === 'Archived') return;
+            if (!est.customerId) return;
             const d = normalizeDateStr(est.issueDate);
             if (d) {
                 const prev = jobEstLastDate.get(est.customerId);

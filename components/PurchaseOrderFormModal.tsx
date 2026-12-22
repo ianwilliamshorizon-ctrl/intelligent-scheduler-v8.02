@@ -117,8 +117,8 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
                                 <p className="text-xs text-gray-500">Stock: {part.stockQuantity}</p>
                             </div>
                         ))}
-                         <div onMouseDown={() => onAddNewPart(item.id, descriptionSearch)} className="p-2 bg-indigo-50 hover:bg-indigo-100 cursor-pointer text-sm text-indigo-700 font-semibold border-t flex items-center gap-1">
-                            <Plus size={14}/> Create New Part
+                        <div onMouseDown={() => onAddNewPart(item.id, descriptionSearch)} className="p-2 bg-indigo-50 hover:bg-indigo-100 cursor-pointer text-sm text-indigo-700 font-semibold border-t flex items-center gap-1">
+                            <Plus size={14} /> Create New Part
                         </div>
                     </div>
                 )}
@@ -141,17 +141,17 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
             </div>
 
             <div className="col-span-1">
-                 <button 
-                    type="button" 
-                    onClick={() => setIsSupplierModalOpen(true)} 
-                    className="w-full p-1 border rounded text-xs text-center hover:bg-gray-50 disabled:bg-gray-200 disabled:cursor-not-allowed h-full truncate" 
+                <button
+                    type="button"
+                    onClick={() => setIsSupplierModalOpen(true)}
+                    className="w-full p-1 border rounded text-xs text-center hover:bg-gray-50 disabled:bg-gray-200 disabled:cursor-not-allowed h-full truncate"
                     disabled={fieldsDisabled}
                     title="Change Supplier"
                 >
                     {supplierShortCode}
                 </button>
                 {isSupplierModalOpen && (
-                    <SupplierSelectionModal 
+                    <SupplierSelectionModal
                         isOpen={isSupplierModalOpen}
                         onClose={() => setIsSupplierModalOpen(false)}
                         onSelect={(supplierId) => onLineItemChange(item.id, 'supplierId', supplierId)}
@@ -160,7 +160,7 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
                 )}
             </div>
 
-            <input type="number" step="0.01" value={item.unitPrice ?? 0} onChange={e => onLineItemChange(item.id, 'unitPrice', e.target.value)} className="col-span-2 p-1 border rounded text-right text-sm disabled:bg-gray-100" placeholder="Unit Cost" disabled={isFullyReceived || isPendingReturn}/>
+            <input type="number" step="0.01" value={item.unitPrice ?? 0} onChange={e => onLineItemChange(item.id, 'unitPrice', e.target.value)} className="col-span-2 p-1 border rounded text-right text-sm disabled:bg-gray-100" placeholder="Unit Cost" disabled={isFullyReceived || isPendingReturn} />
 
             <div className="col-span-1 text-right text-sm font-bold bg-gray-50 p-1 rounded border border-gray-100 flex items-center justify-end">
                 {formatCurrency((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0))}
@@ -179,13 +179,13 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
                 )}
                 {canReceive && hasBeenReceived ? (
                     <button type="button" onClick={() => onLineItemChange(item.id, 'returnStatus', isPendingReturn ? 'None' : 'Pending')} className={`p-1 rounded ${isPendingReturn ? 'bg-amber-100 text-amber-600' : 'text-gray-300 hover:text-amber-500'}`} title={isPendingReturn ? 'Cancel Return Request' : 'Mark Item for Return'}>
-                        <AlertTriangle size={16} fill={isPendingReturn ? "currentColor" : "none"}/>
+                        <AlertTriangle size={16} fill={isPendingReturn ? "currentColor" : "none"} />
                     </button>
                 ) : (
-                    <button 
-                        onClick={() => onRemoveLineItem(item.id)} 
-                        className="text-red-500 hover:text-red-700 disabled:opacity-50 disabled:cursor-not-allowed" 
-                        title="Delete Line Item" 
+                    <button
+                        onClick={() => onRemoveLineItem(item.id)}
+                        className="text-red-500 hover:text-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                        title="Delete Line Item"
                         disabled={(isOrderedOrLater && hasBeenReceived) || (isLockedByJob && !!item.jobLineItemId && isOrderedOrLater)}
                     >
                         <Trash2 size={14} />
@@ -211,7 +211,7 @@ interface PurchaseOrderFormModalProps {
     estimates: Estimate[];
     setParts: React.Dispatch<React.SetStateAction<Part[]>>;
     onViewPurchaseOrder?: (po: PurchaseOrder) => void;
-    jobId?: string; 
+    jobId?: string;
     jobs: Job[];
     vehicles: Vehicle[];
     customers: Customer[];
@@ -222,9 +222,9 @@ interface PurchaseOrderFormModalProps {
     forceRefresh: (collectionKey: string) => Promise<void>;
 }
 
-const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({ 
-    isOpen, onClose, onSave, onSavePart, purchaseOrder, suppliers, taxRates, businessEntities, allPurchaseOrders, selectedEntityId, parts, setParts, estimates, 
-    onViewPurchaseOrder, jobId, jobs, vehicles, customers, setJobs, servicePackages, setServicePackages: propSetServicePackages, generatePurchaseOrderId, forceRefresh 
+const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
+    isOpen, onClose, onSave, onSavePart, purchaseOrder, suppliers, taxRates, businessEntities, allPurchaseOrders, selectedEntityId, parts, setParts, estimates,
+    onViewPurchaseOrder, jobId, jobs, vehicles, customers, setJobs, servicePackages, setServicePackages: propSetServicePackages, generatePurchaseOrderId, forceRefresh
 }) => {
     const { setConfirmation } = useApp();
     const { handleDeletePurchaseOrder } = useWorkshopActions();
@@ -232,7 +232,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     const effectiveSetServicePackages = propSetServicePackages || dataContext.setServicePackages;
     const [priceSyncModalOpen, setPriceSyncModalOpen] = useState(false);
     const [priceSyncPreview, setPriceSyncPreview] = useState<ServicePackageSyncPreview | null>(null);
-    const [formData, setFormData] = useState<Partial<PurchaseOrder>>({ 
+    const [formData, setFormData] = useState<Partial<PurchaseOrder>>({
         lineItems: [],
         supplierId: '',
         vehicleRegistrationRef: '',
@@ -261,13 +261,13 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     const saveAndLinkPo = useCallback((poToSave: PurchaseOrder, updatedParts?: Part[], updatedEstimate?: Estimate) => {
         onSave(poToSave, updatedParts, updatedEstimate);
     }, [onSave]);
-    
+
     const partsMap = useMemo(() => new Map(parts.map(p => [p.partNumber.toLowerCase(), p])), [parts]);
     const standardTaxRate = useMemo(() => taxRates.find(t => t.code === 'T1') || taxRates[0], [taxRates]);
 
     const originalLineItemIds = useMemo(() =>
         purchaseOrder ? new Set(purchaseOrder.lineItems.map(item => item.id)) : new Set()
-    , [purchaseOrder]);
+        , [purchaseOrder]);
 
     const { associatedVehicle, associatedCustomer } = useMemo(() => {
         let vehicle: Vehicle | null | undefined = null;
@@ -283,11 +283,11 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
         } else if (purchaseOrder && vehicles && customers) {
             const job = jobs.find(j => j.id === purchaseOrder.jobId);
             if (job) {
-                 vehicle = vehicles.find(v => v.id === job.vehicleId);
-                 customer = customers.find(c => c.id === job.customerId);
+                vehicle = vehicles.find(v => v.id === job.vehicleId);
+                customer = customers.find(c => c.id === job.customerId);
             }
         }
-        
+
         return { associatedVehicle: vehicle, associatedCustomer: customer };
     }, [formData.jobId, purchaseOrder, jobs, vehicles, customers]);
 
@@ -353,7 +353,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
             }
         }
     };
-    
+
     const title = useMemo(() => {
         if (!formData?.id) return 'Create New Purchase Order';
         if (formData.type === 'Credit') return `Credit Note Request #${formData.id}`;
@@ -388,10 +388,10 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                         return !part || !part.isStockItem;
                     });
                 }
-                
+
                 return {
                     ...data,
-                    supplierId: String(rawId), 
+                    supplierId: String(rawId),
                     vehicleRegistrationRef: data.vehicleRegistrationRef || '',
                     supplierReference: data.supplierReference || '',
                     secondarySupplierReference: data.secondarySupplierReference || '',
@@ -410,7 +410,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                     entityId: selectedEntityId,
                     supplierId: '',
                     orderDate: formatDate(new Date()),
-                    status: 'Draft', 
+                    status: 'Draft',
                     lineItems: [],
                     notes: '',
                     vehicleRegistrationRef: '',
@@ -423,7 +423,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
             }
         });
     }, [purchaseOrder, isOpen, selectedEntityId, jobId]);
-    
+
     const isReceivingDisabled = useMemo(() => formData.status === 'Draft', [formData.status]);
     const isOrderedOrLater = useMemo(() => ['Ordered', 'Partially Received', 'Received'].includes(formData.status || ''), [formData.status]);
     const isOriginalStatusReceived = useMemo(() => purchaseOrder?.status === 'Received', [purchaseOrder]);
@@ -450,14 +450,14 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
             })
         }));
     }, []);
-    
+
     const addLineItem = (isLabor: boolean = false) => {
-        const newItem: PurchaseOrderLineItem = { 
-            id: crypto.randomUUID(), 
+        const newItem: PurchaseOrderLineItem = {
+            id: crypto.randomUUID(),
             partNumber: isLabor ? 'LABOUR' : '',
-            description: isLabor ? 'Subcontracted Labour' : '', 
-            quantity: 1, 
-            unitPrice: 0, 
+            description: isLabor ? 'Subcontracted Labour' : '',
+            quantity: 1,
+            unitPrice: 0,
             taxCodeId: standardTaxRate?.id || '',
             supplierId: formData.supplierId || ''
         };
@@ -467,9 +467,9 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     const addPackage = (pkg: ServicePackage) => {
         if (!pkg) return;
         const { net } = calculatePackagePrices(pkg, taxRates);
-    
+
         const newItems: PurchaseOrderLineItem[] = [];
-        
+
         // Add the main package header if it has a price (rare on PO but possible for fixed-price subcon packages)
         if (net > 0) {
             newItems.push({
@@ -482,11 +482,11 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                 supplierId: formData.supplierId || ''
             });
         }
-    
+
         if (pkg.costItems) {
             pkg.costItems.forEach(costItem => {
                 const part = (costItem.partId ? (parts || []).find(p => p.id === costItem.partId) : null) || (costItem.partNumber ? (parts || []).find(p => p.partNumber === costItem.partNumber) : null);
-                newItems.push({ 
+                newItems.push({
                     id: crypto.randomUUID(),
                     description: costItem.description || '',
                     partNumber: costItem.partNumber || '',
@@ -497,7 +497,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                 });
             });
         }
-    
+
         setFormData(prev => ({ ...prev, lineItems: [...(prev.lineItems || []), ...newItems] }));
     };
 
@@ -653,7 +653,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
         setNewPart(null);
         setTargetLineItemId(null);
     };
-    
+
     const handleFillBalance = () => {
         setFormData(prev => ({
             ...prev,
@@ -663,11 +663,11 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
 
     const calculateFinalStatus = (lineItems: PurchaseOrderLineItem[]): PurchaseOrder['status'] => {
         if (lineItems.length === 0) return formData.status as PurchaseOrder['status'] || 'Draft';
-        
-        const allReceived = lineItems.every(item => 
+
+        const allReceived = lineItems.every(item =>
             Math.abs(Number(item.receivedQuantity || 0)) >= Math.abs(Number(item.quantity || 0))
         );
-        const anyReceived = lineItems.some(item => 
+        const anyReceived = lineItems.some(item =>
             Math.abs(Number(item.receivedQuantity || 0)) > 0
         );
 
@@ -696,14 +696,14 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
 
         const entity = businessEntities.find(e => e.id === formData.entityId);
         const entityShortCode = entity?.shortCode || 'UNK';
-        
+
         const payload = {
             ...formData,
             id: formData.id || generatePurchaseOrderId(allPurchaseOrders, entityShortCode),
             status: newStatus,
             jobId: formData.jobId,
         } as PurchaseOrder;
-        
+
         let updatedPartsFromResult: Part[] | undefined = undefined;
         let updatedEstimateFromResult: Estimate | undefined = undefined;
         let finalizedPayload = payload;
@@ -748,10 +748,10 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
             showError('Supplier and Internal Reference are required.');
             return;
         }
-        
+
         if (!formData.supplierReference) {
-             showError('Please enter a Supplier Reference / Invoice No. to finalize this receipt.');
-             return;
+            showError('Please enter a Supplier Reference / Invoice No. to finalize this receipt.');
+            return;
         }
 
         const lineItems = formData.lineItems || [];
@@ -759,14 +759,14 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
 
         const entity = businessEntities.find(e => e.id === formData.entityId);
         const entityShortCode = entity?.shortCode || 'UNK';
-    
+
         const updatedPO = {
             ...formData,
             id: formData.id || generatePurchaseOrderId(allPurchaseOrders, entityShortCode),
             status: newStatus,
             jobId: formData.jobId,
         };
-        
+
         const { updatedParts, updatedEstimate } = updateRecordsFromPO(updatedPO as PurchaseOrder);
 
         const itemsToReturn = (formData.lineItems || []).filter(item => item.returnStatus === 'Pending');
@@ -794,7 +794,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
         } else {
             showSuccess('Receipt finalized successfully. Part records and job card costs have been updated.');
         }
-        
+
         saveAndLinkPo(updatedPO as PurchaseOrder, updatedParts, updatedEstimate);
         await forceRefresh('brooks_purchaseOrders');
         await forceRefresh('brooks_jobs');
@@ -877,7 +877,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                             const newEstimateLineItemId = crypto.randomUUID();
                             // Update the PO item link so it reflects back
                             newPoItem.jobLineItemId = newEstimateLineItemId;
-                            
+
                             const newEstItem: EstimateLineItem = {
                                 id: newEstimateLineItemId,
                                 description: newPoItem.description || '',
@@ -901,7 +901,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                 }
             }
         }
-        
+
         return { updatedParts, updatedEstimate, updatedPO: finalizedPO };
     }
 
@@ -919,23 +919,23 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
 
             const taxCodeId = item.taxCodeId || standardTaxRateId;
             const rate = taxRatesMap.get(taxCodeId || '') ?? standardRateValue;
-            
+
             tax += itemNet * (rate / 100);
         });
 
         const roundedNet = Math.round(net * 100) / 100;
         const roundedTax = Math.round(tax * 100) / 100;
 
-        return { 
-            totalNet: roundedNet, 
-            totalTax: roundedTax, 
+        return {
+            totalNet: roundedNet,
+            totalTax: roundedTax,
             grandTotal: roundedNet + roundedTax
         };
     }, [formData.lineItems, taxRates]);
 
     const currentSupplier = useMemo(() => suppliers.find(s => s.id === formData.supplierId), [formData.supplierId, suppliers]);
     const currentEntity = useMemo(() => businessEntities.find(e => e.id === formData.entityId), [formData.entityId, businessEntities]);
-    
+
     const handlePrint = async () => {
         if (!currentEntity || !currentSupplier) {
             showError("Please select a supplier and business entity before printing.");
@@ -950,8 +950,8 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
         const root = ReactDOM.createRoot(printMountPoint);
         root.render(
             <React.StrictMode>
-                <PurchaseOrderPrint 
-                    purchaseOrder={formData as PurchaseOrder} 
+                <PurchaseOrderPrint
+                    purchaseOrder={formData as PurchaseOrder}
                     supplier={currentSupplier}
                     entityDetails={currentEntity}
                     totals={{ net: totalNet, vat: totalTax, grandTotal: grandTotal }}
@@ -960,7 +960,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
         );
 
         await new Promise(resolve => setTimeout(resolve, 300));
-    
+
         try {
             const elementToPrint = printMountPoint.children[0] as HTMLElement;
             if (!elementToPrint) {
@@ -972,7 +972,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
             const pdf = new jsPDF('p', 'mm', 'a4', true);
             const pdfWidth = pdf.internal.pageSize.getWidth();
             const pdfHeight = pdf.internal.pageSize.getHeight();
-            
+
             const imgProps = pdf.getImageProperties(imgData);
             const imgHeight = (imgProps.height * pdfWidth) / imgProps.width;
 
@@ -1014,20 +1014,20 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     if (!isOpen) return null;
 
     return (
-         <div className="fixed inset-0 bg-gray-900 bg-opacity-75 z-[70] flex justify-center items-center p-4">
+        <div className="fixed inset-0 bg-gray-900 bg-opacity-75 z-[70] flex justify-center items-center p-4">
             <div className="bg-white rounded-xl shadow-2xl w-full max-w-7xl flex flex-col max-h-[90vh]">
                 <div className="flex justify-between items-center border-b p-4">
                     <h2 className="text-xl font-bold text-indigo-700">{title}</h2>
                     <button onClick={onClose}><X size={24} className="text-gray-500 hover:text-gray-800" /></button>
                 </div>
-                
+
                 <div className="flex-grow overflow-y-auto p-6 bg-gray-50">
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div className="md:col-span-1">
                             <label className="font-semibold text-sm block text-gray-700">Supplier*</label>
-                            <select 
+                            <select
                                 name="supplierId"
-                                value={formData.supplierId || ''} 
+                                value={formData.supplierId || ''}
                                 onChange={handleChange}
                                 className="w-full p-2 border rounded mt-1 bg-white disabled:bg-gray-100"
                                 disabled={isOrderedOrLater}
@@ -1039,7 +1039,23 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                             </select>
                         </div>
                         <div>
-                             <div className="flex items-center justify-between gap-2">
+                            <label className="font-semibold text-sm block text-gray-700">
+                                Internal Ref (Reg / Job / Item / Person)*
+                                {associatedVehicle && (
+                                    <HoverInfo
+                                        title="Vehicle Details"
+                                        data={{
+                                            registration: associatedVehicle.registration,
+                                            make: associatedVehicle.make,
+                                            model: associatedVehicle.model,
+                                            vin: associatedVehicle.vin
+                                        }}
+                                    >
+                                        <Info size={14} className="text-gray-400 cursor-help ml-1.5" />
+                                    </HoverInfo>
+                                )}
+                            </label>
+                            <div className="flex items-center justify-between gap-2">
                                 <label className="font-semibold text-sm flex items-center text-gray-700">
                                     Internal Ref (Reg/Job)*
                                     {associatedVehicle && (
@@ -1059,11 +1075,10 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                 <button
                                     type="button"
                                     onClick={() => setShowRefHelper(prev => !prev)}
-                                    className={`text-[11px] font-bold px-2 py-0.5 rounded border transition cursor-pointer ${
-                                        showRefHelper
-                                            ? 'bg-indigo-600 text-white border-indigo-600'
-                                            : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
-                                    }`}
+                                    className={`text-[11px] font-bold px-2 py-0.5 rounded border transition cursor-pointer ${showRefHelper
+                                        ? 'bg-indigo-600 text-white border-indigo-600'
+                                        : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                                        }`}
                                     title="Retrospectively link to a Car & Job, Consumable, or Named Individual"
                                 >
                                     {showRefHelper ? 'Hide Link Helper' : 'Reassign / Link Ref'}
@@ -1078,7 +1093,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                             />
                         </div>
                         <div>
-                             <label className="font-semibold text-sm block text-gray-700">
+                            <label className="font-semibold text-sm block text-gray-700">
                                 Job ID
                                 {associatedCustomer && (
                                     <HoverInfo
@@ -1116,71 +1131,71 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                             </div>
                         </div>
                         {showRefHelper && (
-                        <div className="col-span-1 md:col-span-2 bg-indigo-50/60 border border-indigo-100 rounded-lg p-2.5 space-y-2">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-[11px] font-bold text-indigo-900 uppercase tracking-wide">
-                                    Assign / Retrospective Reference Helper
-                                </span>
-                                <div className="flex bg-white rounded-md p-0.5 border border-indigo-200 text-[11px] font-bold">
-                                    <button
-                                        type="button"
-                                        onClick={() => setRefAssignMode('car_job')}
-                                        className={`px-2.5 py-1 rounded cursor-pointer ${refAssignMode === 'car_job' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-indigo-50'}`}
-                                    >
-                                        Car &amp; Job
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setRefAssignMode('consumable')}
-                                        className={`px-2.5 py-1 rounded cursor-pointer ${refAssignMode === 'consumable' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-indigo-50'}`}
-                                    >
-                                        Consumable / Stock
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setRefAssignMode('individual')}
-                                        className={`px-2.5 py-1 rounded cursor-pointer ${refAssignMode === 'individual' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-indigo-50'}`}
-                                    >
-                                        Named Individual
-                                    </button>
-                                </div>
-                            </div>
-
-                            {refAssignMode === 'car_job' && (
-                                <SearchableSelect
-                                    options={carJobOptions}
-                                    onSelect={handleSelectCarOrJob}
-                                    placeholder="Search by Car Reg, Make/Model, Customer, or Job ID..."
-                                />
-                            )}
-
-                            {refAssignMode === 'consumable' && (
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                    {['Workshop Consumables', 'Shop Stock', 'Tools & Equipment', 'Valeting', 'Misc Parts'].map(preset => (
+                            <div className="col-span-1 md:col-span-2 bg-indigo-50/60 border border-indigo-100 rounded-lg p-2.5 space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-[11px] font-bold text-indigo-900 uppercase tracking-wide">
+                                        Assign / Retrospective Reference Helper
+                                    </span>
+                                    <div className="flex bg-white rounded-md p-0.5 border border-indigo-200 text-[11px] font-bold">
                                         <button
-                                            key={preset}
                                             type="button"
-                                            onClick={() => setFormData(prev => ({ ...prev, vehicleRegistrationRef: preset, jobId: '' }))}
-                                            className="px-2.5 py-1 bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-md text-xs font-semibold cursor-pointer"
+                                            onClick={() => setRefAssignMode('car_job')}
+                                            className={`px-2.5 py-1 rounded cursor-pointer ${refAssignMode === 'car_job' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-indigo-50'}`}
                                         >
-                                            {preset}
+                                            Car &amp; Job
                                         </button>
-                                    ))}
+                                        <button
+                                            type="button"
+                                            onClick={() => setRefAssignMode('consumable')}
+                                            className={`px-2.5 py-1 rounded cursor-pointer ${refAssignMode === 'consumable' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-indigo-50'}`}
+                                        >
+                                            Consumable / Stock
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setRefAssignMode('individual')}
+                                            className={`px-2.5 py-1 rounded cursor-pointer ${refAssignMode === 'individual' ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:bg-indigo-50'}`}
+                                        >
+                                            Named Individual
+                                        </button>
+                                    </div>
                                 </div>
-                            )}
 
-                            {refAssignMode === 'individual' && (
-                                <SearchableSelect
-                                    options={individualOptions}
-                                    onSelect={(name) => {
-                                        if (name) {
-                                            setFormData(prev => ({ ...prev, vehicleRegistrationRef: name, jobId: '' }));
-                                        }
-                                    }}
-                                    placeholder="Select customer / individual name (or type directly in Internal Ref)..."
-                                />
-                            )}
-                        </div>
+                                {refAssignMode === 'car_job' && (
+                                    <SearchableSelect
+                                        options={carJobOptions}
+                                        onSelect={handleSelectCarOrJob}
+                                        placeholder="Search by Car Reg, Make/Model, Customer, or Job ID..."
+                                    />
+                                )}
+
+                                {refAssignMode === 'consumable' && (
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {['Workshop Consumables', 'Shop Stock', 'Tools & Equipment', 'Valeting', 'Misc Parts'].map(preset => (
+                                            <button
+                                                key={preset}
+                                                type="button"
+                                                onClick={() => setFormData(prev => ({ ...prev, vehicleRegistrationRef: preset, jobId: '' }))}
+                                                className="px-2.5 py-1 bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-md text-xs font-semibold cursor-pointer"
+                                            >
+                                                {preset}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+
+                                {refAssignMode === 'individual' && (
+                                    <SearchableSelect
+                                        options={individualOptions}
+                                        onSelect={(name) => {
+                                            if (name) {
+                                                setFormData(prev => ({ ...prev, vehicleRegistrationRef: name, jobId: '' }));
+                                            }
+                                        }}
+                                        placeholder="Select customer / individual name (or type directly in Internal Ref)..."
+                                    />
+                                )}
+                            </div>
                         )}
                         <div>
                             <label className="font-semibold text-sm text-gray-700">Status</label>
@@ -1211,260 +1226,266 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                             <h3 className="font-bold text-gray-800">Line Items</h3>
                             {isOrderedOrLater && !isReceivingDisabled && (
                                 <button onClick={handleFillBalance} className="text-xs text-blue-600 flex items-center gap-1 hover:text-blue-800 font-bold mb-1">
-                                    <ArrowDownCircle size={14}/> Auto-fill "Rec'd" for all items
+                                    <ArrowDownCircle size={14} /> Auto-fill "Rec'd" for all items
                                 </button>
                             )}
                         </div>
-                        
-                        <div className="grid grid-cols-12 gap-2 px-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider items-center">
-                            <div className="col-span-3">Description</div>
-                            <div className="col-span-2">Part Number</div>
-                            <div className="col-span-1 text-right">Qty</div>
-                            <div className="col-span-1 text-right">Rec'd</div>
-                            <div className="col-span-1 text-center">Supp.</div>
-                            <div className="col-span-2 text-right">Unit Cost</div>
-                            <div className="col-span-1 text-right">Total</div>
-                            <div className="col-span-1 text-center">Actions</div>
+
+                        <div className="grid grid-cols-12 gap-2 px-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                            <div className="grid grid-cols-12 gap-2 px-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider items-center">
+                                <div className="col-span-3">Description</div>
+                                <div className="col-span-2 text-right lg:text-left">Part Number</div>
+                                <div className="col-span-2">Part Number</div>
+                                <div className="col-span-1 text-right">Qty</div>
+                                <div className="col-span-1 text-right">Rec'd</div>
+                                <div className="col-span-2 text-center">Supplier</div>
+                                <div className="col-span-2 text-right">Unit cost</div>
+                                <div className="col-span-1 text-right pr-2">Total</div>
+                                <div className="col-span-1 text-center">Supp.</div>
+                                <div className="col-span-2 text-right">Unit Cost</div>
+                                <div className="col-span-1 text-right">Total</div>
+                                <div className="col-span-1 text-center">Actions</div>
+                            </div>
+
+                            {(formData.lineItems || []).map(item => (
+                                <PurchaseOrderLineItemRow
+                                    key={item.id}
+                                    item={item}
+                                    parts={parts}
+                                    suppliers={suppliers}
+                                    onLineItemChange={handleLineItemChange}
+                                    onRemoveLineItem={removeLineItem}
+                                    isReceivingDisabled={isReceivingDisabled}
+                                    isOrderedOrLater={isOrderedOrLater}
+                                    isCredit={formData.type === 'Credit'}
+                                    isNewItem={!originalLineItemIds.has(item.id)}
+                                    isLockedByJob={isLockedByJob}
+                                    onAddNewPart={handleAddNewPartClick}
+                                    onTransferLineItem={!isOriginalStatusReceived ? openTransferModal : undefined}
+                                />
+                            ))}
+                            {['Draft', 'Ordered', 'Partially Received'].includes(formData.status || '') && formData.type !== 'Credit' && (
+                                <div className="flex justify-between items-center pt-2">
+                                    <div className="flex gap-4">
+                                        <button onClick={() => addLineItem(true)} className="text-indigo-600 font-semibold flex items-center gap-1.5 hover:text-indigo-800 text-sm">
+                                            <PlusCircle size={16} /> Add Labor
+                                        </button>
+                                        <button onClick={() => addLineItem(false)} className="text-indigo-600 font-semibold flex items-center gap-1.5 hover:text-indigo-800 text-sm">
+                                            <PlusCircle size={16} /> Add Part
+                                        </button>
+                                    </div>
+                                    <div className="w-80">
+                                        <SearchableSelect
+                                            options={servicePackages.map(pkg => ({ label: pkg.name, value: pkg.id, description: pkg.description || 'Service Package' }))}
+                                            onSelect={(val) => {
+                                                const pkg = servicePackages.find(p => p.id === val);
+                                                if (pkg) addPackage(pkg);
+                                            }}
+                                            placeholder="Search & Add Service Package..."
+                                        />
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
-                        {(formData.lineItems || []).map(item => (
-                            <PurchaseOrderLineItemRow 
-                                key={item.id} 
-                                item={item} 
-                                parts={parts}
-                                suppliers={suppliers}
-                                onLineItemChange={handleLineItemChange} 
-                                onRemoveLineItem={removeLineItem} 
-                                isReceivingDisabled={isReceivingDisabled}
-                                isOrderedOrLater={isOrderedOrLater}
-                                isCredit={formData.type === 'Credit'}
-                                isNewItem={!originalLineItemIds.has(item.id)}
-                                isLockedByJob={isLockedByJob}
-                                onAddNewPart={handleAddNewPartClick}
-                                onTransferLineItem={!isOriginalStatusReceived ? openTransferModal : undefined}
-                            />
-                        ))}
-                        {['Draft', 'Ordered', 'Partially Received'].includes(formData.status || '') && formData.type !== 'Credit' && (
-                            <div className="flex justify-between items-center pt-2">
-                                <div className="flex gap-4">
-                                    <button onClick={() => addLineItem(true)} className="text-indigo-600 font-semibold flex items-center gap-1.5 hover:text-indigo-800 text-sm">
-                                        <PlusCircle size={16}/> Add Labor
-                                    </button>
-                                    <button onClick={() => addLineItem(false)} className="text-indigo-600 font-semibold flex items-center gap-1.5 hover:text-indigo-800 text-sm">
-                                        <PlusCircle size={16}/> Add Part
-                                    </button>
+                        <div className="mt-6 pt-4 border-t flex justify-between items-start">
+                            <div className="w-1/2">
+                                <label className="font-semibold text-sm text-gray-700 block mb-1">Internal Notes</label>
+                                <textarea name="notes" value={formData.notes || ''} onChange={handleChange} rows={3} className="w-full p-2 border rounded text-sm bg-white" placeholder="Add any internal notes here..." />
+                            </div>
+                            <div className="w-64 space-y-1">
+                                <div className="flex justify-between text-sm text-gray-600">
+                                    <span>Net Total</span>
+                                    <span>{formatCurrency(totalNet)}</span>
                                 </div>
-                                <div className="w-80">
-                                    <SearchableSelect 
-                                        options={servicePackages.map(pkg => ({ label: pkg.name, value: pkg.id, description: pkg.description || 'Service Package' }))}
-                                        onSelect={(val) => {
-                                            const pkg = servicePackages.find(p => p.id === val);
-                                            if (pkg) addPackage(pkg);
-                                        }}
-                                        placeholder="Search & Add Service Package..."
+                                <div className="flex justify-between text-xs text-gray-500 italic">
+                                    <span>Total VAT</span>
+                                    <span>{formatCurrency(totalTax)}</span>
+                                </div>
+                                <div className="flex justify-between font-bold text-xl mt-2 pt-2 border-t text-indigo-900">
+                                    <span>Grand Total</span>
+                                    <span>{formatCurrency(grandTotal)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <footer className="p-4 border-t flex justify-between bg-gray-50">
+                        <div className="flex gap-2">
+                            {formData.id && (
+                                <button
+                                    onClick={handleDelete}
+                                    className="px-4 py-2 bg-red-600 text-white rounded-lg flex items-center gap-2 hover:bg-red-700 font-bold shadow-sm disabled:bg-red-300"
+                                    disabled={isOriginalStatusReceived || (isOrderedOrLater && formData.status !== 'Cancelled')}
+                                >
+                                    <Trash2 size={16} /> Delete
+                                </button>
+                            )}
+                        </div>
+                        <div className="flex gap-2">
+                            {formData.type !== 'Credit' && (
+                                <div className="flex items-center gap-2">
+                                    <button onClick={handlePrint} disabled={isPrinting} className="px-3 py-2 bg-gray-600 text-white rounded-lg flex items-center gap-2 hover:bg-gray-700 font-semibold shadow-sm disabled:bg-gray-400">
+                                        <Printer size={16} /> {isPrinting ? 'Printing...' : 'Print'}
+                                    </button>
+                                    <button onClick={() => setIsEmailModalOpen(true)} className="px-3 py-2 bg-purple-600 text-white rounded-lg flex items-center gap-2 hover:bg-purple-700 font-semibold shadow-sm">
+                                        <Mail size={16} /> Email Supplier
+                                    </button>
+                                    {formData.status === 'Draft' && (
+                                        <button onClick={handleOrderByPhone} className="px-3 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2 hover:bg-blue-700 font-semibold shadow-sm">
+                                            <Phone size={16} /> Order by Phone
+                                        </button>
+                                    )}
+                                </div>
+                            )}
+                            <button
+                                type="button"
+                                onClick={handleOpenManualPackagePriceSync}
+                                className="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg flex items-center gap-1.5 font-bold shadow-sm text-xs"
+                                title="Update matching service packages with latest PO buy prices & part numbers"
+                            >
+                                <RefreshCw size={14} /> Update Package Prices
+                            </button>
+                            {!isReceivingDisabled && formData.type !== 'Credit' && (
+                                <button onClick={handleFinalizeReceipt} className="px-4 py-2 bg-green-600 text-white rounded-lg flex items-center gap-2 hover:bg-green-700 font-bold shadow-sm">
+                                    <CheckSquare size={16} /> Save & Finalize Receipt
+                                </button>
+                            )}
+                            <button onClick={onClose} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg font-bold hover:bg-gray-50">Cancel</button>
+                            <button
+                                onClick={handleSave}
+                                className="px-4 py-2 bg-indigo-600 text-white rounded-lg flex items-center gap-2 hover:bg-indigo-700 font-bold shadow-sm disabled:bg-indigo-300 disabled:cursor-not-allowed"
+                                disabled={isOriginalStatusReceived}
+                            >
+                                <Save size={16} /> Save Changes
+                            </button>
+                        </div>
+                    </footer>
+                </div>
+
+                {priceSyncModalOpen && priceSyncPreview && (
+                    <UpdateServicePackagePricingModal
+                        isOpen={priceSyncModalOpen}
+                        onClose={() => {
+                            setPriceSyncModalOpen(false);
+                            if (isOriginalStatusReceived || formData.status === 'Received') {
+                                onClose();
+                            }
+                        }}
+                        purchaseOrder={formData as PurchaseOrder}
+                        matches={priceSyncPreview.matches}
+                        allServicePackages={servicePackages}
+                        setServicePackages={effectiveSetServicePackages}
+                        onSuccess={() => {
+                            setPriceSyncModalOpen(false);
+                            onClose();
+                        }}
+                    />
+                )}
+
+                {isAddingPart && (
+                    <PartFormModal
+                        isOpen={isAddingPart}
+                        onClose={() => setIsAddingPart(false)}
+                        onSave={handleSaveNewPart}
+                        part={newPart}
+                        suppliers={suppliers}
+                        taxRates={taxRates}
+                    />
+                )}
+
+                {isEmailModalOpen && (
+                    <EmailPurchaseOrderModal
+                        isOpen={isEmailModalOpen}
+                        onClose={() => setIsEmailModalOpen(false)}
+                        purchaseOrder={formData as PurchaseOrder}
+                        businessEntity={currentEntity}
+                        supplier={currentSupplier}
+                        onSuccess={(updatedPO) => {
+                            setFormData(updatedPO);
+                            setIsEmailModalOpen(false);
+                        }}
+                    />
+                )}
+
+                {transferItem && (
+                    <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-xs z-[90] flex items-center justify-center p-4">
+                        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 overflow-hidden">
+                            <div className="bg-indigo-700 text-white px-5 py-3.5 flex items-center justify-between">
+                                <h3 className="font-bold text-sm flex items-center gap-2">
+                                    <ArrowRightLeft size={16} />
+                                    Transfer / Reorder from Another Supplier
+                                </h3>
+                                <button type="button" onClick={() => setTransferItem(null)} className="p-1 hover:bg-white/20 rounded-full cursor-pointer">
+                                    <X size={18} />
+                                </button>
+                            </div>
+                            <div className="p-5 space-y-4 text-sm">
+                                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+                                    <div className="font-bold text-gray-900">{transferItem.description}</div>
+                                    <div className="text-xs text-gray-500 flex justify-between">
+                                        <span>Part No: {transferItem.partNumber || '—'}</span>
+                                        <span>Qty: {transferItem.quantity}</span>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                                        New Supplier *
+                                    </label>
+                                    <select
+                                        value={transferSupplierId}
+                                        onChange={e => setTransferSupplierId(e.target.value)}
+                                        className="w-full p-2 border border-gray-300 rounded-lg bg-white text-sm"
+                                    >
+                                        <option value="">-- Select Target Supplier --</option>
+                                        {suppliers.map(s => (
+                                            <option key={s.id} value={String(s.id)}>
+                                                {s.name}{String(s.id) === String(formData.supplierId) ? ' (Current)' : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                                        Unit Cost (£)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        value={transferUnitPrice}
+                                        onChange={e => setTransferUnitPrice(e.target.value)}
+                                        className="w-full p-2 border border-gray-300 rounded-lg text-sm"
                                     />
                                 </div>
-                            </div>
-                        )}
-                    </div>
 
-                    <div className="mt-6 pt-4 border-t flex justify-between items-start">
-                        <div className="w-1/2">
-                            <label className="font-semibold text-sm text-gray-700 block mb-1">Internal Notes</label>
-                            <textarea name="notes" value={formData.notes || ''} onChange={handleChange} rows={3} className="w-full p-2 border rounded text-sm bg-white" placeholder="Add any internal notes here..." />
-                        </div>
-                        <div className="w-64 space-y-1">
-                            <div className="flex justify-between text-sm text-gray-600">
-                                <span>Net Total</span>
-                                <span>{formatCurrency(totalNet)}</span>
-                            </div>
-                            <div className="flex justify-between text-xs text-gray-500 italic">
-                                <span>Total VAT</span>
-                                <span>{formatCurrency(totalTax)}</span>
-                            </div>
-                            <div className="flex justify-between font-bold text-xl mt-2 pt-2 border-t text-indigo-900">
-                                <span>Grand Total</span>
-                                <span>{formatCurrency(grandTotal)}</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                                <p className="text-xs text-gray-500 bg-indigo-50 border border-indigo-100 rounded-lg p-2.5">
+                                    This will remove the item from the current PO (cancelling it if it is the only item) and add it to an open Draft PO for the selected supplier{formData.jobId ? ` linked to Job #${formData.jobId}` : ''}.
+                                </p>
 
-                <footer className="p-4 border-t flex justify-between bg-gray-50">
-                     <div className="flex gap-2">
-                        {formData.id && (
-                            <button 
-                                onClick={handleDelete} 
-                                className="px-4 py-2 bg-red-600 text-white rounded-lg flex items-center gap-2 hover:bg-red-700 font-bold shadow-sm disabled:bg-red-300"
-                                disabled={isOriginalStatusReceived || (isOrderedOrLater && formData.status !== 'Cancelled')}
-                            >
-                                <Trash2 size={16}/> Delete
-                            </button>
-                        )}
-                    </div>
-                    <div className="flex gap-2">
-                         {formData.type !== 'Credit' && (
-                            <div className="flex items-center gap-2">
-                                <button onClick={handlePrint} disabled={isPrinting} className="px-3 py-2 bg-gray-600 text-white rounded-lg flex items-center gap-2 hover:bg-gray-700 font-semibold shadow-sm disabled:bg-gray-400">
-                                    <Printer size={16}/> {isPrinting ? 'Printing...' : 'Print'}
-                                </button>
-                                <button onClick={() => setIsEmailModalOpen(true)} className="px-3 py-2 bg-purple-600 text-white rounded-lg flex items-center gap-2 hover:bg-purple-700 font-semibold shadow-sm">
-                                    <Mail size={16}/> Email Supplier
-                                </button>
-                                {formData.status === 'Draft' && (
-                                    <button onClick={handleOrderByPhone} className="px-3 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2 hover:bg-blue-700 font-semibold shadow-sm">
-                                        <Phone size={16}/> Order by Phone
+                                <div className="flex justify-end gap-2 pt-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setTransferItem(null)}
+                                        className="px-4 py-2 text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg cursor-pointer"
+                                    >
+                                        Cancel
                                     </button>
-                                )}
-                            </div>
-                        )}
-                        <button 
-                            type="button" 
-                            onClick={handleOpenManualPackagePriceSync} 
-                            className="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg flex items-center gap-1.5 font-bold shadow-sm text-xs"
-                            title="Update matching service packages with latest PO buy prices & part numbers"
-                        >
-                            <RefreshCw size={14} /> Update Package Prices
-                        </button>
-                        {!isReceivingDisabled && formData.type !== 'Credit' && (
-                            <button onClick={handleFinalizeReceipt} className="px-4 py-2 bg-green-600 text-white rounded-lg flex items-center gap-2 hover:bg-green-700 font-bold shadow-sm">
-                                <CheckSquare size={16}/> Save & Finalize Receipt
-                            </button>
-                        )}
-                        <button onClick={onClose} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg font-bold hover:bg-gray-50">Cancel</button>
-                        <button 
-                            onClick={handleSave} 
-                            className="px-4 py-2 bg-indigo-600 text-white rounded-lg flex items-center gap-2 hover:bg-indigo-700 font-bold shadow-sm disabled:bg-indigo-300 disabled:cursor-not-allowed"
-                            disabled={isOriginalStatusReceived}
-                        >
-                            <Save size={16}/> Save Changes
-                        </button>
-                    </div>
-                </footer>
-            </div>
-
-            {priceSyncModalOpen && priceSyncPreview && (
-                <UpdateServicePackagePricingModal
-                    isOpen={priceSyncModalOpen}
-                    onClose={() => {
-                        setPriceSyncModalOpen(false);
-                        if (isOriginalStatusReceived || formData.status === 'Received') {
-                            onClose();
-                        }
-                    }}
-                    purchaseOrder={formData as PurchaseOrder}
-                    matches={priceSyncPreview.matches}
-                    allServicePackages={servicePackages}
-                    setServicePackages={effectiveSetServicePackages}
-                    onSuccess={() => {
-                        setPriceSyncModalOpen(false);
-                        onClose();
-                    }}
-                />
-            )}
-
-            {isAddingPart && (
-                <PartFormModal
-                    isOpen={isAddingPart}
-                    onClose={() => setIsAddingPart(false)}
-                    onSave={handleSaveNewPart}
-                    part={newPart}
-                    suppliers={suppliers}
-                    taxRates={taxRates}
-                />
-            )}
-
-            {isEmailModalOpen && (
-                 <EmailPurchaseOrderModal
-                    isOpen={isEmailModalOpen}
-                    onClose={() => setIsEmailModalOpen(false)}
-                    purchaseOrder={formData as PurchaseOrder}
-                    businessEntity={currentEntity}
-                    supplier={currentSupplier}
-                    onSuccess={(updatedPO) => {
-                        setFormData(updatedPO);
-                        setIsEmailModalOpen(false);
-                    }}
-                 />
-            )}
-
-            {transferItem && (
-                <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-xs z-[90] flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 overflow-hidden">
-                        <div className="bg-indigo-700 text-white px-5 py-3.5 flex items-center justify-between">
-                            <h3 className="font-bold text-sm flex items-center gap-2">
-                                <ArrowRightLeft size={16} />
-                                Transfer / Reorder from Another Supplier
-                            </h3>
-                            <button type="button" onClick={() => setTransferItem(null)} className="p-1 hover:bg-white/20 rounded-full cursor-pointer">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="p-5 space-y-4 text-sm">
-                            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-                                <div className="font-bold text-gray-900">{transferItem.description}</div>
-                                <div className="text-xs text-gray-500 flex justify-between">
-                                    <span>Part No: {transferItem.partNumber || '—'}</span>
-                                    <span>Qty: {transferItem.quantity}</span>
+                                    <button
+                                        type="button"
+                                        disabled={!transferSupplierId || isTransferring}
+                                        onClick={handleConfirmTransfer}
+                                        className="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 rounded-lg shadow-sm cursor-pointer"
+                                    >
+                                        {isTransferring ? 'Transferring...' : 'Transfer Item'}
+                                    </button>
                                 </div>
                             </div>
-
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                                    New Supplier *
-                                </label>
-                                <select
-                                    value={transferSupplierId}
-                                    onChange={e => setTransferSupplierId(e.target.value)}
-                                    className="w-full p-2 border border-gray-300 rounded-lg bg-white text-sm"
-                                >
-                                    <option value="">-- Select Target Supplier --</option>
-                                    {suppliers.map(s => (
-                                        <option key={s.id} value={String(s.id)}>
-                                            {s.name}{String(s.id) === String(formData.supplierId) ? ' (Current)' : ''}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                                    Unit Cost (£)
-                                </label>
-                                <input
-                                    type="number"
-                                    step="0.01"
-                                    value={transferUnitPrice}
-                                    onChange={e => setTransferUnitPrice(e.target.value)}
-                                    className="w-full p-2 border border-gray-300 rounded-lg text-sm"
-                                />
-                            </div>
-
-                            <p className="text-xs text-gray-500 bg-indigo-50 border border-indigo-100 rounded-lg p-2.5">
-                                This will remove the item from the current PO (cancelling it if it is the only item) and add it to an open Draft PO for the selected supplier{formData.jobId ? ` linked to Job #${formData.jobId}` : ''}.
-                            </p>
-
-                            <div className="flex justify-end gap-2 pt-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setTransferItem(null)}
-                                    className="px-4 py-2 text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg cursor-pointer"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={!transferSupplierId || isTransferring}
-                                    onClick={handleConfirmTransfer}
-                                    className="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 rounded-lg shadow-sm cursor-pointer"
-                                >
-                                    {isTransferring ? 'Transferring...' : 'Transfer Item'}
-                                </button>
-                            </div>
                         </div>
                     </div>
-                </div>
-            )}
+                )}
+            </div>
         </div>
     );
 };

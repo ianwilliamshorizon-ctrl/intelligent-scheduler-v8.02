@@ -52,7 +52,7 @@ export const assignNominalCode = (
             : 'Part';
     const itemType: NominalCodeItemType = isMotDesc ? 'MOT' : ('name' in item ? 'Purchase' : getLineItemType(item as EstimateLineItem | PurchaseOrderLineItem));
 
-    const candidateTypes: NominalCodeItemType[] = itemType === 'MOT' && fallbackItemType !== 'MOT'
+    const candidateTypes: NominalCodeItemType[] = itemType === 'MOT'
         ? ['MOT', fallbackItemType]
         : [itemType];
 
