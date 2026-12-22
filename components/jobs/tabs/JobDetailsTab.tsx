@@ -406,6 +406,123 @@ const JobDetailsTab: React.FC<JobDetailsTabProps> = ({
                 </TabSection>
             )}
 
+            <TabSection title="Purchase Orders" icon={Briefcase}>
+                <div className="space-y-3">
+                    {jobPOs.length > 0 ? (
+                        <div className="space-y-1">
+                            {jobPOs.map(po => (
+                                <div key={po.id} onClick={() => onOpenPurchaseOrder(po)} className="flex items-center justify-between p-2 rounded-lg bg-gray-50 border border-gray-200 hover:border-indigo-400 cursor-pointer group transition-all">
+                                    <div className="flex flex-col">
+                                        <span className="font-mono font-bold text-indigo-700 text-xs flex items-center gap-1 group-hover:text-indigo-800">
+                                            #{po.id}
+                                            <Wrench size={10} className="hidden group-hover:block" />
+                                        </span>
+                                        <span className="text-[10px] text-gray-500 font-medium">
+                                            Supplier {po.supplierId || 'N/A'}
+                                            {po.expectedDeliveryDate && (
+                                                <span className="ml-1 text-indigo-600 font-semibold">• Due: {po.expectedDeliveryDate}</span>
+                                            )}
+                                        </span>
+                                    </div>
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                        po.status === 'Received' ? 'bg-green-100 text-green-700' :
+                                        po.status === 'Ordered' ? 'bg-blue-100 text-blue-700' :
+                                        po.status === 'Draft' ? 'bg-gray-100 text-gray-700' :
+                                        'bg-yellow-100 text-yellow-700'
+                                    }`}>
+                                        {po.status}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="text-center py-4 text-gray-400 italic text-xs border-2 border-dashed border-gray-100 rounded-lg">
+                            No orders raised yet
+                        </div>
+                    )}
+
+                    <div className="pt-2 border-t border-gray-100 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                            <label htmlFor="expectedDeliveryDate" className="text-[10px] font-bold text-gray-600 uppercase tracking-wider flex items-center gap-1.5">
+                                <Truck size={12} className="text-indigo-600" />
+                                Expected Purchases Delivery
+                            </label>
+                            {editableJob.expectedDeliveryDate && (
+                                <button
+                                    type="button"
+                                    onClick={() => onChange({ target: { name: 'expectedDeliveryDate', value: '' } } as any)}
+                                    className="text-[10px] text-gray-400 hover:text-red-600 underline font-medium"
+                                    disabled={isReadOnly}
+                                >
+                                    Clear
+                                </button>
+                            )}
+                        </div>
+                        <input 
+                            type="date" 
+                            id="expectedDeliveryDate"
+                            name="expectedDeliveryDate"
+                            value={editableJob.expectedDeliveryDate || ''} 
+                            onChange={onChange} 
+                            className="w-full p-2 border border-gray-200 rounded-lg bg-white text-sm font-semibold text-gray-800 focus:ring-2 focus:ring-indigo-500 transition-all shadow-2xs" 
+                            disabled={isReadOnly}
+                        />
+                        <p className="text-[10px] text-gray-400 italic">
+                            Used by FCS planning and auto-scheduling so the job starts on or after parts arrive.
+                        </p>
+                    </div>
+                </div>
+            </TabSection>
+
+            <TabSection title="Job Status" icon={Briefcase}>
+                <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                        <label htmlFor="status" className="font-semibold text-xs text-gray-500 uppercase">Current Stage</label>
+                        <select id="status" name="status" value={editableJob.status} onChange={onChange} className="p-1.5 border rounded-lg bg-white text-sm w-full font-bold text-gray-800 focus:ring-2 focus:ring-indigo-500 transition-all" disabled={isReadOnly}>
+                            <option value="Booked In">Booked In</option>
+                            <option value="Allocated">Allocated</option>
+                            <option value="Unallocated">Unallocated</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Awaiting Parts">Awaiting Parts</option>
+                            <option value="Awaiting Customer">Awaiting Customer</option>
+                            <option value="Awaiting Collection">Awaiting Collection</option>
+                            <option value="Ready for Invoicing">Ready for Invoicing</option>
+                            <option value="Invoiced">Invoiced</option>
+                            <option value="Complete">Complete</option>
+                            <option value="Archived">Archived</option>
+                        </select>
+                    </div>
+                </div>
+            </TabSection>
+
+            {linkedMotJob && (
+                <TabSection title="Linked MOT Booking" icon={Wrench}>
+                    <div className="space-y-3">
+                        <div>
+                            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">MOT Job Reference</label>
+                            <div className="flex items-center justify-between p-2 bg-indigo-50 border border-indigo-100 rounded-lg">
+                                <span className="font-mono font-bold text-indigo-700">#{linkedMotJob.id}</span>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${linkedMotJob.status === 'Complete' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>
+                                    {linkedMotJob.status}
+                                </span>
+                            </div>
+                        </div>
+                        <div>
+                            <label htmlFor="mot-date" className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">MOT Test Date</label>
+                            <input 
+                                type="date" 
+                                id="mot-date"
+                                value={linkedMotJob.scheduledDate || ''} 
+                                onChange={(e) => onUpdateLinkedJob(linkedMotJob.id, { scheduledDate: e.target.value })}
+                                className="w-full p-2 border rounded-lg bg-white text-sm font-semibold focus:ring-2 focus:ring-indigo-500 transition-all shadow-sm"
+                                disabled={isReadOnly || linkedMotJob.status === 'Complete'}
+                            />
+                            <p className="text-[10px] text-gray-500 mt-1 italic">Note: Updates to this date will automatically shift the linked MOT slot.</p>
+                        </div>
+                    </div>
+                </TabSection>
+            )}
+
             <TabSection title="Financial Deposit" icon={DollarSign}>
                 <div className="space-y-3">
                     <div className="flex items-center justify-between mb-1">
@@ -478,102 +595,6 @@ const JobDetailsTab: React.FC<JobDetailsTabProps> = ({
                 </div>
             </TabSection>
 
-            <TabSection title="Purchase Orders" icon={Briefcase}>
-                <div className="space-y-3">
-                    {jobPOs.length > 0 ? (
-                        <div className="space-y-1">
-                            {jobPOs.map(po => (
-                                <div key={po.id} onClick={() => onOpenPurchaseOrder(po)} className="flex items-center justify-between p-2 rounded-lg bg-gray-50 border border-gray-200 hover:border-indigo-400 cursor-pointer group transition-all">
-                                    <div className="flex flex-col">
-                                        <span className="font-mono font-bold text-indigo-700 text-xs flex items-center gap-1 group-hover:text-indigo-800">
-                                            #{po.id}
-                                            <Wrench size={10} className="hidden group-hover:block" />
-                                        </span>
-                                        <span className="text-[10px] text-gray-500 font-medium">
-                                            Supplier {po.supplierId || 'N/A'}
-                                            {po.expectedDeliveryDate && (
-                                                <span className="ml-1 text-indigo-600 font-semibold">• Due: {po.expectedDeliveryDate}</span>
-                                            )}
-                                        </span>
-                                    </div>
-                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                        po.status === 'Received' ? 'bg-green-100 text-green-700' :
-                                        po.status === 'Ordered' ? 'bg-blue-100 text-blue-700' :
-                                        po.status === 'Draft' ? 'bg-gray-100 text-gray-700' :
-                                        'bg-yellow-100 text-yellow-700'
-                                    }`}>
-                                        {po.status}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="text-center py-4 text-gray-400 italic text-xs border-2 border-dashed border-gray-100 rounded-lg">
-                            No orders raised yet
-                        </div>
-                    )}
-
-                    <div className="pt-2 border-t border-gray-100 space-y-1.5">
-                        <div className="flex items-center justify-between">
-                            <label htmlFor="expectedDeliveryDate" className="text-[10px] font-bold text-gray-600 uppercase tracking-wider flex items-center gap-1.5">
-                                <Truck size={12} className="text-indigo-600" />
-                                Expected Purchases Delivery
-                            </label>
-                            {editableJob.expectedDeliveryDate && (
-                                <button
-                                    type="button"
-                                    onClick={() => onChange({ target: { name: 'expectedDeliveryDate', value: '' } } as any)}
-                                    className="text-[10px] text-gray-400 hover:text-red-600 underline font-medium"
-                                    disabled={isReadOnly}
-                                >
-                                    Clear
-                                </button>
-                            )}
-                        </div>
-                        <input 
-                            type="date" 
-                            id="expectedDeliveryDate"
-                            name="expectedDeliveryDate"
-                            value={editableJob.expectedDeliveryDate || ''} 
-                            onChange={onChange} 
-                            className="w-full p-2 border border-gray-200 rounded-lg bg-white text-sm font-semibold text-gray-800 focus:ring-2 focus:ring-indigo-500 transition-all shadow-2xs" 
-                            disabled={isReadOnly}
-                        />
-                        <p className="text-[10px] text-gray-400 italic">
-                            Used by FCS planning and auto-scheduling so the job starts on or after parts arrive.
-                        </p>
-                    </div>
-                </div>
-            </TabSection>
-
-            {linkedMotJob && (
-                <TabSection title="Linked MOT Booking" icon={Wrench}>
-                    <div className="space-y-3">
-                        <div>
-                            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">MOT Job Reference</label>
-                            <div className="flex items-center justify-between p-2 bg-indigo-50 border border-indigo-100 rounded-lg">
-                                <span className="font-mono font-bold text-indigo-700">#{linkedMotJob.id}</span>
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${linkedMotJob.status === 'Complete' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>
-                                    {linkedMotJob.status}
-                                </span>
-                            </div>
-                        </div>
-                        <div>
-                            <label htmlFor="mot-date" className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">MOT Test Date</label>
-                            <input 
-                                type="date" 
-                                id="mot-date"
-                                value={linkedMotJob.scheduledDate || ''} 
-                                onChange={(e) => onUpdateLinkedJob(linkedMotJob.id, { scheduledDate: e.target.value })}
-                                className="w-full p-2 border rounded-lg bg-white text-sm font-semibold focus:ring-2 focus:ring-indigo-500 transition-all shadow-sm"
-                                disabled={isReadOnly || linkedMotJob.status === 'Complete'}
-                            />
-                            <p className="text-[10px] text-gray-500 mt-1 italic">Note: Updates to this date will automatically shift the linked MOT slot.</p>
-                        </div>
-                    </div>
-                </TabSection>
-            )}
-
             <TabSection title="Sales & Warranty" icon={DollarSign}>
                 <div className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -607,27 +628,6 @@ const JobDetailsTab: React.FC<JobDetailsTabProps> = ({
                                 <CheckCircle size={10}/> Linked to Stock Profitability
                             </p>
                         )}
-                    </div>
-                </div>
-            </TabSection>
-
-            <TabSection title="Job Status" icon={Briefcase}>
-                <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                        <label htmlFor="status" className="font-semibold text-xs text-gray-500 uppercase">Current Stage</label>
-                        <select id="status" name="status" value={editableJob.status} onChange={onChange} className="p-1.5 border rounded-lg bg-white text-sm w-full font-bold text-gray-800 focus:ring-2 focus:ring-indigo-500 transition-all" disabled={isReadOnly}>
-                            <option value="Booked In">Booked In</option>
-                            <option value="Allocated">Allocated</option>
-                            <option value="Unallocated">Unallocated</option>
-                            <option value="In Progress">In Progress</option>
-                            <option value="Awaiting Parts">Awaiting Parts</option>
-                            <option value="Awaiting Customer">Awaiting Customer</option>
-                            <option value="Awaiting Collection">Awaiting Collection</option>
-                            <option value="Ready for Invoicing">Ready for Invoicing</option>
-                            <option value="Invoiced">Invoiced</option>
-                            <option value="Complete">Complete</option>
-                            <option value="Archived">Archived</option>
-                        </select>
                     </div>
                 </div>
             </TabSection>
