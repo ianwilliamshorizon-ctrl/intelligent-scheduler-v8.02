@@ -252,6 +252,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
     const [isPrinting, setIsPrinting] = useState(false);
     const [refAssignMode, setRefAssignMode] = useState<'car_job' | 'consumable' | 'individual'>('car_job');
+    const [showRefHelper, setShowRefHelper] = useState(false);
     const [transferItem, setTransferItem] = useState<PurchaseOrderLineItem | null>(null);
     const [transferSupplierId, setTransferSupplierId] = useState<string>('');
     const [transferUnitPrice, setTransferUnitPrice] = useState<string>('');
@@ -1038,22 +1039,36 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                             </select>
                         </div>
                         <div>
-                             <label className="font-semibold text-sm block text-gray-700">
-                                Internal Ref (Reg / Job / Item / Person)*
-                                {associatedVehicle && (
-                                    <HoverInfo
-                                        title="Vehicle Details"
-                                        data={{
-                                            registration: associatedVehicle.registration,
-                                            make: associatedVehicle.make,
-                                            model: associatedVehicle.model,
-                                            vin: associatedVehicle.vin
-                                        }}
-                                    >
-                                        <Info size={14} className="text-gray-400 cursor-help ml-1.5" />
-                                    </HoverInfo>
-                                )}
-                            </label>
+                             <div className="flex items-center justify-between gap-2">
+                                <label className="font-semibold text-sm flex items-center text-gray-700">
+                                    Internal Ref (Reg/Job)*
+                                    {associatedVehicle && (
+                                        <HoverInfo
+                                            title="Vehicle Details"
+                                            data={{
+                                                registration: associatedVehicle.registration,
+                                                make: associatedVehicle.make,
+                                                model: associatedVehicle.model,
+                                                vin: associatedVehicle.vin
+                                            }}
+                                        >
+                                            <Info size={14} className="text-gray-400 cursor-help ml-1.5" />
+                                        </HoverInfo>
+                                    )}
+                                </label>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowRefHelper(prev => !prev)}
+                                    className={`text-[11px] font-bold px-2 py-0.5 rounded border transition cursor-pointer ${
+                                        showRefHelper
+                                            ? 'bg-indigo-600 text-white border-indigo-600'
+                                            : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                                    }`}
+                                    title="Retrospectively link to a Car & Job, Consumable, or Named Individual"
+                                >
+                                    {showRefHelper ? 'Hide Link Helper' : 'Reassign / Link Ref'}
+                                </button>
+                            </div>
                             <input
                                 name="vehicleRegistrationRef"
                                 value={formData.vehicleRegistrationRef || ''}
@@ -1100,6 +1115,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                 )}
                             </div>
                         </div>
+                        {showRefHelper && (
                         <div className="col-span-1 md:col-span-2 bg-indigo-50/60 border border-indigo-100 rounded-lg p-2.5 space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-[11px] font-bold text-indigo-900 uppercase tracking-wide">
@@ -1165,6 +1181,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                 />
                             )}
                         </div>
+                        )}
                         <div>
                             <label className="font-semibold text-sm text-gray-700">Status</label>
                             <select name="status" value={formData.status || 'Draft'} onChange={handleChange} className="w-full p-2 border rounded bg-white mt-1">
@@ -1199,14 +1216,15 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                             )}
                         </div>
                         
-                        <div className="grid grid-cols-12 gap-2 px-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                        <div className="grid grid-cols-12 gap-2 px-2 text-[10px] font-bold text-gray-400 uppercase tracking-wider items-center">
                             <div className="col-span-3">Description</div>
-                            <div className="col-span-2 text-right lg:text-left">Part Number</div>
+                            <div className="col-span-2">Part Number</div>
                             <div className="col-span-1 text-right">Qty</div>
                             <div className="col-span-1 text-right">Rec'd</div>
-                            <div className="col-span-2 text-center">Supplier</div>
-                            <div className="col-span-2 text-right">Unit cost</div>
-                            <div className="col-span-1 text-right pr-2">Total</div>
+                            <div className="col-span-1 text-center">Supp.</div>
+                            <div className="col-span-2 text-right">Unit Cost</div>
+                            <div className="col-span-1 text-right">Total</div>
+                            <div className="col-span-1 text-center">Actions</div>
                         </div>
 
                         {(formData.lineItems || []).map(item => (
