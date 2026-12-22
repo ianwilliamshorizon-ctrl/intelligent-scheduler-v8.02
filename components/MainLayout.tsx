@@ -442,7 +442,7 @@ const MainLayout: React.FC<{
                             <div className="flex flex-col items-end">
                                 <span className="text-xs font-bold text-gray-900 leading-none">{currentUser.name}</span>
                                 <span className="text-[10px] text-gray-500 uppercase">
-                                    {currentUser.role} • <span className="font-mono text-indigo-600">v{typeof __APP_VERSION_NUM__ !== 'undefined' ? __APP_VERSION_NUM__ : '8.02.001'}</span>
+                                    {currentUser.role}
                                 </span>
                             </div>
                         </div>
