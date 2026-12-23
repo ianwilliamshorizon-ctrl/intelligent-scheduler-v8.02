@@ -41,6 +41,8 @@ const ConciergeView: React.FC<ConciergeViewProps> = (props) => {
     const [assistantJobId, setAssistantJobId] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<'standard' | 'summary'>('summary');
     const [selectedJobForReview, setSelectedJobForReview] = useState<Job | null>(null);
+    const [draggedJobId, setDraggedJobId] = useState<string | null>(null);
+    const [dragOverColumn, setDragOverColumn] = useState<'arrivals' | 'allocated' | 'inProgress' | 'pendingQC' | 'invoicing' | 'handover' | null>(null);
 
     const vehiclesById = useMemo(() => new Map(vehicles.map(v => [v.id, v])), [vehicles]);
     const customersById = useMemo(() => new Map(customers.map(c => [c.id, c])), [customers]);
@@ -165,9 +167,114 @@ const ConciergeView: React.FC<ConciergeViewProps> = (props) => {
         }
     };
     
+    const handleDragStart = (e: React.DragEvent<HTMLDivElement>, jobId: string) => {
+        setDraggedJobId(jobId);
+        e.dataTransfer.setData('text/plain', jobId);
+        e.dataTransfer.effectAllowed = 'move';
+    };
+
+    const handleDragEnd = () => {
+        setDraggedJobId(null);
+        setDragOverColumn(null);
+    };
+
+    const handleColumnDragOver = (
+        e: React.DragEvent<HTMLDivElement>,
+        columnId: 'arrivals' | 'allocated' | 'inProgress' | 'pendingQC' | 'invoicing' | 'handover'
+    ) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (dragOverColumn !== columnId) {
+            setDragOverColumn(columnId);
+        }
+    };
+
+    const handleColumnDragLeave = (
+        e: React.DragEvent<HTMLDivElement>,
+        columnId: 'arrivals' | 'allocated' | 'inProgress' | 'pendingQC' | 'invoicing' | 'handover'
+    ) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node) && dragOverColumn === columnId) {
+            setDragOverColumn(null);
+        }
+    };
+
+    const handleColumnDrop = async (
+        e: React.DragEvent<HTMLDivElement>,
+        targetColumn: 'arrivals' | 'allocated' | 'inProgress' | 'pendingQC' | 'invoicing' | 'handover'
+    ) => {
+        e.preventDefault();
+        const jobId = e.dataTransfer.getData('text/plain') || draggedJobId;
+        setDraggedJobId(null);
+        setDragOverColumn(null);
+
+        if (!jobId) return;
+        const job = jobs.find(j => j.id === jobId);
+        if (!job) return;
+
+        let updatedJob: Job = { ...job };
+        const arrivedStatus =
+            job.vehicleStatus === 'Awaiting Arrival' || job.vehicleStatus === 'Awaiting Collection'
+                ? 'On Site'
+                : (job.vehicleStatus || 'On Site');
+
+        switch (targetColumn) {
+            case 'arrivals':
+                updatedJob = {
+                    ...job,
+                    vehicleStatus: 'Awaiting Arrival',
+                    status:
+                        job.status === 'In Progress' || job.status === 'Pending QC' || job.status === 'Complete'
+                            ? 'Allocated'
+                            : job.status,
+                };
+                break;
+            case 'allocated':
+                updatedJob = {
+                    ...job,
+                    vehicleStatus: arrivedStatus,
+                    status: 'Allocated',
+                    segments: (job.segments || []).map(seg =>
+                        seg.status === 'Paused' || seg.status === 'In Progress'
+                            ? { ...seg, status: 'Allocated' }
+                            : seg
+                    ),
+                };
+                break;
+            case 'inProgress':
+                updatedJob = {
+                    ...job,
+                    vehicleStatus: arrivedStatus,
+                    status: 'In Progress',
+                };
+                break;
+            case 'pendingQC':
+                updatedJob = {
+                    ...job,
+                    vehicleStatus: 'On Site',
+                    status: 'Pending QC',
+                };
+                break;
+            case 'invoicing':
+                updatedJob = {
+                    ...job,
+                    vehicleStatus: 'On Site',
+                    status: 'Complete',
+                };
+                break;
+            case 'handover':
+                updatedJob = {
+                    ...job,
+                    vehicleStatus: 'Awaiting Collection',
+                    status: job.invoiceId ? 'Invoiced' : 'Complete',
+                };
+                break;
+        }
+
+        await saveRecord('jobs', updatedJob);
+    };
+
     const renderJobCard = (job: Job, highlight?: 'checkIn' | 'invoice' | 'collect') => {
         const commonProps = {
-            key: job.id,
             job,
             vehicle: vehiclesById.get(job.vehicleId),
             customer: customersById.get(job.customerId),
@@ -183,11 +290,23 @@ const ConciergeView: React.FC<ConciergeViewProps> = (props) => {
             onUpdateJob: (updatedJob: Job) => saveRecord('jobs', updatedJob),
         };
 
-        if (viewMode === 'summary') {
-            return <SummaryJobCard {...commonProps} />;
-        }
+        const card = viewMode === 'summary'
+            ? <SummaryJobCard {...commonProps} />
+            : <ConciergeJobCard {...commonProps} />;
 
-        return <ConciergeJobCard {...commonProps} />;
+        return (
+            <div
+                key={job.id}
+                draggable
+                onDragStart={(e) => handleDragStart(e, job.id)}
+                onDragEnd={handleDragEnd}
+                className={`cursor-grab active:cursor-grabbing transition-opacity ${
+                    draggedJobId === job.id ? 'opacity-40' : 'opacity-100'
+                }`}
+            >
+                {card}
+            </div>
+        );
     };
 
     const arrivalsTitle = useMemo(() => {
@@ -383,22 +502,70 @@ const ConciergeView: React.FC<ConciergeViewProps> = (props) => {
                             })}
                         </KanbanColumn>
                     )}
-                    <KanbanColumn title={arrivalsTitle} count={arrivals.length} colorClass="border-blue-400">
+                    <KanbanColumn
+                        title={arrivalsTitle}
+                        count={arrivals.length}
+                        colorClass="border-blue-400"
+                        isDropTarget={dragOverColumn === 'arrivals'}
+                        onDragOver={(e) => handleColumnDragOver(e, 'arrivals')}
+                        onDragLeave={(e) => handleColumnDragLeave(e, 'arrivals')}
+                        onDrop={(e) => handleColumnDrop(e, 'arrivals')}
+                    >
                         {arrivals.length > 0 ? arrivals.map(j => renderJobCard(j, 'checkIn')) : <p className="text-center text-gray-400 py-4 text-xs">No pending arrivals.</p>}
                     </KanbanColumn>
-                    <KanbanColumn title="Allocated / Unallocated" count={allocated.length} colorClass="border-cyan-400">
+                    <KanbanColumn
+                        title="Allocated / Unallocated"
+                        count={allocated.length}
+                        colorClass="border-cyan-400"
+                        isDropTarget={dragOverColumn === 'allocated'}
+                        onDragOver={(e) => handleColumnDragOver(e, 'allocated')}
+                        onDragLeave={(e) => handleColumnDragLeave(e, 'allocated')}
+                        onDrop={(e) => handleColumnDrop(e, 'allocated')}
+                    >
                         {allocated.map(j => renderJobCard(j))}
                     </KanbanColumn>
-                    <KanbanColumn title="In Progress" count={inProgress.length} colorClass="border-yellow-400">
+                    <KanbanColumn
+                        title="In Progress"
+                        count={inProgress.length}
+                        colorClass="border-yellow-400"
+                        isDropTarget={dragOverColumn === 'inProgress'}
+                        onDragOver={(e) => handleColumnDragOver(e, 'inProgress')}
+                        onDragLeave={(e) => handleColumnDragLeave(e, 'inProgress')}
+                        onDrop={(e) => handleColumnDrop(e, 'inProgress')}
+                    >
                         {inProgress.map(j => renderJobCard(j))}
                     </KanbanColumn>
-                     <KanbanColumn title="Pending QC" count={pendingQC.length} colorClass="border-orange-400">
+                    <KanbanColumn
+                        title="Pending QC"
+                        count={pendingQC.length}
+                        colorClass="border-orange-400"
+                        isDropTarget={dragOverColumn === 'pendingQC'}
+                        onDragOver={(e) => handleColumnDragOver(e, 'pendingQC')}
+                        onDragLeave={(e) => handleColumnDragLeave(e, 'pendingQC')}
+                        onDrop={(e) => handleColumnDrop(e, 'pendingQC')}
+                    >
                         {pendingQC.map(j => renderJobCard(j))}
                     </KanbanColumn>
-                    <KanbanColumn title="Ready to Invoice" count={invoicing.length} colorClass="border-indigo-500">
+                    <KanbanColumn
+                        title="Ready to Invoice"
+                        count={invoicing.length}
+                        colorClass="border-indigo-500"
+                        isDropTarget={dragOverColumn === 'invoicing'}
+                        onDragOver={(e) => handleColumnDragOver(e, 'invoicing')}
+                        onDragLeave={(e) => handleColumnDragLeave(e, 'invoicing')}
+                        onDrop={(e) => handleColumnDrop(e, 'invoicing')}
+                    >
                          {invoicing.length > 0 ? invoicing.map(j => renderJobCard(j, 'invoice')) : <p className="text-center text-gray-400 py-4 text-xs">No jobs awaiting invoice.</p>}
                     </KanbanColumn>
-                    <KanbanColumn title="Ready for Collection" count={handover.length} colorClass="border-green-500">
+                    <KanbanColumn
+                        title="Ready for Collection"
+                        count={handover.length}
+                        colorClass="border-green-500"
+                        isDropTarget={dragOverColumn === 'handover'}
+                        onDragOver={(e) => handleColumnDragOver(e, 'handover')}
+                        onDragLeave={(e) => handleColumnDragLeave(e, 'handover')}
+                        onDrop={(e) => handleColumnDrop(e, 'handover')}
+                    >
                          {handover.length > 0 ? handover.map(j => renderJobCard(j, 'collect')) : <p className="text-center text-gray-400 py-4 text-xs">No vehicles ready for collection.</p>}
                     </KanbanColumn>
                 </div>
