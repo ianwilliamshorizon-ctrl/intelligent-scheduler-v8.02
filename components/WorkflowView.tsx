@@ -156,6 +156,8 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
     const [selectedEngineerId, setSelectedEngineerId] = useState<string>('all');
     const [assistantJobId, setAssistantJobId] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<'standard' | 'summary'>('summary');
+    const [draggedJobId, setDraggedJobId] = useState<string | null>(null);
+    const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
 
     const handleOpenAssistant = (jobId: string) => setAssistantJobId(jobId);
     const handleCloseAssistant = () => setAssistantJobId(null);
@@ -251,6 +253,87 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
         return false;
     };
 
+    const handleDragStart = (e: React.DragEvent<HTMLDivElement>, jobId: string) => {
+        setDraggedJobId(jobId);
+        e.dataTransfer.setData('text/plain', jobId);
+        e.dataTransfer.effectAllowed = 'move';
+    };
+
+    const handleDragEnd = () => {
+        setDraggedJobId(null);
+        setDragOverColumn(null);
+    };
+
+    const handleColumnDragOver = (e: React.DragEvent<HTMLDivElement>, columnTitle: string) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (dragOverColumn !== columnTitle) {
+            setDragOverColumn(columnTitle);
+        }
+    };
+
+    const handleColumnDragLeave = (e: React.DragEvent<HTMLDivElement>, columnTitle: string) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node) && dragOverColumn === columnTitle) {
+            setDragOverColumn(null);
+        }
+    };
+
+    const handleColumnDrop = async (e: React.DragEvent<HTMLDivElement>, targetTitle: string) => {
+        e.preventDefault();
+        const jobId = e.dataTransfer.getData('text/plain') || draggedJobId;
+        setDraggedJobId(null);
+        setDragOverColumn(null);
+
+        if (!jobId) return;
+        const job = jobs.find(j => j.id === jobId);
+        if (!job) return;
+
+        let updatedJob: Job = { ...job };
+        const arrivedStatus =
+            job.vehicleStatus === 'Awaiting Arrival' || job.vehicleStatus === 'Awaiting Collection'
+                ? 'On Site'
+                : job.vehicleStatus;
+
+        switch (targetTitle) {
+            case 'Allocated':
+                updatedJob = {
+                    ...job,
+                    status: 'Allocated',
+                    segments: (job.segments || []).map(seg =>
+                        seg.status === 'Paused' || seg.status === 'In Progress'
+                            ? { ...seg, status: 'Allocated' }
+                            : seg
+                    ),
+                };
+                break;
+            case 'In Progress':
+                updatedJob = {
+                    ...job,
+                    ...(arrivedStatus ? { vehicleStatus: arrivedStatus } : {}),
+                    status: 'In Progress',
+                };
+                break;
+            case 'Pending QC':
+                updatedJob = {
+                    ...job,
+                    ...(arrivedStatus ? { vehicleStatus: arrivedStatus } : {}),
+                    status: 'Pending QC',
+                };
+                break;
+            case 'Complete':
+                updatedJob = {
+                    ...job,
+                    ...(arrivedStatus ? { vehicleStatus: arrivedStatus } : {}),
+                    status: 'Complete',
+                };
+                break;
+            default:
+                return;
+        }
+
+        await saveRecord('jobs', updatedJob);
+    };
+
     const renderJobCard = (job: Job, bgColor: string, title?: string) => {
         const commonProps = {
             job,
@@ -272,26 +355,23 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
             onUpdateJob: (updatedJob: Job) => saveRecord('jobs', updatedJob),
         };
 
-        if (viewMode === 'summary') {
-            return <SummaryJobCard key={job.id} {...commonProps} />;
-        }
-
-        return (
-            <WorkflowJobCard
-                key={job.id}
-                job={job}
-                vehicle={commonProps.vehicle}
-                customer={commonProps.customer}
-                statusColorClass={bgColor}
-                onEdit={onEditJob}
-                onOpenAssistant={handleOpenAssistant}
-                onOpenPurchaseOrder={onOpenPurchaseOrder}
-                purchaseOrders={purchaseOrders || []}
-                onUpdateJob={commonProps.onUpdateJob}
-                today={today}
-            >
-                <div className="mt-2 text-xs space-y-1">
-                    {(job.segments || []).filter(s => s.allocatedLift).map((seg, idx) => {
+        const card = viewMode === 'summary'
+            ? <SummaryJobCard {...commonProps} />
+            : (
+                <WorkflowJobCard
+                    job={job}
+                    vehicle={commonProps.vehicle}
+                    customer={commonProps.customer}
+                    statusColorClass={bgColor}
+                    onEdit={onEditJob}
+                    onOpenAssistant={handleOpenAssistant}
+                    onOpenPurchaseOrder={onOpenPurchaseOrder}
+                    purchaseOrders={purchaseOrders || []}
+                    onUpdateJob={commonProps.onUpdateJob}
+                    today={today}
+                >
+                    <div className="mt-2 text-xs space-y-1">
+                        {(job.segments || []).filter(s => s.allocatedLift).map((seg, idx) => {
                         const startSegmentIndex = seg.scheduledStartSegment;
                         let timeString = `${seg.duration} hrs`;
                         if (startSegmentIndex !== null && startSegmentIndex !== undefined) {
@@ -388,7 +468,21 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
                         </button>
                     </div>
                 )}
-            </WorkflowJobCard>
+                </WorkflowJobCard>
+            );
+
+        return (
+            <div
+                key={job.id}
+                draggable
+                onDragStart={(e) => handleDragStart(e, job.id)}
+                onDragEnd={handleDragEnd}
+                className={`cursor-grab active:cursor-grabbing transition-opacity ${
+                    draggedJobId === job.id ? 'opacity-40' : 'opacity-100'
+                }`}
+            >
+                {card}
+            </div>
         );
     };
 
@@ -452,11 +546,21 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
             <main className="flex-grow overflow-y-auto">
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 h-full">
                     {statusColumns.map(({ title, jobs, color, bgColor, icon: Icon }) => (
-                        <div key={title} className="bg-gray-200 rounded-lg flex flex-col">
+                        <div
+                            key={title}
+                            onDragOver={(e) => handleColumnDragOver(e, title)}
+                            onDragLeave={(e) => handleColumnDragLeave(e, title)}
+                            onDrop={(e) => handleColumnDrop(e, title)}
+                            className={`rounded-lg flex flex-col transition-colors ${
+                                dragOverColumn === title
+                                    ? 'bg-indigo-50 ring-2 ring-indigo-400 ring-inset'
+                                    : 'bg-gray-200'
+                            }`}
+                        >
                             <h3 className={`flex items-center gap-2 font-bold text-gray-700 p-3 border-b-2 ${color}`}>
                                 <Icon size={16}/> {title} ({jobs.length})
                             </h3>
-                            <div className="p-3 space-y-3 overflow-y-auto">
+                            <div className="p-3 space-y-3 overflow-y-auto flex-grow">
                                 {jobs.map(job => renderJobCard(job, bgColor, title))}
                             </div>
                         </div>
