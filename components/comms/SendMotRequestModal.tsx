@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Send, X, Mail, MessageSquare, ExternalLink, Copy, Check, Calendar, Car, Eye } from 'lucide-react';
 import { Vehicle, Customer, BusinessEntity, Reminder } from '../../types';
 import { sendOutboundEmail } from '../../core/services/emailService';
+import { appendTextUnsubscribeFooter } from '../../core/utils/gdprUtils';
 import { logOutboundCorrespondence } from '../../core/services/commsCorrespondenceService';
 import NotificationsHubCard, { generateNotificationsHubEmailHtml } from './NotificationsHubCard';
 import { toast } from 'react-toastify';
@@ -96,7 +97,8 @@ export const SendMotRequestModal: React.FC<SendMotRequestModalProps> = ({
     const handleSend = async () => {
         if (method === 'WhatsApp') {
             const cleanPhone = recipient.replace(/[^\d+]/g, '');
-            const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(customMessage)}`;
+            const waText = appendTextUnsubscribeFooter(customMessage, entity?.email || 'info@brookspeed.com');
+            const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(waText)}`;
             window.open(waUrl, '_blank');
             toast.success('Opened WhatsApp chat with interactive MOT booking request!');
             if (onSent) onSent();

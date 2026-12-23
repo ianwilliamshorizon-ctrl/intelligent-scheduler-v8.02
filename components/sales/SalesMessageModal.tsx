@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { BusinessEntity, Prospect, SalesBrochure } from '../../types';
 import { getSalesBrochures } from '../../core/services/salesBrochureService';
 import { sendOutboundEmail } from '../../core/services/emailService';
+import { appendTextUnsubscribeFooter } from '../../core/utils/gdprUtils';
 
 export type SalesMessageChannel = 'whatsapp' | 'sms' | 'email';
 
@@ -97,7 +98,8 @@ export const SalesMessageModal: React.FC<SalesMessageModalProps> = ({
                 toast.error('A valid phone number is required for WhatsApp.');
                 return;
             }
-            const url = `https://wa.me/${waPhone}?text=${encodeURIComponent(finalBody)}`;
+            const textWithUnsub = appendTextUnsubscribeFooter(finalBody, entity?.email || 'info@brookspeed.com');
+            const url = `https://wa.me/${waPhone}?text=${encodeURIComponent(textWithUnsub)}`;
             window.open(url, '_blank', 'noopener,noreferrer');
             await onMessageLogged(
                 prospect,
@@ -115,7 +117,8 @@ export const SalesMessageModal: React.FC<SalesMessageModalProps> = ({
                 return;
             }
             const smsPhone = prospect.phone.replace(/[^\d+]/g, '');
-            const smsUrl = `sms:${smsPhone}?body=${encodeURIComponent(finalBody)}`;
+            const textWithUnsub = appendTextUnsubscribeFooter(finalBody, entity?.email || 'info@brookspeed.com');
+            const smsUrl = `sms:${smsPhone}?body=${encodeURIComponent(textWithUnsub)}`;
             window.location.href = smsUrl;
             await onMessageLogged(
                 prospect,

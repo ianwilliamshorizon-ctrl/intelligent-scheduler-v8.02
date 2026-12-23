@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, memo, useDeferredValue, useCallbac
 import { VList } from 'virtua';
 import { useData } from '../../../core/state/DataContext';
 import { Customer, Vehicle, Job, Estimate, Invoice } from '../../../types';
-import { PlusCircle, Trash2, Upload, RefreshCw, Search, Mail, Phone, MapPin, Copy, Archive } from 'lucide-react';
+import { PlusCircle, Trash2, Upload, RefreshCw, Search, Mail, Phone, MapPin, Copy, Archive, ShieldOff } from 'lucide-react';
 import { useManagementTable } from '../hooks/useManagementTable';
 import { generateCustomerId, generateCustomerSearchField } from '../../../core/utils/customerUtils';
 import { isDuplicateCustomer } from '../../../core/utils/deduplicationUtils';
@@ -11,6 +11,7 @@ import { toast } from 'react-toastify';
 import CustomerFormModal from '../../CustomerFormModal';
 import DuplicateCustomersModal from '../DuplicateCustomersModal';
 import ArchiveInactiveCustomersModal from '../ArchiveInactiveCustomersModal';
+import GdprUnsubscribeImportModal from '../GdprUnsubscribeImportModal';
 import { db } from '../../../core/db';
 import { writeBatch, doc, collection } from 'firebase/firestore';
 
@@ -126,6 +127,7 @@ export const ManagementCustomersTab: React.FC<ManagementCustomersTabProps> = ({ 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
     const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
+    const [isGdprImportOpen, setIsGdprImportOpen] = useState(false);
     const [archiveViewFilter, setArchiveViewFilter] = useState<'active' | 'archived' | 'all'>('active');
     const [isImporting, setIsImporting] = useState(false);
     const [isPending, startTransition] = useTransition();
@@ -307,6 +309,15 @@ export const ManagementCustomersTab: React.FC<ManagementCustomersTabProps> = ({ 
                 <div className="flex gap-2">
                     <button
                         type="button"
+                        onClick={() => setIsGdprImportOpen(true)}
+                        className="flex items-center gap-2 bg-white text-gray-700 border border-gray-300 px-4 py-2 rounded-lg hover:bg-rose-50 hover:border-rose-300 cursor-pointer shadow-sm text-sm font-semibold"
+                        title="Import Mailchimp / CSV unsubscribes to update customer GDPR opt-out status"
+                    >
+                        <ShieldOff size={16} className="text-rose-600"/>
+                        GDPR Import
+                    </button>
+                    <button
+                        type="button"
                         onClick={() => setIsArchiveModalOpen(true)}
                         className="flex items-center gap-2 bg-white text-gray-700 border border-gray-300 px-4 py-2 rounded-lg hover:bg-amber-50 hover:border-amber-300 cursor-pointer shadow-sm text-sm font-semibold"
                         title="Audit invoiced activity and archive inactive customers"
@@ -432,6 +443,15 @@ export const ManagementCustomersTab: React.FC<ManagementCustomersTabProps> = ({ 
                         setSelectedCustomerId(id);
                         setIsModalOpen(true);
                     }}
+                />
+            )}
+
+            {isGdprImportOpen && (
+                <GdprUnsubscribeImportModal
+                    isOpen={isGdprImportOpen}
+                    onClose={() => setIsGdprImportOpen(false)}
+                    customers={customers}
+                    onShowStatus={onShowStatus}
                 />
             )}
         </div>

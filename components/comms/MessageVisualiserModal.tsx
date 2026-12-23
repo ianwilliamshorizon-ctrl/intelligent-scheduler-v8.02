@@ -5,6 +5,7 @@ import { getCustomerDisplayName } from '../../core/utils/customerUtils';
 import { generateReminderMessage } from '../../core/utils/templateUtils';
 import NotificationsHubCard, { generateNotificationsHubEmailHtml, formatDisplayDate } from './NotificationsHubCard';
 import { sendOutboundEmail } from '../../core/services/emailService';
+import { appendTextUnsubscribeFooter } from '../../core/utils/gdprUtils';
 import { logOutboundCorrespondence } from '../../core/services/commsCorrespondenceService';
 import { saveDocument, deleteDocument } from '../../core/db';
 import { toast } from 'react-toastify';
@@ -151,13 +152,13 @@ export const MessageVisualiserModal: React.FC<MessageVisualiserModalProps> = ({
                 });
                 toast.success(`Email sent from info@brookspeed.com to ${customer.email}!`);
             } else if (method === 'WhatsApp') {
-                messageContent = waBody;
+                messageContent = appendTextUnsubscribeFooter(waBody, 'info@brookspeed.com');
                 const cleanPhone = (customer.mobile || customer.phone || '').replace(/[^\d+]/g, '');
-                const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(waBody)}`;
+                const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(messageContent)}`;
                 window.open(waUrl, '_blank');
                 toast.success('Opened WhatsApp with prepared message!');
             } else {
-                messageContent = smsBody;
+                messageContent = appendTextUnsubscribeFooter(smsBody, 'info@brookspeed.com');
                 toast.success(`SMS reminder queued/dispatched to ${customer.mobile || customer.phone}!`);
             }
 

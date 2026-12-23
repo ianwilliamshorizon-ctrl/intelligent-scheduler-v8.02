@@ -5,6 +5,7 @@ import { X, Send, Mail, MessageSquare, ExternalLink } from 'lucide-react';
 import NotificationsHubCard, { generateNotificationsHubEmailHtml } from './comms/NotificationsHubCard';
 import { personalizeFlyerHtml } from './CreateMarketingReminderModal';
 import { sendOutboundEmail } from '../core/services/emailService';
+import { appendTextUnsubscribeFooter } from '../core/utils/gdprUtils';
 import { logOutboundCorrespondence } from '../core/services/commsCorrespondenceService';
 
 interface SendReminderModalProps {
@@ -75,7 +76,8 @@ const SendReminderModal: React.FC<SendReminderModalProps> = ({
                 });
             } else if (currentMethod === 'WhatsApp') {
                 const cleanPhone = recipient.replace(/[^\d+]/g, '');
-                const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(body)}`;
+                const waText = appendTextUnsubscribeFooter(body, entity?.email || 'info@brookspeed.com');
+                const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(waText)}`;
                 window.open(waUrl, '_blank');
             }
 

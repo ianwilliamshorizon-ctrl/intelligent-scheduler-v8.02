@@ -135,7 +135,9 @@ const CommunicationsView: React.FC = () => {
     };
     
     const handleCreateMarketingReminders = async (eventName: string, eventDate: string, creative?: MarketingCampaignCreative) => {
-        const consentingCustomers = customers.filter(c => c.marketingConsent);
+        const consentingCustomers = customers.filter(
+            c => c.marketingConsent && !c.declinedCommunication && c.communicationPreference !== 'None' && !c.isArchived
+        );
         const newReminders: Reminder[] = consentingCustomers.map(customer => ({
             id: crypto.randomUUID(),
             customerId: customer.id,
@@ -284,7 +286,11 @@ const CommunicationsView: React.FC = () => {
         for (const reminder of pendingReminders) {
             const customer = customerMap.get(reminder.customerId);
             const vehicle = reminder.vehicleId ? vehicleMap.get(reminder.vehicleId) : null;
-            if (!customer) {
+            if (!customer || customer.declinedCommunication || customer.communicationPreference === 'None') {
+                skippedCount++;
+                continue;
+            }
+            if (reminder.type === 'Marketing' && customer.marketingConsent === false) {
                 skippedCount++;
                 continue;
             }
@@ -378,7 +384,11 @@ const CommunicationsView: React.FC = () => {
             if (!remindersToUpdate.has(reminder.id)) continue;
             const customer = customerMap.get(reminder.customerId);
             const vehicle = reminder.vehicleId ? vehicleMap.get(reminder.vehicleId) : null;
-            if (!customer) {
+            if (!customer || customer.declinedCommunication || customer.communicationPreference === 'None') {
+                skippedCount++;
+                continue;
+            }
+            if (reminder.type === 'Marketing' && customer.marketingConsent === false) {
                 skippedCount++;
                 continue;
             }

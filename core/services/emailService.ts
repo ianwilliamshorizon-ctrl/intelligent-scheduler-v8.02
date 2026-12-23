@@ -1,5 +1,6 @@
 import { app } from './firebaseServices';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { appendEmailUnsubscribeFooter } from '../utils/gdprUtils';
 
 const functions = getFunctions(app, 'europe-west1');
 const sendEmailCallable = httpsCallable(functions, 'sendEmail');
@@ -26,7 +27,11 @@ const triggerEmailSyncCallable = httpsCallable(functions, 'triggerEmailSync', { 
 export const sendOutboundEmail = async (params: SendEmailParams): Promise<boolean> => {
     try {
         console.log(`Sending email to ${params.to} using SendGrid Cloud Function...`);
-        const result: any = await sendEmailCallable(params);
+        const enrichedParams: SendEmailParams = {
+            ...params,
+            body: appendEmailUnsubscribeFooter(params.body, params.fromEmail, params.to),
+        };
+        const result: any = await sendEmailCallable(enrichedParams);
         return !!result.data?.success;
     } catch (error) {
         console.error("Error calling sendEmail Cloud Function:", error);
