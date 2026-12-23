@@ -30,7 +30,8 @@ import { ManagementBookingScriptsTab } from './management/tabs/ManagementBooking
 import { ManagementTrainingTab } from './management/tabs/ManagementTrainingTab';
 import { ManagementRecycleBinTab } from './management/tabs/ManagementRecycleBinTab';
 import { ManagementFeaturesTab } from './management/tabs/ManagementFeaturesTab';
-import { Award, ArchiveRestore, Sliders } from 'lucide-react';
+import { ManagementGoLiveCleanupTab } from './management/tabs/ManagementGoLiveCleanupTab';
+import { Award, ArchiveRestore, Sliders, Sparkles } from 'lucide-react';
 
 // Utilities
 import { setItem } from '../core/db';
@@ -149,7 +150,8 @@ const ManagementModal: React.FC<ManagementModalProps> = ({
         { id: 'mailSettings', label: 'Mail Settings', icon: Mail, render: () => <ManagementMailSettingsTab onShowStatus={showStatus} />, permission: 'canManageEntities' },
         { id: 'backup', label: 'Backup & Restore', icon: Database, render: () => <ManagementBackupTab backupSchedule={backupSchedule} setBackupSchedule={setBackupSchedule} onManualBackup={onManualBackup} onCloudSnapshot={onCloudSnapshot} onRestoreFromSnapshot={onRestoreFromSnapshot} onShowStatus={showStatus} />, permission: 'canManageBackups' },
         { id: 'recycleBin', label: 'Recycle Bin', icon: ArchiveRestore, render: () => <ManagementRecycleBinTab searchTerm={searchTerm} onShowStatus={showStatus} />, permission: 'canManageBackups' },
-    ], [searchTerm, backupSchedule, onManualBackup, onRestoreFromSnapshot, setBackupSchedule, setCurrentView, onClose, onViewCustomer, onViewVehicle, onViewJob, onViewEstimate, onViewInvoice, onOpenPurchaseOrder]); // Added handlers to dependency array
+        { id: 'goLiveCleanup', label: 'Go-Live Cleanup', icon: Sparkles, render: () => <ManagementGoLiveCleanupTab onShowStatus={showStatus} onManualBackup={onManualBackup} onCloudSnapshot={onCloudSnapshot} />, permission: 'isSuperAdmin' },
+    ], [searchTerm, backupSchedule, onManualBackup, onCloudSnapshot, onRestoreFromSnapshot, setBackupSchedule, setCurrentView, onClose, onViewCustomer, onViewVehicle, onViewJob, onViewEstimate, onViewInvoice, onOpenPurchaseOrder]);
 
     const filteredTabs = useMemo(() => {
         if (!permissions) return [];
