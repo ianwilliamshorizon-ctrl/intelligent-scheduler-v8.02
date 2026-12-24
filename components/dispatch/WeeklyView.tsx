@@ -62,7 +62,7 @@ export const WeeklyView: React.FC<WeeklyViewProps> = (props) => {
             const dateStr = formatDate(day);
             let totalHours = 0;
             jobs.forEach(job => {
-                if (job.status === 'Cancelled') return;
+                if (job.status === 'Cancelled' || job.status === 'Archived') return;
                 if (selectedEntityId !== 'all' && job.entityId !== selectedEntityId) return;
                 (job.segments || []).forEach(segment => {
                     if (segment.date === dateStr) {
@@ -83,7 +83,7 @@ export const WeeklyView: React.FC<WeeklyViewProps> = (props) => {
         });
 
         jobs.forEach(job => {
-            if (job.status === 'Cancelled') return;
+            if (job.status === 'Cancelled' || job.status === 'Archived') return;
             if (selectedEntityId !== 'all' && job.entityId !== selectedEntityId) return;
             const uniqueDates = new Set((job.segments || []).map(s => s.date).filter(Boolean));
             uniqueDates.forEach(date => {

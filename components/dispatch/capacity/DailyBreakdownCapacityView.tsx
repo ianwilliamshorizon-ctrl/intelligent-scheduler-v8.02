@@ -248,7 +248,7 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
         }
         const segs: (JobSegment & { parentJobId: string })[] = [];
         jobs.forEach(job => {
-            if (job.status === 'Cancelled' || job.status === 'Invoiced' || job.status === 'Closed') return;
+            if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Invoiced' || job.status === 'Closed') return;
             (job.segments || []).forEach(segment => {
                 if (segment.date === currentDate && segment.allocatedLift === liftId && segment.status !== 'Unallocated') {
                     segs.push({ ...segment, parentJobId: job.id });

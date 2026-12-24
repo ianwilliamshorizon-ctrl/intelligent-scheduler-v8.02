@@ -202,7 +202,7 @@ export const calculateDailyCapacity = (params: {
     entityLifts.forEach(l => liftHoursMap.set(l.id, 0));
 
     jobs.forEach(job => {
-        if (job.status === 'Cancelled' || job.status === 'Paused') return;
+        if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Paused') return;
         if (selectedEntityId !== 'all' && job.entityId && job.entityId !== selectedEntityId) return;
 
         let hasSegmentOnDate = false;
@@ -516,7 +516,7 @@ export const findSpareCapacitySlots = (params: {
             const occupiedSegments = new Array(maxSegmentsToday).fill(false);
 
             jobs.forEach(job => {
-                if (job.status === 'Cancelled' || job.status === 'Paused') return;
+                if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Paused') return;
                 (job.segments || []).forEach(seg => {
                     if (seg.date === dateStr && seg.allocatedLift === lift.id && seg.status !== 'Cancelled' && seg.status !== 'Paused') {
                         if (seg.scheduledStartSegment !== null && seg.scheduledStartSegment !== undefined) {
@@ -794,7 +794,7 @@ export const findCapacityWarnings = (params: {
         let conflictDate = '';
 
         jobs.forEach(job => {
-            if (job.status === 'Cancelled' || job.status === 'Paused' || job.status === 'Complete') return;
+            if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Paused' || job.status === 'Complete') return;
             (job.segments || []).forEach(seg => {
                 if (seg.engineerId === abs.userId && seg.date && seg.date >= abs.startDate && seg.date <= abs.endDate && seg.status !== 'Cancelled' && seg.status !== 'Paused') {
                     conflictedHours += Number(seg.duration) || 1;
@@ -835,7 +835,7 @@ export const findCapacityWarnings = (params: {
             // Find tech's segments on this date
             const techSegments: { start: number; duration: number; liftId?: string }[] = [];
             jobs.forEach(job => {
-                if (job.status === 'Cancelled' || job.status === 'Paused') return;
+                if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Paused') return;
                 (job.segments || []).forEach(seg => {
                     if (seg.engineerId === tech.id && seg.date === dateStr && seg.scheduledStartSegment !== null && seg.scheduledStartSegment !== undefined && seg.status !== 'Cancelled' && seg.status !== 'Paused') {
                         techSegments.push({
