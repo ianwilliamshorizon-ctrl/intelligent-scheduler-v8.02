@@ -280,6 +280,9 @@ export const useDispatchDragDrop = ({
             const job = jobs.find(j => j.id === parentJobId);
             if (!job) return;
 
+            const wasPaused = job.status === 'Paused' || (job.segments || []).some(s => s.status === 'Paused');
+            const existingPauseReason = (job.segments || []).find(s => s.pauseReason)?.pauseReason || (job as any).pauseReason;
+
             const newSegments: JobSegment[] = [{
                  id: crypto.randomUUID(),
                  segmentId: crypto.randomUUID(),
@@ -289,14 +292,15 @@ export const useDispatchDragDrop = ({
                  status: 'Unallocated',
                  allocatedLift: null,
                  scheduledStartSegment: null,
-                 engineerId: null
+                 engineerId: null,
+                 ...(existingPauseReason ? { pauseReason: existingPauseReason } : {})
             }];
 
             const updatedJob: Job = { 
                 ...job, 
                 scheduledDate: null,
                 segments: newSegments, 
-                status: 'Unallocated' 
+                status: wasPaused ? 'Paused' : 'Unallocated' 
             };
 
             handleSaveItem(setJobs, updatedJob, 'brooks_jobs');

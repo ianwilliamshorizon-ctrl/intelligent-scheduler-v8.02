@@ -204,6 +204,9 @@ export const AllocatedJobCard: React.FC<{
                                         Not Arrived
                                     </span>
                                 )}
+                                {segment.status === 'Paused' && (
+                                    <span className="bg-rose-600 text-white text-[8px] px-1 rounded-sm font-black uppercase tracking-tighter animate-pulse">PAUSED</span>
+                                )}
                                 {job.jobType === 'MOT' && (
                                     <span className="bg-emerald-500/20 text-emerald-800 text-[8px] px-1 rounded-sm font-bold uppercase tracking-tighter">MOT</span>
                                 )}
@@ -213,6 +216,28 @@ export const AllocatedJobCard: React.FC<{
                             </div>
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0 pt-0.5">
+                        {canStartOrPause && (segment.status === 'Allocated' || segment.status === 'In Progress') && (
+                            <button
+                                type="button"
+                                onClick={(e) => handleAction(e, () => onPause(job.id, segId))}
+                                className="flex items-center gap-0.5 bg-amber-500 hover:bg-amber-600 text-white px-1.5 py-0.5 rounded font-black text-[9px] uppercase tracking-wider transition-all shadow-xs active:scale-95"
+                                title="Pause Job"
+                            >
+                                <PauseCircle size={11} />
+                                {!isSmallCard && <span>Pause</span>}
+                            </button>
+                        )}
+                        {canStartOrPause && segment.status === 'Paused' && (
+                            <button
+                                type="button"
+                                onClick={(e) => handleAction(e, () => onRestart(job.id, segId))}
+                                className="flex items-center gap-0.5 bg-emerald-600 hover:bg-emerald-700 text-white px-1.5 py-0.5 rounded font-black text-[9px] uppercase tracking-wider transition-all shadow-xs active:scale-95"
+                                title="Restart Job"
+                            >
+                                <PlayCircle size={11} />
+                                {!isSmallCard && <span>Restart</span>}
+                            </button>
+                        )}
                         {needsCheckIn && onCheckIn && (
                             <button
                                 type="button"

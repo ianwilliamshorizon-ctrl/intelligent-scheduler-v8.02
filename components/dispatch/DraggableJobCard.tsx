@@ -29,9 +29,12 @@ export const DraggableJobCard: React.FC<{
     onQcApprove?: (jobId: string) => void;
     onPassToSales?: (jobId: string) => void;
     onCreateInvoice?: (job: Job) => void;
-}> = ({ job, vehicle, customer, purchaseOrders, onDragStart, onDragEnd, onEdit, onCheckIn, onOpenPurchaseOrder, currentUser, onOpenAssistant, engineers = [], onStartWork = () => {}, onPause = () => {}, onRestart = () => {}, onQcApprove = () => {}, onPassToSales = () => {}, onCreateInvoice }) => {
+    allowPaused?: boolean;
+}> = ({ job, vehicle, customer, purchaseOrders, onDragStart, onDragEnd, onEdit, onCheckIn, onOpenPurchaseOrder, currentUser, onOpenAssistant, engineers = [], onStartWork = () => {}, onPause = () => {}, onRestart = () => {}, onQcApprove = () => {}, onPassToSales = () => {}, onCreateInvoice, allowPaused = false }) => {
     const [isActionsMenuOpen, setIsActionsMenuOpen] = React.useState(false);
-    const unallocatedSegments = (job.segments || []).filter(s => s.status === 'Unallocated');
+    const unallocatedSegments = (job.segments || []).filter(s =>
+        allowPaused ? (s.status === 'Unallocated' || s.status === 'Paused') : s.status === 'Unallocated'
+    );
 
     if (unallocatedSegments.length === 0) return null;
     const { roles } = useApp();
@@ -202,6 +205,20 @@ export const DraggableJobCard: React.FC<{
                 )}
 
                 {/* Active Lift Findings Banner for Dispatchers */}
+                {(job.status === 'Paused' || segmentToDrag.status === 'Paused') && (
+                    <div className="my-1.5 p-1.5 rounded-md border bg-amber-50 border-amber-300 text-amber-950 flex items-center justify-between gap-2 text-[10px] font-bold">
+                        <span className="truncate">
+                            PAUSED{segmentToDrag.pauseReason ? `: ${segmentToDrag.pauseReason}` : ''}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); onRestart(job.id, segmentToDragId); }}
+                            className="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[9px] font-black uppercase tracking-wider shrink-0"
+                        >
+                            Restart
+                        </button>
+                    </div>
+                )}
                 {(() => {
                     const findings = job.inspectionFindings || [];
                     if (findings.length === 0) return null;

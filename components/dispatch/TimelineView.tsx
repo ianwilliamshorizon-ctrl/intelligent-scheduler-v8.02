@@ -61,9 +61,10 @@ export const TimelineView: React.FC<TimelineViewProps> = (props) => {
     } = props;
 
     const { jobs, engineers, customers, vehicles, purchaseOrders, saveRecord, storageLocations } = useData();
-    const { currentUser, users, roles } = useApp();
+    const { currentUser, users, roles, selectedEntityId } = useApp();
     const [assistantJobId, setAssistantJobId] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<'standard' | 'summary'>('summary');
+    const [showPausedOnly, setShowPausedOnly] = useState(false);
 
     const vehiclesById = useMemo(() => new Map(vehicles.map(v => [v.id, v])), [vehicles]);
     const customersById = useMemo(() => new Map(customers.map(c => [c.id, c])), [customers]);
@@ -95,9 +96,22 @@ export const TimelineView: React.FC<TimelineViewProps> = (props) => {
         }
     };
 
+    const pausedJobs = useMemo(() => {
+        return jobs.filter(job =>
+            (selectedEntityId === 'all' || job.entityId === selectedEntityId) &&
+            !['Cancelled', 'Archived', 'Invoiced', 'Closed'].includes(job.status) &&
+            job.vehicleStatus !== 'Awaiting Collection' &&
+            job.vehicleStatus !== 'Collected' &&
+            (job.status === 'Paused' || (job.segments || []).some(s => s.status === 'Paused')) &&
+            (!showOnSiteOnly || job.vehicleStatus === 'On Site' || job.vehicleStatus === 'Off-Site (Partner)')
+        );
+    }, [jobs, selectedEntityId, showOnSiteOnly]);
+
+    const displayedQueueJobs = showPausedOnly ? pausedJobs : unallocatedJobs;
+
     const totalUnallocatedHours = useMemo(() => {
-        return unallocatedJobs.reduce((sum, job) => sum + (job.estimatedHours || 0), 0);
-    }, [unallocatedJobs]);
+        return displayedQueueJobs.reduce((sum, job) => sum + (job.estimatedHours || 0), 0);
+    }, [displayedQueueJobs]);
 
     return (
         <div className="flex-grow flex flex-col lg:flex-row p-3 sm:p-4 gap-4 min-h-0">
@@ -130,21 +144,42 @@ export const TimelineView: React.FC<TimelineViewProps> = (props) => {
                                 </button>
                             ))}
                         </div>
-                     <div className="flex items-center gap-2 mt-2">
-                        <input
-                            type="checkbox"
-                            id="show-on-site"
-                            checked={showOnSiteOnly}
-                            onChange={(e) => setShowOnSiteOnly(e.target.checked)}
-                            className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                        />
-                        <label htmlFor="show-on-site" className="text-sm text-gray-700">
-                            Show 'On Site' vehicles only
-                        </label>
+                     <div className="flex flex-col gap-1.5 mt-2">
+                        <div className="flex items-center gap-2">
+                            <input
+                                type="checkbox"
+                                id="show-on-site"
+                                checked={showOnSiteOnly}
+                                onChange={(e) => setShowOnSiteOnly(e.target.checked)}
+                                className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                            />
+                            <label htmlFor="show-on-site" className="text-sm text-gray-700">
+                                Show 'On Site' vehicles only
+                            </label>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                            <label htmlFor="show-paused-only" className="flex items-center gap-2 text-sm text-amber-900 font-semibold cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    id="show-paused-only"
+                                    checked={showPausedOnly}
+                                    onChange={(e) => setShowPausedOnly(e.target.checked)}
+                                    className="h-4 w-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                                />
+                                Paused Jobs Only
+                            </label>
+                            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                                pausedJobs.length > 0
+                                    ? 'bg-amber-100 text-amber-800 border-amber-300'
+                                    : 'bg-gray-200 text-gray-500 border-gray-300'
+                            }`}>
+                                {pausedJobs.length}
+                            </span>
+                        </div>
                     </div>
                 </div>
                 <div className="flex-grow p-3 space-y-3 overflow-y-auto lg:max-h-full max-h-[400px]">
-                    {unallocatedJobs.map(job => {
+                    {displayedQueueJobs.map(job => {
                         const commonProps = {
                             job,
                             vehicle: vehiclesById.get(job.vehicleId),
@@ -166,9 +201,11 @@ export const TimelineView: React.FC<TimelineViewProps> = (props) => {
                         };
 
                         if (viewMode === 'summary') {
-                            const unallocatedSegments = (job.segments || []).filter(s => s.status === 'Unallocated');
-                            if (unallocatedSegments.length === 0) return null;
-                            const segmentToDrag = unallocatedSegments[0];
+                            const matchingSegments = (job.segments || []).filter(s =>
+                                showPausedOnly ? (s.status === 'Paused' || s.status === 'Unallocated') : s.status === 'Unallocated'
+                            );
+                            const segmentToDrag = matchingSegments[0] || (job.segments || [])[0];
+                            if (!segmentToDrag) return null;
                             const userRoleObj = roles.find(r => r.name === currentUser.role);
                             const baseRole = userRoleObj ? userRoleObj.baseRole : currentUser.role;
                             const canDrag = baseRole === 'Admin' || baseRole === 'Dispatcher';
@@ -190,11 +227,17 @@ export const TimelineView: React.FC<TimelineViewProps> = (props) => {
                             <DraggableJobCard
                                 key={job.id}
                                 {...commonProps}
+                                allowPaused={showPausedOnly}
                                 onDragStart={onDragStart}
                                 onDragEnd={onDragEnd}
                             />
                         );
                     })}
+                    {displayedQueueJobs.length === 0 && (
+                        <p className="text-center text-xs text-gray-400 py-6">
+                            {showPausedOnly ? 'No paused jobs.' : 'No unallocated jobs.'}
+                        </p>
+                    )}
                 </div>
             </div>
 
