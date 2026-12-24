@@ -97,7 +97,7 @@ const MainLayout: React.FC<{
 
     const navBadges = useMemo(() => {
         const matchesEntity = (eid?: string | null) => !selectedEntityId || selectedEntityId === 'all' || eid === selectedEntityId;
-        const activeJobs = (jobs || []).filter(j => matchesEntity(j.entityId) && j.status !== 'Cancelled' && j.status !== 'Complete').length;
+        const activeJobs = (jobs || []).filter(j => matchesEntity(j.entityId) && !['Cancelled', 'Complete', 'Invoiced', 'Closed', 'Archived'].includes(j.status)).length;
         const openInquiries = (inquiries || []).filter(i => (!selectedEntityId || selectedEntityId === 'all' || !i.entityId || i.entityId === selectedEntityId) && (i.status === 'Inbox' || i.status === 'New Requests' || (i as any).isUrgent)).length;
         const openEstimates = (estimates || []).filter(e => matchesEntity(e.entityId) && (e.status === 'Draft' || e.status === 'Sent')).length;
         const carStock = (saleVehicles || []).filter(s => matchesEntity(s.entityId) && s.assetCategory !== 'motorcycle' && (s.status === 'Available' || s.status === 'For Sale' || s.status === 'Reserved')).length;

@@ -112,7 +112,7 @@ const JobsView: React.FC<JobsViewProps> = ({ onEditJob, onCheckIn, onOpenPurchas
                 return false;
             }
 
-            const isExcludedByDefault = ['Closed', 'Cancelled'].includes(job.status);
+            const isExcludedByDefault = ['Closed', 'Cancelled', 'Archived'].includes(job.status);
             const matchesStatus = statusFilter.length === 0 
                 ? !isExcludedByDefault 
                 : statusFilter.includes(job.status);
