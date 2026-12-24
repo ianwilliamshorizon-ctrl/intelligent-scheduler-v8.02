@@ -51,6 +51,8 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
             ...formData,
             role: safeRole,
             isSuperAdmin: isCurrentUserSuperAdmin ? (safeRole === 'Super Admin' ? true : formData.isSuperAdmin) : user?.isSuperAdmin,
+            isMotTester: Boolean(formData.isMotTester || formData.motTesterId?.trim()),
+            motTesterId: formData.motTesterId?.trim() || undefined,
             id: formData.id || `User_${firstName}_${Date.now()}`,
             preferredEntityId: formData.preferredEntityId || (businessEntities.length > 0 ? businessEntities[0].id : '')
         } as T.User;
@@ -68,9 +70,9 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
 
     return (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
                 {/* Header */}
-                <div className="flex justify-between items-center p-6 border-b border-slate-100 bg-slate-50/50">
+                <div className="flex justify-between items-center p-6 border-b border-slate-100 bg-slate-50/50 flex-shrink-0">
                     <div>
                         <h3 className="font-black text-slate-900 uppercase tracking-tighter text-lg">
                             {user ? 'Edit Staff Profile' : 'Authorize New Staff'}
@@ -88,7 +90,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-5">
+                <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
                     {/* Name Field */}
                     <div className="space-y-1">
                         <label className="text-[10px] font-black uppercase text-slate-400 ml-1">Full Name</label>
@@ -106,6 +108,38 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
                         </div>
                     </div>
 
+                    {/* MOT Tester Qualification */}
+                    <div className="pt-4 border-t border-slate-100 space-y-3">
+                        <h4 className="text-[11px] font-black uppercase text-indigo-600 tracking-wider">MOT Testing Authorisation</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                            <label className="flex items-center gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(formData.isMotTester)}
+                                    onChange={(e) => setFormData({ ...formData, isMotTester: e.target.checked })}
+                                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                    disabled={isSaving}
+                                />
+                                <span className="text-sm font-bold text-slate-800">Authorised MOT Tester</span>
+                            </label>
+                            <div className="space-y-1">
+                                <label className="text-[10px] font-black uppercase text-slate-400 ml-1">MOT Tester ID (Optional)</label>
+                                <input
+                                    type="text"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-mono font-bold uppercase"
+                                    value={formData.motTesterId || ''}
+                                    onChange={(e) => setFormData({
+                                        ...formData,
+                                        motTesterId: e.target.value.toUpperCase(),
+                                        isMotTester: e.target.value.trim() ? true : formData.isMotTester
+                                    })}
+                                    placeholder="e.g. DVSA Tester ID"
+                                    disabled={isSaving}
+                                />
+                            </div>
+                        </div>
+                    </div>
+
                     {/* Email Field */}
                     <div className="space-y-1">
                         <label className="text-[10px] font-black uppercase text-slate-400 ml-1">Email Address</label>
@@ -120,6 +154,38 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
                                 placeholder="jack@brookspeed.com"
                                 disabled={isSaving}
                             />
+                        </div>
+                    </div>
+
+                    {/* MOT Tester Qualification */}
+                    <div className="pt-4 border-t border-slate-100 space-y-3">
+                        <h4 className="text-[11px] font-black uppercase text-indigo-600 tracking-wider">MOT Testing Authorisation</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                            <label className="flex items-center gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(formData.isMotTester)}
+                                    onChange={(e) => setFormData({ ...formData, isMotTester: e.target.checked })}
+                                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                    disabled={isSaving}
+                                />
+                                <span className="text-sm font-bold text-slate-800">Authorised MOT Tester</span>
+                            </label>
+                            <div className="space-y-1">
+                                <label className="text-[10px] font-black uppercase text-slate-400 ml-1">MOT Tester ID (Optional)</label>
+                                <input
+                                    type="text"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-mono font-bold uppercase"
+                                    value={formData.motTesterId || ''}
+                                    onChange={(e) => setFormData({
+                                        ...formData,
+                                        motTesterId: e.target.value.toUpperCase(),
+                                        isMotTester: e.target.value.trim() ? true : formData.isMotTester
+                                    })}
+                                    placeholder="e.g. DVSA Tester ID"
+                                    disabled={isSaving}
+                                />
+                            </div>
                         </div>
                     </div>
 
@@ -189,6 +255,38 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
                             </div>
                         </div>
                     </div>
+
+                    {/* MOT Tester Qualification */}
+                    <div className="pt-4 border-t border-slate-100 space-y-3">
+                        <h4 className="text-[11px] font-black uppercase text-indigo-600 tracking-wider">MOT Testing Authorisation</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                            <label className="flex items-center gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(formData.isMotTester)}
+                                    onChange={(e) => setFormData({ ...formData, isMotTester: e.target.checked })}
+                                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                    disabled={isSaving}
+                                />
+                                <span className="text-sm font-bold text-slate-800">Authorised MOT Tester</span>
+                            </label>
+                            <div className="space-y-1">
+                                <label className="text-[10px] font-black uppercase text-slate-400 ml-1">MOT Tester ID (Optional)</label>
+                                <input
+                                    type="text"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-mono font-bold uppercase"
+                                    value={formData.motTesterId || ''}
+                                    onChange={(e) => setFormData({
+                                        ...formData,
+                                        motTesterId: e.target.value.toUpperCase(),
+                                        isMotTester: e.target.value.trim() ? true : formData.isMotTester
+                                    })}
+                                    placeholder="e.g. DVSA Tester ID"
+                                    disabled={isSaving}
+                                />
+                            </div>
+                        </div>
+                    </div>
                                          
                     {/* Leave & Absence Settings */}
                     <div className="pt-4 border-t border-slate-100 space-y-4">
@@ -237,6 +335,38 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
                         </div>
                     </div>
 
+                    {/* MOT Tester Qualification */}
+                    <div className="pt-4 border-t border-slate-100 space-y-3">
+                        <h4 className="text-[11px] font-black uppercase text-indigo-600 tracking-wider">MOT Testing Authorisation</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                            <label className="flex items-center gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(formData.isMotTester)}
+                                    onChange={(e) => setFormData({ ...formData, isMotTester: e.target.checked })}
+                                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                    disabled={isSaving}
+                                />
+                                <span className="text-sm font-bold text-slate-800">Authorised MOT Tester</span>
+                            </label>
+                            <div className="space-y-1">
+                                <label className="text-[10px] font-black uppercase text-slate-400 ml-1">MOT Tester ID (Optional)</label>
+                                <input
+                                    type="text"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-mono font-bold uppercase"
+                                    value={formData.motTesterId || ''}
+                                    onChange={(e) => setFormData({
+                                        ...formData,
+                                        motTesterId: e.target.value.toUpperCase(),
+                                        isMotTester: e.target.value.trim() ? true : formData.isMotTester
+                                    })}
+                                    placeholder="e.g. DVSA Tester ID"
+                                    disabled={isSaving}
+                                />
+                            </div>
+                        </div>
+                    </div>
+
                     {/* Labor & Payroll Rates */}
                     <div className="pt-4 border-t border-slate-100 space-y-3">
                         <h4 className="text-[11px] font-black uppercase text-indigo-600 tracking-wider">Labor & Payroll Rates</h4>
@@ -252,6 +382,38 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSave, 
                                     value={formData.hourlyRate ?? ''}
                                     onChange={(e) => setFormData({ ...formData, hourlyRate: e.target.value ? parseFloat(e.target.value) : undefined })}
                                     placeholder="e.g. 35.00"
+                                    disabled={isSaving}
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* MOT Tester Qualification */}
+                    <div className="pt-4 border-t border-slate-100 space-y-3">
+                        <h4 className="text-[11px] font-black uppercase text-indigo-600 tracking-wider">MOT Testing Authorisation</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                            <label className="flex items-center gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(formData.isMotTester)}
+                                    onChange={(e) => setFormData({ ...formData, isMotTester: e.target.checked })}
+                                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                    disabled={isSaving}
+                                />
+                                <span className="text-sm font-bold text-slate-800">Authorised MOT Tester</span>
+                            </label>
+                            <div className="space-y-1">
+                                <label className="text-[10px] font-black uppercase text-slate-400 ml-1">MOT Tester ID (Optional)</label>
+                                <input
+                                    type="text"
+                                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-mono font-bold uppercase"
+                                    value={formData.motTesterId || ''}
+                                    onChange={(e) => setFormData({
+                                        ...formData,
+                                        motTesterId: e.target.value.toUpperCase(),
+                                        isMotTester: e.target.value.trim() ? true : formData.isMotTester
+                                    })}
+                                    placeholder="e.g. DVSA Tester ID"
                                     disabled={isSaving}
                                 />
                             </div>

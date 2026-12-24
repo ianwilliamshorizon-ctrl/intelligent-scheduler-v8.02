@@ -39,7 +39,8 @@ export const getMotTestersForEntity = (
 
     (users || []).forEach(u => {
         if (u.status === 'disabled') return;
-        if (!isMotRoleOrSpec(u.role)) return;
+        const isTester = Boolean(u.isMotTester) || Boolean(u.motTesterId?.trim()) || isMotRoleOrSpec(u.role);
+        if (!isTester) return;
         const effectiveEntityId = u.transferredToEntityId || u.preferredEntityId;
         if (!matchesEntity(effectiveEntityId)) return;
 

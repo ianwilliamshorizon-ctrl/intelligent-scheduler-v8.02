@@ -322,11 +322,16 @@ export const ManagementStaffTab: React.FC<ManagementStaffTabProps> = ({ searchTe
                                             </div>
                                         </td>
                                         <td className="px-6 py-5">
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
                                                 <ShieldCheck size={14} className="text-emerald-500" />
                                                 <span className="px-3 py-1 bg-slate-100 text-slate-700 rounded-lg text-[10px] font-black uppercase tracking-widest border border-slate-200">
                                                     {u.role}
                                                 </span>
+                                                {(u.isMotTester || u.motTesterId) && (
+                                                    <span className="px-2 py-0.5 bg-blue-100 text-blue-800 border border-blue-200 rounded-md text-[10px] font-black uppercase tracking-wider">
+                                                        MOT{u.motTesterId ? ` (${u.motTesterId})` : ''}
+                                                    </span>
+                                                )}
                                             </div>
                                         </td>
                                         <td className="px-6 py-5">

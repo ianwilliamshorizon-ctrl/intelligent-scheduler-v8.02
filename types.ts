@@ -86,6 +86,8 @@ export interface User {
     hourlyRate?: number;
     transferredToEntityId?: string | null;
     isSuperAdmin?: boolean;
+    isMotTester?: boolean;
+    motTesterId?: string;
 }
 
 export interface Role {
