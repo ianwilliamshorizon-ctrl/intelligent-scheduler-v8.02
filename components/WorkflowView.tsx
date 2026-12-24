@@ -140,7 +140,7 @@ interface WorkflowViewProps {
     onEditJob: (jobId: string, initialTab?: string) => void;
     onStartWork: (jobId: string, segmentId: string) => void;
     onEngineerComplete: (job: Job, segmentId: string) => void;
-    onPause: (jobId: string, segmentId: string) => void;
+    onPause: (jobId: string, segmentId: string, reason?: string) => void;
     onRestart: (jobId: string, segmentId: string) => void;
     onOpenAssistant: (jobId: string) => void;
     onOpenPurchaseOrder: (po: PurchaseOrder) => void;

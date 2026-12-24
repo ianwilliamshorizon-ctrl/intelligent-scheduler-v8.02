@@ -346,7 +346,11 @@ const AuthenticatedApp = () => {
         onViewCustomer: (id: string) => setters.setCustomerModal({ isOpen: true, customerId: id }),
         onViewVehicle: (id: string) => setters.setVehicleModal({ isOpen: true, vehicleId: id }),
         onStartWork: (jobId: string, segmentId: string) => workshopActions.handleUpdateSegmentStatus(jobId, segmentId, 'In Progress'),
-        onPause: (id: string, segId: string) => workshopActions.handleUpdateSegmentStatus(id, segId, 'Paused'),
+        onPause: (id: string, segId: string, reason?: string) =>
+            workshopActions.handleUpdateSegmentStatus(id, segId, 'Paused', {
+                ...(reason ? { pauseReason: reason } : {}),
+                pausedAt: new Date().toISOString(),
+            }),
         onRestartWork: (jobId: string, segmentId: string) => workshopActions.handleUpdateSegmentStatus(jobId, segmentId, 'In Progress'),
         onRestart: (jobId: string, segmentId: string) => workshopActions.handleUpdateSegmentStatus(jobId, segmentId, 'In Progress'),
         onEngineerComplete: (job: T.Job, segmentId: string) => workshopActions.handleUpdateSegmentStatus(job.id, segmentId, 'Engineer Complete', { engineerCompletedAt: new Date().toISOString() }),
@@ -406,7 +410,7 @@ const AuthenticatedApp = () => {
                 />;
             case 'workflow':
                 const workflowJobs = (jobs || []).filter(j => selectedEntityId === 'all' || j.entityId === selectedEntityId);
-                return <WorkflowView jobs={workflowJobs} vehicles={vehicles || []} customers={customers || []} engineers={engineers || []} currentUser={currentUser} onQcApprove={commonProps.onQcApprove} onGenerateInvoice={handleGenerateInvoice} onEditJob={commonProps.onEditJob} onCheckIn={(id) => setters.setCheckInJob((jobs || []).find(j => j.id === id) || null)} onStartWork={commonProps.onStartWork} onEngineerComplete={commonProps.onEngineerComplete} onPause={(id, segId) => workshopActions.handleUpdateSegmentStatus(id, segId, 'Paused')} onRestart={commonProps.onRestart} onOpenAssistant={commonProps.onOpenAssistant} onOpenPurchaseOrder={(po) => setters.setPoModal({isOpen: true, po})} />;
+                return <WorkflowView jobs={workflowJobs} vehicles={vehicles || []} customers={customers || []} engineers={engineers || []} currentUser={currentUser} onQcApprove={commonProps.onQcApprove} onGenerateInvoice={handleGenerateInvoice} onEditJob={commonProps.onEditJob} onCheckIn={(id) => setters.setCheckInJob((jobs || []).find(j => j.id === id) || null)} onStartWork={commonProps.onStartWork} onEngineerComplete={commonProps.onEngineerComplete} onPause={(id, segId, reason) => { workshopActions.handleUpdateSegmentStatus(id, segId, 'Paused', { ...(reason ? { pauseReason: reason } : {}), pausedAt: new Date().toISOString() }); }} onRestart={commonProps.onRestart} onOpenAssistant={commonProps.onOpenAssistant} onOpenPurchaseOrder={(po) => setters.setPoModal({isOpen: true, po})} />;
             case 'jobs':
                 return <JobsView onEditJob={commonProps.onEditJob} onCheckIn={(id) => setters.setCheckInJob((jobs || []).find(j => j.id === id) || null)} onOpenPurchaseOrder={(po) => setters.setPoModal({isOpen: true, po})} onSmartCreateClick={() => { setters.setSmartCreateMode('job'); setters.setIsSmartCreateOpen(true); }} onOpenInquiry={(inq) => setters.setInquiryModal({isOpen: true, inquiry: inq})} onCreateInvoice={(job) => handleGenerateInvoice(job.id)} />;
             case 'estimates':
@@ -466,7 +470,7 @@ const AuthenticatedApp = () => {
                     onQcApprove={commonProps.onQcApprove} 
                     onStartWork={commonProps.onStartWork} 
                     onEngineerComplete={commonProps.onEngineerComplete} 
-                    onPause={(id, segId) => workshopActions.handleUpdateSegmentStatus(id, segId, 'Paused')} 
+                    onPause={(id, segId, reason) => { workshopActions.handleUpdateSegmentStatus(id, segId, 'Paused', { ...(reason ? { pauseReason: reason } : {}), pausedAt: new Date().toISOString() }); }} 
                     onRestart={commonProps.onRestart} 
                     onEditEstimate={(est) => setters.setEstimateFormModal({isOpen: true, estimate: est})} 
                     onOpenInquiry={(inq) => setters.setInquiryModal({isOpen: true, inquiry: inq})} 

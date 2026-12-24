@@ -364,6 +364,8 @@ export interface JobSegment {
     actualHours?: number;
     assists?: SegmentAssist[];
     engineerCompletedAt?: string;
+    pauseReason?: string;
+    pausedAt?: string;
 }
 
 export interface Lift { 

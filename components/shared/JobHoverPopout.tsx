@@ -31,29 +31,47 @@ export const JobHoverPopout: React.FC<JobHoverPopoutProps> = (props) => {
     const [coords, setCoords] = useState({ top: 0, left: 0, width: 0, height: 0 });
     const containerRef = useRef<HTMLDivElement>(null);
     const hoverTimeout = useRef<NodeJS.Timeout | null>(null);
+    const openTimeout = useRef<NodeJS.Timeout | null>(null);
+
+    const clearAllTimers = () => {
+        if (hoverTimeout.current) {
+            clearTimeout(hoverTimeout.current);
+            hoverTimeout.current = null;
+        }
+        if (openTimeout.current) {
+            clearTimeout(openTimeout.current);
+            openTimeout.current = null;
+        }
+    };
 
     const handleMouseEnter = () => {
-        if (hoverTimeout.current) clearTimeout(hoverTimeout.current);
-        if (containerRef.current) {
-            const rect = containerRef.current.getBoundingClientRect();
-            setCoords({
-                top: rect.top,
-                left: rect.left,
-                width: rect.width,
-                height: rect.height
-            });
-            
-            // If the card is in the top 40% of the viewport, show pop-out below it
-            if (rect.top < window.innerHeight * 0.4) {
-                setPopOutPosition('bottom');
-            } else {
-                setPopOutPosition('top');
+        clearAllTimers();
+        openTimeout.current = setTimeout(() => {
+            if (containerRef.current) {
+                const rect = containerRef.current.getBoundingClientRect();
+                setCoords({
+                    top: rect.top,
+                    left: rect.left,
+                    width: rect.width,
+                    height: rect.height
+                });
+
+                // If the card is in the top 45% of the viewport, show pop-out below it
+                if (rect.top < window.innerHeight * 0.45) {
+                    setPopOutPosition('bottom');
+                } else {
+                    setPopOutPosition('top');
+                }
             }
-        }
-        setIsHovered(true);
+            setIsHovered(true);
+        }, 350);
     };
 
     const handleMouseLeave = () => {
+        if (openTimeout.current) {
+            clearTimeout(openTimeout.current);
+            openTimeout.current = null;
+        }
         hoverTimeout.current = setTimeout(() => {
             setIsHovered(false);
         }, 100); // 100ms grace period to move to the popout
@@ -81,7 +99,7 @@ export const JobHoverPopout: React.FC<JobHoverPopoutProps> = (props) => {
                 top: popOutPosition === 'top' ? `${coords.top}px` : `${coords.top + coords.height}px`,
                 left: `${(() => {
                     const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-                    const popoutWidth = Math.min(360, viewportWidth - 24);
+                    const popoutWidth = Math.min(310, viewportWidth - 24);
                     const padding = 12;
                     const centerX = coords.left + coords.width / 2;
                     let leftEdge = centerX - popoutWidth / 2;
@@ -90,9 +108,9 @@ export const JobHoverPopout: React.FC<JobHoverPopoutProps> = (props) => {
                     return leftEdge;
                 })()}px`,
                 transform: popOutPosition === 'top' ? 'translateY(-100%)' : 'translateY(0%)',
-                paddingTop: popOutPosition === 'bottom' ? '12px' : '0',
-                paddingBottom: popOutPosition === 'top' ? '12px' : '0',
-                width: `min(360px, calc(100vw - 24px))`
+                paddingTop: popOutPosition === 'bottom' ? '8px' : '0',
+                paddingBottom: popOutPosition === 'top' ? '8px' : '0',
+                width: `min(310px, calc(100vw - 24px))`
             }}
             onMouseEnter={() => {
                 if (hoverTimeout.current) clearTimeout(hoverTimeout.current);
@@ -100,7 +118,7 @@ export const JobHoverPopout: React.FC<JobHoverPopoutProps> = (props) => {
             }}
             onMouseLeave={handleMouseLeave}
         >
-            <div className={`shadow-[0_20px_50px_rgba(0,0,0,0.3)] rounded-xl ring-4 ring-black/5 ring-offset-0 animate-in fade-in zoom-in-95 duration-200 origin-${popOutPosition === 'top' ? 'bottom' : 'top'}`}>
+            <div className={`max-h-[420px] overflow-y-auto shadow-[0_20px_50px_rgba(0,0,0,0.3)] rounded-xl ring-4 ring-black/5 ring-offset-0 animate-in fade-in zoom-in-95 duration-150 origin-${popOutPosition === 'top' ? 'bottom' : 'top'}`}>
                  <ConciergeJobCard {...wrappedProps} />
             </div>
         </div>
@@ -111,6 +129,8 @@ export const JobHoverPopout: React.FC<JobHoverPopoutProps> = (props) => {
             ref={containerRef}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            onDragStart={() => { clearAllTimers(); setIsHovered(false); }}
+            onClick={() => { clearAllTimers(); setIsHovered(false); }}
         >
             {children}
             {isHovered && createPortal(portalContent, document.body)}

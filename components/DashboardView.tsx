@@ -58,7 +58,8 @@ const SummaryMetrics: React.FC<{
     today: string;
     setCurrentView: (view: string) => void;
     storageBookings: T.StorageBooking[];
-}> = ({ jobs, selectedEntityId, today, setCurrentView, storageBookings }) => {
+    onOpenPausedJobs?: () => void;
+}> = ({ jobs, selectedEntityId, today, setCurrentView, storageBookings, onOpenPausedJobs }) => {
     const stats = useMemo(() => {
         const activeJobs = jobs.filter(j => (selectedEntityId === 'all' || j.entityId === selectedEntityId) && j.status !== 'Cancelled' && j.status !== 'Archived');
         const jobsToday = activeJobs.flatMap(j => j.segments || []).filter(s => s.date === today && s.allocatedLift).length;
@@ -74,7 +75,7 @@ const SummaryMetrics: React.FC<{
         const pausedJobs = activeJobs.filter(j =>
             j.status !== 'Invoiced' &&
             j.status !== 'Closed' &&
-            (j.segments || []).some(s => s.status === 'Paused')
+            (j.status === 'Paused' || (j.segments || []).some(s => s.status === 'Paused'))
         ).length;
         const unallocatedJobs = activeJobs.filter(j => (j.segments || []).some(s => s.status === 'Unallocated')).length;
         return { jobsToday, vehiclesOnSite, pendingQC, pausedJobs, unallocatedJobs };
@@ -85,7 +86,7 @@ const SummaryMetrics: React.FC<{
             <StatCard title="Jobs Today" value={stats.jobsToday} icon={CalendarCheck} colorClass="bg-blue-500" onClick={() => setCurrentView('dispatch')} />
             <StatCard title="Vehicles On Site" value={stats.vehiclesOnSite} icon={Car} colorClass="bg-green-500" onClick={() => setCurrentView('concierge')} />
             <StatCard title="Pending QC" value={stats.pendingQC} icon={ClipboardCheck} colorClass="bg-orange-500" onClick={() => setCurrentView('concierge')} />
-            <StatCard title="Paused Jobs" value={stats.pausedJobs} icon={PauseCircle} colorClass="bg-amber-500" onClick={() => setCurrentView('workflow')} />
+            <StatCard title="Paused Jobs" value={stats.pausedJobs} icon={PauseCircle} colorClass="bg-amber-500" onClick={onOpenPausedJobs || (() => setCurrentView('workflow'))} />
             <StatCard title="Unallocated Jobs" value={stats.unallocatedJobs} icon={AlertCircle} colorClass="bg-red-500" onClick={() => setCurrentView('dispatch')} />
         </div>
     );
@@ -289,7 +290,111 @@ const Widget: React.FC<{ title: string; icon: React.ElementType; children: React
 
 // --- Role-Specific Dashboards ---
 
-const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision: (id: string, name: string) => void }> = ({ onEditJob, onCheckIn, onStartWork, onPause, onRestartWork, onEngineerComplete, onOpenInquiry, onOpenAssistant, onSelectDivision }) => {
+const PausedJobsModal: React.FC<{
+    isOpen: boolean;
+    onClose: () => void;
+    jobs: T.Job[];
+    vehicles: T.Vehicle[];
+    customers: T.Customer[];
+    engineers: T.Engineer[];
+    onEditJob: (jobId: string) => void;
+}> = ({ isOpen, onClose, jobs, vehicles, customers, engineers, onEditJob }) => {
+    if (!isOpen) return null;
+
+    const vehiclesById = new Map(vehicles.map(v => [v.id, v]));
+    const customersById = new Map(customers.map(c => [c.id, c]));
+    const engineersById = new Map(engineers.map(e => [e.id, e]));
+
+    return (
+        <div className="fixed inset-0 bg-gray-900 bg-opacity-75 z-[75] flex justify-center items-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden animate-fade-in-up">
+                <div className="flex justify-between items-center p-5 border-b bg-amber-50/70">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2.5 bg-amber-500 rounded-xl text-white shadow-sm">
+                            <PauseCircle size={22} />
+                        </div>
+                        <div>
+                            <h2 className="text-xl font-black text-gray-900 leading-tight">Paused Jobs ({jobs.length})</h2>
+                            <p className="text-xs text-amber-800 font-medium">Review why workshop jobs are currently on hold</p>
+                        </div>
+                    </div>
+                    <button onClick={onClose} className="p-2 hover:bg-amber-100 rounded-full text-gray-500 hover:text-gray-800 transition-colors">
+                        <X size={22} />
+                    </button>
+                </div>
+
+                <div className="p-5 overflow-y-auto flex-1">
+                    {jobs.length === 0 ? (
+                        <div className="text-center py-12 text-gray-500">
+                            <CheckCircle size={36} className="mx-auto mb-2 text-emerald-500" />
+                            <p className="font-semibold">No paused jobs right now.</p>
+                        </div>
+                    ) : (
+                        <div className="space-y-3">
+                            {jobs.map(job => {
+                                const vehicle = vehiclesById.get(job.vehicleId);
+                                const customer = customersById.get(job.customerId);
+                                const pausedSegments = (job.segments || []).filter(s => s.status === 'Paused');
+                                const engineerNames = Array.from(new Set(
+                                    pausedSegments
+                                        .map(s => (s.engineerId ? engineersById.get(s.engineerId)?.name : null))
+                                        .filter(Boolean)
+                                )).join(', ');
+                                const segReasons = pausedSegments
+                                    .map(s => s.pauseReason)
+                                    .filter(Boolean)
+                                    .join(' • ');
+                                const reasonText = segReasons || (job as any).pauseReason || job.notes?.trim() || 'No pause reason recorded';
+
+                                return (
+                                    <div
+                                        key={job.id}
+                                        onClick={() => { onClose(); onEditJob(job.id); }}
+                                        className="p-4 rounded-xl border border-amber-200 bg-amber-50/40 hover:bg-amber-50 hover:border-amber-400 cursor-pointer transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                    >
+                                        <div className="space-y-1 min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-mono text-xs font-bold bg-white px-2 py-0.5 rounded border border-amber-200 text-gray-700">#{job.id}</span>
+                                                {vehicle?.registration && (
+                                                    <span className="font-mono text-xs font-black bg-yellow-300 text-gray-900 border border-gray-900 px-1.5 py-0.5 rounded">
+                                                        {vehicle.registration}
+                                                    </span>
+                                                )}
+                                                <span className="font-bold text-gray-900 text-sm truncate">{job.description}</span>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600">
+                                                {vehicle && <span>{vehicle.make} {vehicle.model}</span>}
+                                                {customer && <span>Customer: <strong>{getCustomerDisplayName(customer)}</strong></span>}
+                                                {engineerNames && <span>Tech: <strong>{engineerNames}</strong></span>}
+                                                {job.partsStatus && (
+                                                    <span className="px-2 py-0.5 rounded bg-white border border-gray-200 font-semibold text-[11px]">
+                                                        Parts: {job.partsStatus}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-amber-950 bg-white/80 px-2.5 py-1.5 rounded-lg border border-amber-200/80 mt-1">
+                                                <strong className="text-amber-800">Reason / Notes:</strong> {reasonText}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => { e.stopPropagation(); onClose(); onEditJob(job.id); }}
+                                            className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg whitespace-nowrap self-start sm:self-center shadow-sm"
+                                        >
+                                            Open Job
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision: (id: string, name: string) => void; onOpenPausedJobs: () => void }> = ({ onEditJob, onCheckIn, onStartWork, onPause, onRestartWork, onEngineerComplete, onOpenInquiry, onOpenAssistant, onSelectDivision, onOpenPausedJobs }) => {
     const { jobs, inquiries, vehicles, customers, roles, engineers, purchaseOrders, storageLocations, storageBookings, saveRecord, businessEntities } = useData();
     const { selectedEntityId, setCurrentView, currentUser } = useApp();
     const today = getRelativeDate(0);
@@ -329,7 +434,7 @@ const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision
 
     return (
         <div className="space-y-6 lg:space-y-0 lg:flex lg:flex-col lg:gap-6 lg:h-full">
-            <SummaryMetrics jobs={jobs} selectedEntityId={selectedEntityId} today={today} setCurrentView={setCurrentView} storageBookings={storageBookings} />
+            <SummaryMetrics jobs={jobs} selectedEntityId={selectedEntityId} today={today} setCurrentView={setCurrentView} storageBookings={storageBookings} onOpenPausedJobs={onOpenPausedJobs} />
 
             <div className="shrink-0">
                 <h3 className="text-lg font-bold text-gray-800 mb-3">Quick Actions</h3>
@@ -709,8 +814,20 @@ const UniversalRoleDashboard: React.FC<DashboardViewProps & { onSelectDivision: 
 
 const DashboardView: React.FC<DashboardViewProps> = (props) => {
     const { currentUser, selectedEntityId, setCurrentView } = useApp();
-    const { roles, forceRefresh, jobs, vehicles, storageBookings } = useData();
+    const { roles, forceRefresh, jobs, vehicles, storageBookings, customers, engineers } = useData();
     const [selectedDivision, setSelectedDivision] = React.useState<{ id: string, name: string } | null>(null);
+    const [isPausedModalOpen, setIsPausedModalOpen] = React.useState(false);
+
+    const pausedJobList = useMemo(() => {
+        return jobs.filter(j =>
+            (selectedEntityId === 'all' || j.entityId === selectedEntityId) &&
+            j.status !== 'Cancelled' &&
+            j.status !== 'Archived' &&
+            j.status !== 'Invoiced' &&
+            j.status !== 'Closed' &&
+            (j.status === 'Paused' || (j.segments || []).some(s => s.status === 'Paused'))
+        );
+    }, [jobs, selectedEntityId]);
     
     const onSelectDivision = (id: string, name: string) => {
         setSelectedDivision({ id, name });
@@ -750,13 +867,13 @@ const DashboardView: React.FC<DashboardViewProps> = (props) => {
         if (roleName.includes('director') || rawRole.includes('director')) {
             return (
                 <div className="space-y-6">
-                    <SummaryMetrics jobs={jobs} selectedEntityId={selectedEntityId || 'all'} today={today} setCurrentView={setCurrentView} storageBookings={storageBookings} />
+                    <SummaryMetrics jobs={jobs} selectedEntityId={selectedEntityId || 'all'} today={today} setCurrentView={setCurrentView} storageBookings={storageBookings} onOpenPausedJobs={() => setIsPausedModalOpen(true)} />
                     <DirectorsDashboard />
                 </div>
             );
         }
         if (rawRole.includes('admin') || rawRole.includes('dispatch')) {
-            return <AdminDispatcherDashboard {...props} onOpenInquiry={props.onOpenInquiry as any} onSelectDivision={onSelectDivision} />;
+            return <AdminDispatcherDashboard {...props} onOpenInquiry={props.onOpenInquiry as any} onSelectDivision={onSelectDivision} onOpenPausedJobs={() => setIsPausedModalOpen(true)} />;
         }
         if (rawRole.includes('engineer') || rawRole.includes('technician') || rawRole.includes('mechanic')) {
             return <EngineerDashboard {...props} />;
@@ -790,8 +907,18 @@ const DashboardView: React.FC<DashboardViewProps> = (props) => {
                 onClose={() => setSelectedDivision(null)}
                 entityName={selectedDivision?.name || ''}
                 jobs={divisionJobs}
-                storageBookings={useData().storageBookings}
+                storageBookings={storageBookings}
                 vehicles={vehicles}
+                onEditJob={props.onEditJob}
+            />
+
+            <PausedJobsModal
+                isOpen={isPausedModalOpen}
+                onClose={() => setIsPausedModalOpen(false)}
+                jobs={pausedJobList}
+                vehicles={vehicles}
+                customers={customers}
+                engineers={engineers}
                 onEditJob={props.onEditJob}
             />
         </div>
