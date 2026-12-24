@@ -40,6 +40,11 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
     const { roles } = useApp();
     const userRoleObj = roles.find(r => r.name === currentUser.role);
     const baseRole = userRoleObj ? userRoleObj.baseRole : currentUser.role;
+    const isAdminOrSuperAdmin =
+        baseRole === 'Admin' ||
+        currentUser.role === 'Admin' ||
+        currentUser.role === 'Super Admin' ||
+        Boolean(currentUser.isSuperAdmin);
     const [currentMonth, setCurrentMonth] = useState(() => dateStringToDate(getRelativeDate(0)));
     const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
     const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
@@ -81,8 +86,8 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
     const usersById = useMemo(() => new Map(users.map(u => [u.id, u])), [users]);
     
     const viewableUsers = useMemo(() => {
-        if (baseRole === 'Admin' || baseRole === 'Dispatcher') {
-            return users.sort((a, b) => a.name.localeCompare(b.name));
+        if (isAdminOrSuperAdmin || baseRole === 'Dispatcher') {
+            return [...users].sort((a, b) => a.name.localeCompare(b.name));
         }
 
         const myReports = users.filter(u => u.holidayApproverId === currentUser.id);
@@ -123,11 +128,11 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
     const holidayRemaining = holidayEntitlement - holidayTaken - compulsoryTaken - holidayPending;
 
     const approvalsRequired = useMemo(() => {
-        if (baseRole === 'Admin') {
+        if (isAdminOrSuperAdmin) {
             return absenceRequests.filter(r => r.status === 'Pending');
         }
         return absenceRequests.filter(r => r.approverId === currentUser.id && r.status === 'Pending');
-    }, [absenceRequests, currentUser.id, baseRole]);
+    }, [absenceRequests, currentUser.id, isAdminOrSuperAdmin]);
     
     const myPendingRequests = useMemo(() => {
         return absenceRequests.filter(r => r.userId === currentUser.id && r.status === 'Pending');
@@ -294,7 +299,7 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
                         <label className="text-sm font-medium text-gray-700">View:</label>
                         {viewableUsers.length > 1 ? (
                             <select value={viewingUserId} onChange={e => setViewingUserId(e.target.value)} className="p-2 border rounded-lg bg-white">
-                                {(baseRole === 'Admin' || baseRole === 'Dispatcher') && <option value="all">All Staff</option>}
+                                {(isAdminOrSuperAdmin || baseRole === 'Dispatcher') && <option value="all">All Staff</option>}
                                 {viewableUsers.map(user => (
                                     <option key={user.id} value={user.id}>{user.id === currentUser.id ? `My Absences (${user.name})` : user.name}</option>
                                 ))}
@@ -305,13 +310,13 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
                     </div>
                 </div>
                  <div className="flex items-center gap-2">
-                    {baseRole === 'Admin' && (
+                    {isAdminOrSuperAdmin && (
                         <button onClick={() => setIsBulkModalOpen(true)} className="flex items-center gap-2 py-2 px-4 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg shadow-md transition-all">
                             <PlusCircle size={16}/> Bulk Compulsory Leave
                         </button>
                     )}
                     <button onClick={() => { setEditingRequest(null); setDefaultDateForModal(null); setIsRequestModalOpen(true); }} className="flex items-center gap-2 py-2 px-4 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 transition-all">
-                        <PlusCircle size={16}/> Request Absence
+                        <PlusCircle size={16}/> {isAdminOrSuperAdmin ? 'Add / Request Absence' : 'Request Absence'}
                     </button>
                 </div>
             </header>
@@ -345,11 +350,21 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
                                     <div className="flex-grow min-h-0 mt-1 space-y-1 overflow-y-auto pr-2">
                                         {dayInfo.absences.map(req => {
                                             const isComp = req.type === 'Compulsory';
-                                            const bgClass = isComp ? 'bg-purple-100 text-purple-800 border-purple-200' : statusColors[req.status];
+                                            const bgClass = isComp
+                                                ? 'bg-purple-100 text-purple-800 border-purple-200'
+                                                : req.withoutPriorNotice
+                                                    ? 'bg-rose-100 text-rose-800 border-rose-200'
+                                                    : statusColors[req.status];
+                                            const tooltipParts = [
+                                                `${usersById.get(req.userId)?.name} - ${req.type}`,
+                                                req.withoutPriorNotice ? 'Without prior notice' : '',
+                                                req.reason ? `Reason: ${req.reason}` : '',
+                                                req.notes ? `Notes: ${req.notes}` : '',
+                                            ].filter(Boolean);
                                             return (
                                                 <div 
                                                     key={req.id} 
-                                                    title={`${usersById.get(req.userId)?.name} - ${req.type}`} 
+                                                    title={tooltipParts.join(' | ')} 
                                                     onClick={(e) => {
                                                         e.stopPropagation();
                                                         setEditingRequest(req);
@@ -357,7 +372,12 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
                                                     }}
                                                     className={`p-1 rounded text-xs cursor-pointer hover:opacity-80 transition-opacity border ${bgClass}`}
                                                 >
-                                                    <p className="font-semibold truncate">{`${usersById.get(req.userId)?.name} (${req.type})`}</p>
+                                                    <p className="font-semibold truncate">
+                                                        {`${usersById.get(req.userId)?.name} (${req.type}${req.withoutPriorNotice ? ' • Unplanned' : ''})`}
+                                                    </p>
+                                                    {req.reason && (
+                                                        <p className="text-[10px] opacity-85 truncate">{req.reason}</p>
+                                                    )}
                                                 </div>
                                             );
                                         })}
@@ -427,8 +447,9 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
                                {approvalsRequired.map(req => (
                                    <div key={req.id} className="p-3 bg-amber-50 rounded-lg border border-amber-200">
                                        <p className="font-bold">{usersById.get(req.userId)?.name}</p>
-                                       <p className="text-xs">{req.type} - {req.daysTaken} day(s)</p>
+                                       <p className="text-xs">{req.type} - {req.daysTaken} day(s){req.withoutPriorNotice ? ' (Unplanned)' : ''}</p>
                                        <p className="text-xs">{req.startDate} to {req.endDate}</p>
+                                       {req.reason && <p className="text-xs font-medium mt-1 text-amber-900">Reason: {req.reason}</p>}
                                        {req.notes && <p className="text-xs italic mt-1 text-gray-600">"{req.notes}"</p>}
                                        <div className="flex justify-between items-center mt-2">
                                             <button onClick={() => { setEditingRequest(req); setIsRequestModalOpen(true); }} className="text-xs text-indigo-600 font-semibold hover:underline">View Details / Edit</button>
@@ -455,6 +476,7 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
                     requestToEdit={editingRequest}
                     bankHolidays={bankHolidays}
                     defaultDate={defaultDateForModal}
+                    defaultUserId={viewingUserId !== 'all' ? viewingUserId : currentUser.id}
                 />
             )}
             {isBulkModalOpen && (

@@ -1097,7 +1097,7 @@ export interface StorageBooking {
     checkOutPhotos?: CheckInPhoto[];
     mileage?: number;
 }
-export type AbsenceType = 'Holiday' | 'Sickness' | 'Appointment' | 'Unpaid Leave' | 'Race Support' | 'Training' | 'Compulsory';
+export type AbsenceType = 'Holiday' | 'Sickness' | 'Compassionate' | 'Appointment' | 'Unpaid Leave' | 'Unauthorised' | 'Race Support' | 'Training' | 'Compulsory';
 export type AbsenceRequestStatus = 'Pending' | 'Approved' | 'Rejected';
 
 export interface AbsenceRequest {
@@ -1111,6 +1111,8 @@ export interface AbsenceRequest {
     type: AbsenceType;
     status: AbsenceRequestStatus;
     daysTaken: number;
+    withoutPriorNotice?: boolean;
+    reason?: string;
     notes?: string;
     requestedAt?: string;
     actionedAt?: string;

@@ -1,5 +1,5 @@
 // Service Worker for BROOKSPEED Intelligent Scheduler PWA
-const CACHE_NAME = 'brookspeed-cache-v8.02.275';
+const CACHE_NAME = 'brookspeed-cache-v8.02.276';
 const STATIC_ASSETS = [
     '/',
     '/index.html',
