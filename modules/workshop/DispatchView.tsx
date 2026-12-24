@@ -109,7 +109,7 @@ const DispatchView: React.FC<DispatchViewProps> = ({
         unallocatedJobs,
         allocatedSegmentsByLift
     } = useDispatchFilters({
-        jobs: jobs.filter(job => job.status !== 'Cancelled'),
+        jobs: jobs.filter(job => job.status !== 'Cancelled' && job.status !== 'Archived'),
         lifts,
         engineers,
         businessEntities,
@@ -283,6 +283,7 @@ const DispatchView: React.FC<DispatchViewProps> = ({
         jobs.forEach(job => {
             if (
                 job.status === 'Cancelled' ||
+                job.status === 'Archived' ||
                 job.status === 'Invoiced' ||
                 job.status === 'Closed' ||
                 job.vehicleStatus === 'Awaiting Collection' ||
