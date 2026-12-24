@@ -8,9 +8,11 @@ export interface UsePersistentStateOptions {
     deferMs?: number;
     /** Minimum ms between automatic background Firestore full-collection reads when IndexedDB cache is present. */
     syncTtlMs?: number;
+    /** When true, an empty Firestore collection ([]) stays [] instead of falling back to seed initialValue. */
+    allowEmptyFromDb?: boolean;
 }
 
-const SYNC_TS_PREFIX = 'brooks_sync_ts_';
+const SYNC_TS_PREFIX = 'brooks_sync_ts_v2_';
 
 /**
  * A hook to manage state that is persisted in IndexedDB and synchronized with Firestore.
@@ -24,12 +26,14 @@ export function usePersistentState<T>(
 ): UsePersistentStateTuple<T> {
     const deferMs = options?.deferMs ?? 0;
     const syncTtlMs = options?.syncTtlMs ?? 5 * 60 * 1000;
+    const allowEmptyFromDb = options?.allowEmptyFromDb ?? false;
 
-    // Initialize state with the provided default initialValue.
+    // Initialize state with the provided default initialValue (or empty array if transactional allowEmptyFromDb).
     // The actual state will be loaded asynchronously from IndexedDB and/or Firestore.
-    const [state, setState] = useState<T>(() =>
-        typeof initialValue === 'function' ? (initialValue as () => T)() : initialValue
-    );
+    const [state, setState] = useState<T>(() => {
+        if (allowEmptyFromDb) return ([] as unknown) as T;
+        return typeof initialValue === 'function' ? (initialValue as () => T)() : initialValue;
+    });
     
     // Flag to prevent writing to IndexedDB before the initial state has been loaded.
     const [isInitialized, setIsInitialized] = useState(skipLoad);
@@ -43,7 +47,9 @@ export function usePersistentState<T>(
             const dbValue = await getAll(key); // Fetches all documents from the Firestore collection.
             const derivedInitialValue = typeof initialValue === 'function' ? (initialValue as () => T)() : initialValue;
             
-            const newState = (dbValue && (dbValue as any[]).length > 0) ? dbValue : derivedInitialValue;
+            const newState = allowEmptyFromDb
+                ? (Array.isArray(dbValue) ? dbValue : [])
+                : ((dbValue && (dbValue as any[]).length > 0) ? dbValue : derivedInitialValue);
             
             skipNextIdbWriteRef.current = true;
             await idbSet(key, newState); // Update the IndexedDB cache.
@@ -52,7 +58,7 @@ export function usePersistentState<T>(
         } catch (error) {
             console.error(`[Sync] Failed to refresh '${key}' from Firestore:`, error);
         }
-    }, [key, initialValue, skipLoad]);
+    }, [key, initialValue, skipLoad, allowEmptyFromDb]);
 
     // Effect to load initial data on component mount (Part 1: instant cache, Part 2: background Firestore sync).
     useEffect(() => {

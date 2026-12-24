@@ -68,7 +68,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const stateHooks = {
         // Tier 1A: Fast basic startup info (blocks initial isDataLoaded only on lightweight config & active jobs)
-        brooks_jobs: usePersistentState<T.Job[]>('brooks_jobs', getInitialJobs, skipLoad, { syncTtlMs: 30 * 60 * 1000 }),
+        brooks_jobs: usePersistentState<T.Job[]>('brooks_jobs', getInitialJobs, skipLoad, { syncTtlMs: 30 * 60 * 1000, allowEmptyFromDb: true }),
         brooks_engineers: usePersistentState<T.Engineer[]>('brooks_engineers', getInitialEngineers, skipLoad, { syncTtlMs: 60 * 60 * 1000 }),
         brooks_lifts: usePersistentState<T.Lift[]>('brooks_lifts', getInitialLifts, skipLoad, { syncTtlMs: 60 * 60 * 1000 }),
         brooks_businessEntities: usePersistentState<T.BusinessEntity[]>('brooks_businessEntities', getInitialBusinessEntities, skipLoad, { syncTtlMs: 4 * 60 * 60 * 1000 }),
@@ -78,28 +78,28 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Tier 1B: Large core datasets (instant IDB cache hydration + 120ms non-blocking background preload)
         brooks_vehicles: usePersistentState<T.Vehicle[]>('brooks_vehicles', getInitialVehicles, skipLoad, { deferMs: 120, syncTtlMs: 60 * 60 * 1000 }),
         brooks_customers: usePersistentState<T.Customer[]>('brooks_customers', getInitialCustomers, skipLoad, { deferMs: 120, syncTtlMs: 60 * 60 * 1000 }),
-        brooks_estimates: usePersistentState<T.Estimate[]>('brooks_estimates', getInitialEstimates, skipLoad, { deferMs: 180, syncTtlMs: 30 * 60 * 1000 }),
-        brooks_inquiries: usePersistentState<T.Inquiry[]>('brooks_inquiries', getInitialInquiries, skipLoad, { deferMs: 240, syncTtlMs: 30 * 60 * 1000 }),
+        brooks_estimates: usePersistentState<T.Estimate[]>('brooks_estimates', getInitialEstimates, skipLoad, { deferMs: 180, syncTtlMs: 30 * 60 * 1000, allowEmptyFromDb: true }),
+        brooks_inquiries: usePersistentState<T.Inquiry[]>('brooks_inquiries', getInitialInquiries, skipLoad, { deferMs: 240, syncTtlMs: 30 * 60 * 1000, allowEmptyFromDb: true }),
 
         // Tier 2A: Secondary workshop collections (staggered background sync + 30m-4h cache TTL)
         brooks_servicePackages: usePersistentState<T.ServicePackage[]>('brooks_servicePackages', getInitialServicePackages, skipLoad, { deferMs: 450, syncTtlMs: 60 * 60 * 1000 }),
         brooks_parts: usePersistentState<T.Part[]>('brooks_parts', getInitialParts, skipLoad, { deferMs: 550, syncTtlMs: 60 * 60 * 1000 }),
-        brooks_invoices: usePersistentState<T.Invoice[]>('brooks_invoices', getInitialInvoices, skipLoad, { deferMs: 650, syncTtlMs: 30 * 60 * 1000 }),
-        brooks_purchaseOrders: usePersistentState<T.PurchaseOrder[]>('brooks_purchaseOrders', getInitialPurchaseOrders, skipLoad, { deferMs: 750, syncTtlMs: 30 * 60 * 1000 }),
-        brooks_purchases: usePersistentState<T.Purchase[]>('brooks_purchases', getInitialPurchases, skipLoad, { deferMs: 850, syncTtlMs: 30 * 60 * 1000 }),
+        brooks_invoices: usePersistentState<T.Invoice[]>('brooks_invoices', getInitialInvoices, skipLoad, { deferMs: 650, syncTtlMs: 30 * 60 * 1000, allowEmptyFromDb: true }),
+        brooks_purchaseOrders: usePersistentState<T.PurchaseOrder[]>('brooks_purchaseOrders', getInitialPurchaseOrders, skipLoad, { deferMs: 750, syncTtlMs: 30 * 60 * 1000, allowEmptyFromDb: true }),
+        brooks_purchases: usePersistentState<T.Purchase[]>('brooks_purchases', getInitialPurchases, skipLoad, { deferMs: 850, syncTtlMs: 30 * 60 * 1000, allowEmptyFromDb: true }),
         brooks_suppliers: usePersistentState<T.Supplier[]>('brooks_suppliers', getInitialSuppliers, skipLoad, { deferMs: 950, syncTtlMs: 60 * 60 * 1000 }),
-        brooks_absenceRequests: usePersistentState<T.AbsenceRequest[]>('brooks_absenceRequests', getInitialAbsenceRequests, skipLoad, { deferMs: 950, syncTtlMs: 30 * 60 * 1000 }),
-        brooks_reminders: usePersistentState<T.Reminder[]>('brooks_reminders', getInitialReminders, skipLoad, { deferMs: 1050, syncTtlMs: 30 * 60 * 1000 }),
+        brooks_absenceRequests: usePersistentState<T.AbsenceRequest[]>('brooks_absenceRequests', getInitialAbsenceRequests, skipLoad, { deferMs: 950, syncTtlMs: 30 * 60 * 1000, allowEmptyFromDb: true }),
+        brooks_reminders: usePersistentState<T.Reminder[]>('brooks_reminders', getInitialReminders, skipLoad, { deferMs: 1050, syncTtlMs: 30 * 60 * 1000, allowEmptyFromDb: true }),
         brooks_inspectionDiagrams: usePersistentState<T.InspectionDiagram[]>('brooks_inspectionDiagrams', getInitialInspectionDiagrams, skipLoad, { deferMs: 1150, syncTtlMs: 4 * 60 * 60 * 1000 }),
         brooks_inspectionTemplates: usePersistentState<T.InspectionTemplate[]>('brooks_inspectionTemplates', getInitialInspectionTemplates, skipLoad, { deferMs: 1150, syncTtlMs: 4 * 60 * 60 * 1000 }),
 
         // Tier 2B: Commercial suites & heavy audit/ledger logs (background sync + 30m-4h cache TTL)
         brooks_rentalVehicles: usePersistentState<T.RentalVehicle[]>('brooks_rentalVehicles', getInitialRentalVehicles, skipLoad, { deferMs: 1300, syncTtlMs: 60 * 60 * 1000 }),
-        brooks_rentalBookings: usePersistentState<T.RentalBooking[]>('brooks_rentalBookings', getInitialRentalBookings, skipLoad, { deferMs: 1350, syncTtlMs: 30 * 60 * 1000 }),
-        brooks_saleVehicles: usePersistentState<T.SaleVehicle[]>('brooks_saleVehicles', getInitialSaleVehicles, skipLoad, { deferMs: 1400, syncTtlMs: 30 * 60 * 1000 }),
+        brooks_rentalBookings: usePersistentState<T.RentalBooking[]>('brooks_rentalBookings', getInitialRentalBookings, skipLoad, { deferMs: 1350, syncTtlMs: 30 * 60 * 1000, allowEmptyFromDb: true }),
+        brooks_saleVehicles: usePersistentState<T.SaleVehicle[]>('brooks_saleVehicles', getInitialSaleVehicles, skipLoad, { deferMs: 1400, syncTtlMs: 30 * 60 * 1000, allowEmptyFromDb: true }),
         brooks_saleOverheadPackages: usePersistentState<T.SaleOverheadPackage[]>('brooks_saleOverheadPackages', getInitialSaleOverheadPackages, skipLoad, { deferMs: 1450, syncTtlMs: 4 * 60 * 60 * 1000 }),
-        brooks_prospects: usePersistentState<T.Prospect[]>('brooks_prospects', getInitialProspects, skipLoad, { deferMs: 1500, syncTtlMs: 30 * 60 * 1000 }),
-        brooks_storageBookings: usePersistentState<T.StorageBooking[]>('brooks_storageBookings', getInitialStorageBookings, skipLoad, { deferMs: 1550, syncTtlMs: 60 * 60 * 1000 }),
+        brooks_prospects: usePersistentState<T.Prospect[]>('brooks_prospects', getInitialProspects, skipLoad, { deferMs: 1500, syncTtlMs: 30 * 60 * 1000, allowEmptyFromDb: true }),
+        brooks_storageBookings: usePersistentState<T.StorageBooking[]>('brooks_storageBookings', getInitialStorageBookings, skipLoad, { deferMs: 1550, syncTtlMs: 60 * 60 * 1000, allowEmptyFromDb: true }),
         brooks_storageLocations: usePersistentState<T.StorageLocation[]>('brooks_storageLocations', getInitialStorageLocations, skipLoad, { deferMs: 1600, syncTtlMs: 4 * 60 * 60 * 1000 }),
         brooks_batteryChargers: usePersistentState<T.BatteryCharger[]>('brooks_batteryChargers', getInitialBatteryChargers, skipLoad, { deferMs: 1650, syncTtlMs: 60 * 60 * 1000 }),
         brooks_nominalCodes: usePersistentState<T.NominalCode[]>('brooks_nominalCodes', getInitialNominalCodes, skipLoad, { deferMs: 1700, syncTtlMs: 4 * 60 * 60 * 1000 }),
@@ -107,7 +107,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         brooks_discountCodes: usePersistentState<T.DiscountCode[]>('brooks_discountCodes', getInitialDiscountCodes, skipLoad, { deferMs: 1800, syncTtlMs: 4 * 60 * 60 * 1000 }),
         brooks_financialBaselines: usePersistentState<T.FinancialBaseline[]>('brooks_financialBaselines', getInitialFinancialBaselines, skipLoad, { deferMs: 1850, syncTtlMs: 4 * 60 * 60 * 1000 }),
         brooks_trainingRecords: usePersistentState<T.TrainingRecord[]>('brooks_trainingRecords', getInitialTrainingRecords, skipLoad, { deferMs: 1900, syncTtlMs: 4 * 60 * 60 * 1000 }),
-        brooks_auditLog: usePersistentState<T.AuditLogEntry[]>('brooks_auditLog', getInitialAuditLog, skipLoad, { deferMs: 2000, syncTtlMs: 4 * 60 * 60 * 1000 }),
+        brooks_auditLog: usePersistentState<T.AuditLogEntry[]>('brooks_auditLog', getInitialAuditLog, skipLoad, { deferMs: 2000, syncTtlMs: 4 * 60 * 60 * 1000, allowEmptyFromDb: true }),
     };
     
     const stateHooksRef = useRef(stateHooks);
