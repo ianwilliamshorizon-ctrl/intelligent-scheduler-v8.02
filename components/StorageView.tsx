@@ -151,7 +151,10 @@ const ManageStorageBookingModal = ({
         <div className="fixed inset-0 bg-gray-900 bg-opacity-75 z-[60] flex justify-center items-center p-4">
             <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
                 <header className="flex-shrink-0 p-4 border-b">
-                    <h2 className="text-xl font-bold text-indigo-700">{vehicle?.registration} - Storage Details</h2>
+                    <h2 className="text-xl font-bold text-indigo-700 flex items-center gap-2">
+                        <span className="font-mono font-black tracking-wider uppercase bg-yellow-300 text-gray-900 border-2 border-gray-900 px-2 py-0.5 rounded text-sm shadow-sm">{vehicle?.registration}</span>
+                        <span>- Storage Details</span>
+                    </h2>
                 </header>
                 <main className="flex-grow overflow-y-auto p-6 space-y-4">
                     <Section title="Booking Details" icon={Calendar} defaultOpen>
@@ -686,7 +689,7 @@ const StorageView: React.FC<StorageViewProps> = ({ entity, onSaveBooking, onBook
                                     <div className="flex-grow flex flex-col justify-between mt-2 text-sm text-gray-700 space-y-2">
                                         <div>
                                             <p className="font-semibold">{vehicle?.make} {vehicle?.model}</p>
-                                            <p className="font-mono bg-gray-200 px-1.5 py-0.5 rounded text-xs text-gray-600 inline-block">{vehicle?.registration}</p>
+                                            <p className="font-mono font-black tracking-wider uppercase bg-yellow-300 text-gray-900 border-2 border-gray-900 px-2 py-0.5 rounded text-xs shadow-sm inline-block mt-1">{vehicle?.registration}</p>
                                             <p className="text-xs mt-1">Owner: {customer?.forename} {customer?.surname}</p>
                                         </div>
                                         <div className="flex justify-between items-center">
