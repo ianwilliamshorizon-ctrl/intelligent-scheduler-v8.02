@@ -2,6 +2,8 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { User, AbsenceRequest, AbsenceRequestStatus } from '../types';
 import { ChevronLeft, ChevronRight, PlusCircle, Check, X } from 'lucide-react';
 import { useApp } from '../core/state/AppContext';
+import { useData } from '../core/state/DataContext';
+import { toast } from 'react-toastify';
 import { formatDate, dateStringToDate, getRelativeDate, addDays } from '../core/utils/dateUtils';
 import AbsenceRequestModal from './AbsenceRequestModal';
 import { useAuditLogger } from '../core/hooks/useAuditLogger';
@@ -38,6 +40,7 @@ interface AbsenceViewProps {
 
 const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRequests, setAbsenceRequests }) => {
     const { roles } = useApp();
+    const { saveRecord } = useData();
     const userRoleObj = roles.find(r => r.name === currentUser.role);
     const baseRole = userRoleObj ? userRoleObj.baseRole : currentUser.role;
     const isAdminOrSuperAdmin =
@@ -49,7 +52,9 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
     const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
     const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
     const [editingRequest, setEditingRequest] = useState<AbsenceRequest | null>(null);
-    const [viewingUserId, setViewingUserId] = useState<string>(currentUser.id); // 'all' or a user ID
+    const [viewingUserId, setViewingUserId] = useState<string>(
+        isAdminOrSuperAdmin || baseRole === 'Dispatcher' ? 'all' : currentUser.id
+    ); // 'all' or a user ID
     const [bankHolidays, setBankHolidays] = useState<Map<string, string>>(new Map());
     const [defaultDateForModal, setDefaultDateForModal] = useState<string | null>(null);
     const { logEvent } = useAuditLogger();
@@ -139,23 +144,14 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
     }, [absenceRequests, currentUser.id]);
 
     const handleSaveRequest = async (request: AbsenceRequest) => {
-        setAbsenceRequests(prev => {
-            const existingIndex = prev.findIndex(r => r.id === request.id);
-            if (existingIndex > -1) {
-                const newRequests = [...prev];
-                newRequests[existingIndex] = request;
-                return newRequests;
-            } else {
-                return [...prev, request];
-            }
-        });
-        setIsRequestModalOpen(false);
-        setEditingRequest(null);
-
         try {
-            await saveDocument('brooks_absenceRequests', request);
+            await saveRecord('absenceRequests', request);
+            setIsRequestModalOpen(false);
+            setEditingRequest(null);
+            toast.success('Absence saved.');
         } catch (error) {
             console.error("Failed to save absence request to Firestore:", error);
+            toast.error('Failed to save absence to database. Please try again.');
         }
     };
     
@@ -167,8 +163,10 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
 
             try {
                 await deleteDocument('brooks_absenceRequests', requestId);
+                toast.success('Absence cancelled.');
             } catch (error) {
                 console.error("Failed to delete absence request from Firestore:", error);
+                toast.error('Failed to delete absence from database.');
             }
         }
     };
@@ -178,28 +176,25 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
         if (request) {
             logEvent(status === 'Approved' ? 'APPROVE' : 'DECLINE', 'AbsenceRequest', requestId, `${status} absence request for ${usersById.get(request.userId)?.name}.`);
             const updated = { ...request, status, actionedAt: new Date().toISOString() };
-            
-            setAbsenceRequests(prev => prev.map(r => 
-                r.id === requestId 
-                ? updated 
-                : r
-            ));
 
             try {
-                await saveDocument('brooks_absenceRequests', updated);
+                await saveRecord('absenceRequests', updated);
+                toast.success(`Absence ${status.toLowerCase()}.`);
             } catch (error) {
                 console.error("Failed to update absence request status in Firestore:", error);
+                toast.error('Failed to update absence status.');
             }
         }
     };
 
     const handleSaveBulkCompulsory = async (newRequests: AbsenceRequest[]) => {
-        setAbsenceRequests(prev => [...prev, ...newRequests]);
         try {
-            await Promise.all(newRequests.map(req => saveDocument('brooks_absenceRequests', req)));
+            await Promise.all(newRequests.map(req => saveRecord('absenceRequests', req)));
             logEvent('CREATE', 'AbsenceRequest', 'bulk', `Created bulk compulsory leave for ${newRequests.length} users.`);
+            toast.success(`Saved compulsory leave for ${newRequests.length} staff.`);
         } catch (error) {
             console.error("Failed to save bulk compulsory leave to Firestore:", error);
+            toast.error('Failed to save bulk compulsory leave.');
         }
     };
 
@@ -221,8 +216,8 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
                 const dateStr = formatDate(currentDate);
                 const dayOfWeek = currentDate.getUTCDay();
 
-                // Only show absence on working days (Mon-Fri) that are not bank holidays
-                if (dayOfWeek >= 1 && dayOfWeek <= 5 && !holidaySet.has(dateStr)) {
+                // Only show absence on working days (Mon-Sat) that are not bank holidays
+                if (dayOfWeek >= 1 && dayOfWeek <= 6 && !holidaySet.has(dateStr)) {
                      if (!map.has(dateStr)) map.set(dateStr, []);
                      map.get(dateStr)!.push(req);
                 }

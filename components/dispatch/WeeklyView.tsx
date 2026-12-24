@@ -5,6 +5,7 @@ import { Gauge, Settings2, Warehouse, Plus } from 'lucide-react';
 import { useData } from '../../core/state/DataContext';
 import { useApp } from '../../core/state/AppContext';
 import { addDays, formatDate } from '../../core/utils/dateUtils';
+import { getMotTesterAvailabilityForDate } from '../../core/utils/motAvailabilityUtils';
 import { getCustomerDisplayName } from '../../core/utils/customerUtils';
 import { CAPACITY_THRESHOLD_WARNING } from '../../constants';
 import { SummaryJobCard } from '../shared/SummaryJobCard';
@@ -43,8 +44,8 @@ export const WeeklyView: React.FC<WeeklyViewProps> = (props) => {
         onQcApprove, onEngineerComplete 
     } = props;
 
-    const { jobs, vehicles, customers, businessEntities, engineers, purchaseOrders, storageLocations, saveRecord } = useData();
-    const { selectedEntityId, currentUser } = useApp();
+    const { jobs, vehicles, customers, businessEntities, engineers, purchaseOrders, storageLocations, saveRecord, absenceRequests } = useData();
+    const { selectedEntityId, currentUser, users } = useApp();
     const [viewMode, setViewMode] = useState<'standard' | 'summary'>('standard');
 
     const vehiclesById = useMemo(() => new Map(vehicles.map(v => [v.id, v])), [vehicles]);
@@ -120,6 +121,10 @@ export const WeeklyView: React.FC<WeeklyViewProps> = (props) => {
                         const dateStr = formatDate(day);
                         const allocatedHours = allocatedHoursByDay.get(dateStr) || 0;
                         const capacityInfo = getCapacityInfo(allocatedHours, dailyCapacityHours);
+                        const isSunday = day.getUTCDay() === 0;
+                        const motAvail = !isSunday
+                            ? getMotTesterAvailabilityForDate(dateStr, selectedEntityId, users, engineers, absenceRequests)
+                            : null;
 
                         return (
                             <div key={day.toISOString()} className="flex flex-col items-center justify-start gap-1 group relative">
@@ -145,6 +150,26 @@ export const WeeklyView: React.FC<WeeklyViewProps> = (props) => {
                                         {allocatedHours.toFixed(1)}h / {dailyCapacityHours}h
                                     </span>
                                 </div>
+                                {motAvail && (
+                                    <span
+                                        title={
+                                            motAvail.totalTesters === 0
+                                                ? 'No MOT Tester configured for this site'
+                                                : motAvail.hasAvailableTester
+                                                    ? `MOT Tester on site: ${motAvail.availableTesters.map(t => t.name).join(', ')}`
+                                                    : `No MOT Tester (${motAvail.absentTesters.map(a => `${a.tester.name}: ${a.absence.type}`).join(', ')})`
+                                        }
+                                        className={`w-full text-center px-1.5 py-0.5 rounded text-[10px] font-bold border truncate ${
+                                            motAvail.hasAvailableTester
+                                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                                : 'bg-rose-100 text-rose-800 border-rose-300'
+                                        }`}
+                                    >
+                                        {motAvail.hasAvailableTester
+                                            ? `MOT: ${motAvail.availableTesters.map(t => t.name.split(' ')[0]).join(', ')}`
+                                            : 'No MOT Tester'}
+                                    </span>
+                                )}
                             </div>
                         );
                     })}

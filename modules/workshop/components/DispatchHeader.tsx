@@ -12,6 +12,9 @@ import {
     PhoneCall
 } from 'lucide-react';
 import { formatReadableDate, formatDate, addDays, dateStringToDate } from '../../../core/utils/dateUtils';
+import { getMotTesterAvailabilityForDate } from '../../../core/utils/motAvailabilityUtils';
+import { useApp } from '../../../core/state/AppContext';
+import { useData } from '../../../core/state/DataContext';
 import { CapacityViewTab } from '../../../components/dispatch/capacity/capacityTypes';
 
 export type DispatchViewMode = CapacityViewTab;
@@ -51,6 +54,9 @@ export const DispatchHeader: React.FC<DispatchHeaderProps> = ({
     onOpenLaborTally,
     warningsCount = 0
 }) => {
+    const { users, selectedEntityId } = useApp();
+    const { engineers, absenceRequests } = useData();
+    const motAvailability = getMotTesterAvailabilityForDate(currentDate, selectedEntityId, users, engineers, absenceRequests);
     const handlePrevDay = () => setCurrentDate(formatDate(addDays(new Date(currentDate), -1)));
     const handleNextDay = () => setCurrentDate(formatDate(addDays(new Date(currentDate), 1)));
 
@@ -157,6 +163,24 @@ export const DispatchHeader: React.FC<DispatchHeaderProps> = ({
                             <button onClick={handleNextDay} className="no-print p-2 rounded-full hover:bg-slate-100 flex-shrink-0 cursor-pointer" title="Next Day">
                                 <ChevronRight size={18}/>
                             </button>
+                            <span
+                                title={
+                                    motAvailability.totalTesters === 0
+                                        ? 'No staff member configured as an MOT Tester for this site'
+                                        : motAvailability.hasAvailableTester
+                                            ? `MOT Tester on site: ${motAvailability.availableTesters.map(t => t.name).join(', ')}`
+                                            : `All MOT Testers off: ${motAvailability.absentTesters.map(a => `${a.tester.name} (${a.absence.type})`).join(', ')}`
+                                }
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border whitespace-nowrap ${
+                                    motAvailability.hasAvailableTester
+                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                        : 'bg-rose-100 text-rose-800 border-rose-300'
+                                }`}
+                            >
+                                {motAvailability.hasAvailableTester
+                                    ? `MOT: ${motAvailability.availableTesters.map(t => t.name.split(' ')[0]).join(', ')}`
+                                    : 'No MOT Tester'}
+                            </span>
                         </>
                     )}
                     {(viewMode === 'capacity-weekly' || viewMode === 'week') && (

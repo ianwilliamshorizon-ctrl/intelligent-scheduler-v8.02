@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Job, Lift, Engineer, AbsenceRequest, BusinessEntity } from '../../../types';
 import { formatDate, addDays } from '../../../core/utils/dateUtils';
+import { getMotTesterAvailabilityForDate } from '../../../core/utils/motAvailabilityUtils';
 import { 
     calculateWeeklyCapacitySummary, 
     exportWeeklyCapacityCSV, 
@@ -316,13 +317,34 @@ export const WeeklyCapacityOverview: React.FC<WeeklyCapacityOverviewProps> = ({
                                     >
                                         {/* 1. Day Name */}
                                         <td className="py-3.5 px-4 font-bold text-slate-800">
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
                                                 <span>{day.dayName}</span>
                                                 {day.isHoliday && (
                                                     <span className="text-[10px] font-semibold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">
                                                         {day.holidayName || 'Holiday'}
                                                     </span>
                                                 )}
+                                                {!day.isWeekend && (() => {
+                                                    const motAvail = getMotTesterAvailabilityForDate(day.date, selectedEntityId, users, engineers, absences);
+                                                    return (
+                                                        <span
+                                                            title={
+                                                                motAvail.hasAvailableTester
+                                                                    ? `MOT Tester on site: ${motAvail.availableTesters.map(t => t.name).join(', ')}`
+                                                                    : 'No MOT Tester on site'
+                                                            }
+                                                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                                                motAvail.hasAvailableTester
+                                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                    : 'bg-rose-100 text-rose-800 border-rose-300'
+                                                            }`}
+                                                        >
+                                                            {motAvail.hasAvailableTester
+                                                                ? `MOT: ${motAvail.availableTesters.map(t => t.name.split(' ')[0]).join(', ')}`
+                                                                : 'No MOT'}
+                                                        </span>
+                                                    );
+                                                })()}
                                             </div>
                                         </td>
 

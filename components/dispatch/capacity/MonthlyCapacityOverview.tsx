@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Job, Lift, Engineer, AbsenceRequest, BusinessEntity } from '../../../types';
 import { formatDate, addDays, getRelativeDate } from '../../../core/utils/dateUtils';
+import { getMotTesterAvailabilityForDate } from '../../../core/utils/motAvailabilityUtils';
 import { 
     calculateMonthlyCapacitySummary, 
     exportMonthlyCapacityCSV, 
@@ -352,6 +353,25 @@ export const MonthlyCapacityOverview: React.FC<MonthlyCapacityOverviewProps> = (
                                             <Users size={11} className="text-slate-400" />
                                             <span>{day.activeEngineersCount}/{day.totalEngineersCount} Techs</span>
                                         </span>
+                                        {!day.isWeekend && (() => {
+                                            const motAvail = getMotTesterAvailabilityForDate(day.date, selectedEntityId, users, engineers, absences);
+                                            return (
+                                                <span
+                                                    title={
+                                                        motAvail.hasAvailableTester
+                                                            ? `MOT Tester on site: ${motAvail.availableTesters.map(t => t.name).join(', ')}`
+                                                            : 'No MOT Tester on site'
+                                                    }
+                                                    className={`text-[9px] font-black px-1.5 py-0.2 rounded border ${
+                                                        motAvail.hasAvailableTester
+                                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                            : 'bg-rose-100 text-rose-800 border-rose-300'
+                                                    }`}
+                                                >
+                                                    {motAvail.hasAvailableTester ? 'MOT ✓' : 'No MOT'}
+                                                </span>
+                                            );
+                                        })()}
                                         {day.availableHours > 0 && (
                                             <span className="text-[10px] text-slate-400 font-semibold">
                                                 {day.bookedHours}h / {day.availableHours}h
