@@ -3,6 +3,9 @@ import React, { useMemo } from 'react';
 import { PlusCircle, Car, Gauge } from 'lucide-react';
 import { Job, Vehicle, Customer, JobSegment, AbsenceRequest, RentalBooking } from '../types';
 import { formatDate, dateStringToDate, getRelativeDate, addDays } from '../core/utils/dateUtils';
+import { getMotTesterAvailabilityForDate } from '../core/utils/motAvailabilityUtils';
+import { useApp } from '../core/state/AppContext';
+import { useData } from '../core/state/DataContext';
 import { CAPACITY_THRESHOLD_WARNING } from '../constants';
 import { getCustomerDisplayName } from '../core/utils/customerUtils';
 
@@ -77,6 +80,8 @@ export interface BookingCalendarViewProps {
 }
 
 export const BookingCalendarView: React.FC<BookingCalendarViewProps> = ({ jobs, vehicles, customers, onAddJob, onDragStart, maxDailyCapacityHours, absencesByDate, onDayClick, onEditJob, currentMonthDate, selectedDate }) => {
+    const { users, selectedEntityId } = useApp();
+    const { engineers, absenceRequests } = useData();
     const vehiclesById = useMemo(() => new Map(vehicles.map(v => [v.id, v])), [vehicles]);
     const customersById = useMemo(() => new Map(customers.map(c => [c.id, c])), [customers]);
 
@@ -165,6 +170,9 @@ export const BookingCalendarView: React.FC<BookingCalendarViewProps> = ({ jobs, 
                         const capacity = getCapacityInfo(dayInfo.totalHours, effectiveCapacity);
                         const dayJobs = dayInfo.segments;
                         const isSelected = dayInfo.dateString === selectedDate;
+                        const motAvail = !dayInfo.isSunday
+                            ? getMotTesterAvailabilityForDate(dayInfo.dateString, selectedEntityId, users, engineers, absenceRequests)
+                            : null;
 
                         return (
                             <div 
@@ -183,6 +191,22 @@ export const BookingCalendarView: React.FC<BookingCalendarViewProps> = ({ jobs, 
                                     <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] uppercase tracking-wider ${capacity.classes}`}>
                                         <Gauge size={10} /> {capacity.status}
                                     </div>
+                                    {motAvail && motAvail.totalTesters > 0 && (
+                                        <span
+                                            title={
+                                                motAvail.hasAvailableTester
+                                                    ? `MOT Tester on site: ${motAvail.availableTesters.map(t => t.name).join(', ')}`
+                                                    : `No MOT Tester on site (${motAvail.absentTesters.map(a => `${a.tester.name}: ${a.absence.type}`).join(', ')})`
+                                            }
+                                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border ${
+                                                motAvail.hasAvailableTester
+                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                    : 'bg-rose-100 text-rose-800 border-rose-300'
+                                            }`}
+                                        >
+                                            {motAvail.hasAvailableTester ? 'MOT ✓' : 'No MOT'}
+                                        </span>
+                                    )}
                                     {effectiveCapacity > 0 && (
                                         <span className="text-[10px] text-gray-500 font-semibold">{dayInfo.totalHours.toFixed(1)}h / {effectiveCapacity}h</span>
                                     )}

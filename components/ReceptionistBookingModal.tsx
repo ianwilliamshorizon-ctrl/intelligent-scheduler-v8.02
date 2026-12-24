@@ -12,6 +12,7 @@ import { useData } from '../core/state/DataContext';
 import { useApp } from '../core/state/AppContext';
 import { Customer, Vehicle, ServicePackage, Job, Estimate, EstimateLineItem, TaxRate, JobSegment } from '../types';
 import { formatDate, getTodayISOString, getFutureDateISOString, dateStringToDate, addDays, splitJobIntoSegments, findNextAvailableDate, formatReadableDate } from '../core/utils/dateUtils';
+import { getMotTesterAvailabilityForDate, MotTesterDayAvailability } from '../core/utils/motAvailabilityUtils';
 import { formatCurrency, formatTitleCase } from '../utils/formatUtils';
 import { generateEstimateNumber, generateJobId } from '../core/utils/numberGenerators';
 import { generateCustomerId, getCustomerDisplayName } from '../core/utils/customerUtils';
@@ -129,8 +130,8 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
     onEstimateCreate,
     onVehicleAndEstimateCreate
 }) => {
-    const { customers, vehicles, servicePackages, jobs, estimates, businessEntities, taxRates, absenceRequests } = useData();
-    const { selectedEntityId, currentUser } = useApp();
+    const { customers, vehicles, servicePackages, jobs, estimates, businessEntities, taxRates, absenceRequests, engineers } = useData();
+    const { selectedEntityId, currentUser, users } = useApp();
     const [activeBookingEntityId, setActiveBookingEntityId] = useState<string>(selectedEntityId || '');
 
     useEffect(() => {
@@ -1182,6 +1183,20 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
         return getCapacityForDate(bookingDate, pricingSummary.totalHours);
     }, [bookingDate, pricingSummary.totalHours, jobsForEntity, maxDailyCapacity, absencesByDate]);
 
+    const bookingIncludesMot = useMemo(() => {
+        if (isCustomManualPackage) {
+            return /\bmot\b/i.test(customManualName || '');
+        }
+        return selectedPackages.some(
+            p => /\bmot\b/i.test(p.name || '') || /\bmot\b/i.test(p.description || '')
+        );
+    }, [isCustomManualPackage, customManualName, selectedPackages]);
+
+    const selectedDateMotAvailability = useMemo(
+        () => getMotTesterAvailabilityForDate(bookingDate, selectedEntity.id, users, engineers, absenceRequests),
+        [bookingDate, selectedEntity.id, users, engineers, absenceRequests]
+    );
+
     // Next Available Date Suggestion if current date is full
     const suggestedNextAvailableDate = useMemo(() => {
         if (selectedDateCapacity.status === 'Overloaded' || selectedDateCapacity.isClosed) {
@@ -1211,6 +1226,11 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
         const vrm = (activeVehicle.registration || vrmInput).toUpperCase().replace(/\s/g, '');
         if (!vrm) {
             toast.error('Please enter a valid vehicle registration.');
+            return;
+        }
+
+        if (createMode === 'job' && bookingIncludesMot && !selectedDateMotAvailability.hasAvailableTester) {
+            toast.error('Cannot book an MOT on this date — no MOT Tester is on site.');
             return;
         }
 
@@ -1527,7 +1547,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
         const end = new Date(Date.UTC(calendarDisplayMonth.getUTCFullYear(), calendarDisplayMonth.getUTCMonth() + 1, 0));
         const todayStr = formatDate(new Date());
 
-        const days: Array<{ key: string; isPlaceholder: boolean; day?: number; dateStr?: string; isToday?: boolean; isSelected?: boolean; capInfo?: any }> = [];
+        const days: Array<{ key: string; isPlaceholder: boolean; day?: number; dateStr?: string; isToday?: boolean; isSelected?: boolean; capInfo?: any; motAvail?: MotTesterDayAvailability }> = [];
 
         // Empty start padding
         for (let i = 0; i < start.getUTCDay(); i++) {
@@ -1538,6 +1558,9 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
             const d = new Date(Date.UTC(calendarDisplayMonth.getUTCFullYear(), calendarDisplayMonth.getUTCMonth(), day));
             const dateStr = formatDate(d);
             const capInfo = getCapacityForDate(dateStr, dateStr === bookingDate ? pricingSummary.totalHours : 0);
+            const motAvail = !capInfo.isClosed
+                ? getMotTesterAvailabilityForDate(dateStr, selectedEntity.id, users, engineers, absenceRequests)
+                : undefined;
             days.push({
                 key: dateStr,
                 isPlaceholder: false,
@@ -1545,7 +1568,8 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                 dateStr,
                 isToday: dateStr === todayStr,
                 isSelected: dateStr === bookingDate,
-                capInfo
+                capInfo,
+                motAvail
             });
         }
 
@@ -1554,7 +1578,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
         }
 
         return days;
-    }, [calendarDisplayMonth, bookingDate, pricingSummary.totalHours, jobsForEntity, maxDailyCapacity, absencesByDate]);
+    }, [calendarDisplayMonth, bookingDate, pricingSummary.totalHours, jobsForEntity, maxDailyCapacity, absencesByDate, selectedEntity.id, users, engineers, absenceRequests]);
 
     const handleMonthOffset = (offset: number) => {
         setCalendarDisplayMonth(prev => {
@@ -3491,13 +3515,31 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                                                             }`}>
                                                                 {cell.day}
                                                             </span>
-                                                            {isToday && (
-                                                                <span className={`text-[9px] font-bold px-1 rounded ${
-                                                                    isSelected ? 'bg-indigo-800 text-white' : 'bg-indigo-100 text-indigo-700'
-                                                                }`}>
-                                                                    TODAY
-                                                                </span>
-                                                            )}
+                                                            <div className="flex items-center gap-1">
+                                                                {cell.motAvail && cell.motAvail.totalTesters > 0 && (
+                                                                    <span
+                                                                        title={
+                                                                            cell.motAvail.hasAvailableTester
+                                                                                ? `MOT Tester on site: ${cell.motAvail.availableTesters.map(t => t.name).join(', ')}`
+                                                                                : `No MOT Tester (${cell.motAvail.absentTesters.map(a => `${a.tester.name}: ${a.absence.type}`).join(', ')})`
+                                                                        }
+                                                                        className={`text-[8px] font-black px-1 rounded ${
+                                                                            isSelected
+                                                                                ? (cell.motAvail.hasAvailableTester ? 'bg-emerald-500/40 text-white' : 'bg-rose-500 text-white')
+                                                                                : (cell.motAvail.hasAvailableTester ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800')
+                                                                        }`}
+                                                                    >
+                                                                        {cell.motAvail.hasAvailableTester ? 'MOT' : 'NO MOT'}
+                                                                    </span>
+                                                                )}
+                                                                {isToday && (
+                                                                    <span className={`text-[9px] font-bold px-1 rounded ${
+                                                                        isSelected ? 'bg-indigo-800 text-white' : 'bg-indigo-100 text-indigo-700'
+                                                                    }`}>
+                                                                        TODAY
+                                                                    </span>
+                                                                )}
+                                                            </div>
                                                         </div>
 
                                                         {!cap.isClosed ? (
@@ -3582,6 +3624,44 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                                                 {selectedDateCapacity.absenceHours > 0 && ` (${selectedDateCapacity.absenceHours}h technician absence)`}
                                             </span>
                                         </div>
+
+                                        {(selectedDateMotAvailability.totalTesters > 0 || bookingIncludesMot) && (
+                                            <div className={`mt-3 p-3 rounded-xl border text-xs flex items-start gap-2 ${
+                                                selectedDateMotAvailability.hasAvailableTester
+                                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                                    : 'bg-rose-100 border-rose-300 text-rose-900'
+                                            }`}>
+                                                {selectedDateMotAvailability.hasAvailableTester ? (
+                                                    <CheckCircle size={16} className="text-emerald-600 flex-shrink-0 mt-0.5" />
+                                                ) : (
+                                                    <AlertTriangle size={16} className="text-rose-600 flex-shrink-0 mt-0.5" />
+                                                )}
+                                                <div>
+                                                    {selectedDateMotAvailability.hasAvailableTester ? (
+                                                        <>
+                                                            <span className="font-bold">MOT Tester on site:</span>{' '}
+                                                            {selectedDateMotAvailability.availableTesters.map(t => t.name).join(', ')}
+                                                            {selectedDateMotAvailability.absentTesters.length > 0 && (
+                                                                <span className="block text-[11px] text-amber-800 mt-0.5">
+                                                                    Off / Holiday: {selectedDateMotAvailability.absentTesters.map(a => `${a.tester.name} (${a.absence.type})`).join(', ')}
+                                                                </span>
+                                                            )}
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <span className="font-bold">
+                                                                {bookingIncludesMot ? 'MOT Booking Blocked — ' : ''}No MOT Tester on site on {formatReadableDate(bookingDate)}
+                                                            </span>
+                                                            <span className="block text-[11px] mt-0.5">
+                                                                {selectedDateMotAvailability.totalTesters === 0
+                                                                    ? 'No staff member has the MOT Tester role for this site.'
+                                                                    : `All MOT Testers are absent: ${selectedDateMotAvailability.absentTesters.map(a => `${a.tester.name} (${a.absence.type})`).join(', ')}.`}
+                                                            </span>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
 
                                         {/* OVERLOADED WARNING & NEXT AVAILABLE DATE ASSISTANT */}
                                         {selectedDateCapacity.status === 'Overloaded' && (
@@ -3746,9 +3826,9 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
 
                                     <button
                                         type="button"
-                                        disabled={isSaving}
+                                        disabled={isSaving || (bookingIncludesMot && !selectedDateMotAvailability.hasAvailableTester)}
                                         onClick={() => handleConfirmBooking('job')}
-                                        className="px-8 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-base shadow-xl transition flex items-center gap-2.5 disabled:opacity-50"
+                                        className="px-8 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-base shadow-xl transition flex items-center gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <CheckCircle2 size={20} />
                                         {isSaving ? 'Confirming Booking...' : 'Confirm & Create Booking (Job)'}
@@ -3885,9 +3965,9 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
                                 <>
                                     <button
                                         type="button"
-                                        disabled={isSaving}
+                                        disabled={isSaving || (bookingIncludesMot && !selectedDateMotAvailability.hasAvailableTester)}
                                         onClick={() => handleConfirmBooking('job')}
-                                        className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-sm shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50"
+                                        className="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-sm shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <CheckCircle2 size={18} />
                                         {isSaving ? 'Confirming...' : 'Confirm & Create Booking'}

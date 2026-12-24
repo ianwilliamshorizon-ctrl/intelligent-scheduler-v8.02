@@ -9,6 +9,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Vehicle, ServicePackage, Customer, EstimateLineItem, Job, Estimate } from '../types';
 import { formatDate, getTodayISOString, getFutureDateISOString, splitJobIntoSegments } from '../core/utils/dateUtils';
+import { getMotTesterAvailabilityForDate } from '../core/utils/motAvailabilityUtils';
 import AddNewVehicleForm from './AddNewVehicleForm';
 import CustomerFormModal from './CustomerFormModal';
 import { useData } from '../core/state/DataContext';
@@ -57,8 +58,8 @@ const SmartCreateJobModal: React.FC<SmartCreateJobModalProps> = ({
     initialPrompt,
     inquiryId,
 }) => {
-    const { taxRates, jobs, businessEntities, estimates, parts, suppliers, inquiries, saveRecord } = useData();
-    const { selectedEntityId, currentUser } = useApp();
+    const { taxRates, jobs, businessEntities, estimates, parts, suppliers, inquiries, saveRecord, engineers, absenceRequests } = useData();
+    const { selectedEntityId, currentUser, users } = useApp();
 
     const linkedInquiry = useMemo(() => inquiries?.find(i => i.id === inquiryId), [inquiries, inquiryId]);
 
@@ -161,6 +162,17 @@ const SmartCreateJobModal: React.FC<SmartCreateJobModalProps> = ({
             isOver: totalProjected > max
         };
     }, [jobs, selectedEntity, selectedDate, lineItems]);
+
+    const hasMotLineItem = useMemo(() => {
+        return lineItems.some(
+            li => /\bmot\b/i.test(li.description || '') || /\bmot\b/i.test(li.servicePackageName || '') || li.partNumber === 'MOT'
+        );
+    }, [lineItems]);
+
+    const motAvailability = useMemo(
+        () => getMotTesterAvailabilityForDate(selectedDate, selectedEntity?.id, users, engineers, absenceRequests),
+        [selectedDate, selectedEntity?.id, users, engineers, absenceRequests]
+    );
 
     // Financial Totals matching EstimateFormModal calculation exactly
     const totals = useMemo(() => {
@@ -802,6 +814,11 @@ User Request: ${JSON.stringify(userText)}`;
 
             if (!selectedEntity) {
                 setError("Business entity configuration missing. Please contact admin.");
+                return;
+            }
+
+            if (!isEstimateMode && hasMotLineItem && !motAvailability.hasAvailableTester) {
+                toast.error('Cannot book an MOT on this date — no MOT Tester is on site.');
                 return;
             }
 
@@ -1563,6 +1580,36 @@ User Request: ${JSON.stringify(userText)}`;
                                     </label>
                                 </div>
                             )}
+                            {(motAvailability.totalTesters > 0 || hasMotLineItem) && (
+                                <div className={`mt-2 p-2 rounded border text-xs ${
+                                    motAvailability.hasAvailableTester
+                                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                                        : 'bg-rose-50 border-rose-300 text-rose-900'
+                                }`}>
+                                    {motAvailability.hasAvailableTester ? (
+                                        <>
+                                            <span className="font-bold">MOT Tester on site:</span>{' '}
+                                            {motAvailability.availableTesters.map(t => t.name).join(', ')}
+                                            {motAvailability.absentTesters.length > 0 && (
+                                                <span className="block text-[10px] text-amber-800 mt-0.5">
+                                                    Off: {motAvailability.absentTesters.map(a => `${a.tester.name} (${a.absence.type})`).join(', ')}
+                                                </span>
+                                            )}
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="font-bold flex items-center gap-1">
+                                                <AlertTriangle size={12} /> {hasMotLineItem ? 'MOT Blocked — ' : ''}No MOT Tester on site
+                                            </span>
+                                            <span className="block text-[10px] mt-0.5">
+                                                {motAvailability.totalTesters === 0
+                                                    ? 'No staff member has the MOT Tester role for this site.'
+                                                    : `Absent: ${motAvailability.absentTesters.map(a => `${a.tester.name} (${a.absence.type})`).join(', ')}`}
+                                            </span>
+                                        </>
+                                    )}
+                                </div>
+                            )}
                         </div>
                      </div>
                  )}
@@ -1683,13 +1730,17 @@ User Request: ${JSON.stringify(userText)}`;
                             
                             <button 
                                 onClick={handleFinalCreate} 
-                                disabled={lineItems.length === 0 || (capacityStats.isOver && !isEstimateMode && !allowOverbooking)}
+                                disabled={lineItems.length === 0 || (capacityStats.isOver && !isEstimateMode && !allowOverbooking) || (!isEstimateMode && hasMotLineItem && !motAvailability.hasAvailableTester)}
                                 className={`w-full py-3 rounded-lg font-bold text-white shadow-md flex items-center justify-center gap-2 transition-all
-                                    ${lineItems.length === 0 ? 'bg-gray-300 cursor-not-allowed' : capacityStats.isOver && !isEstimateMode ? (allowOverbooking ? 'bg-amber-600 hover:bg-amber-700' : 'bg-red-500 hover:bg-red-600') : 'bg-green-600 hover:bg-green-700'}
+                                    ${lineItems.length === 0 || (!isEstimateMode && hasMotLineItem && !motAvailability.hasAvailableTester) ? 'bg-gray-300 cursor-not-allowed' : capacityStats.isOver && !isEstimateMode ? (allowOverbooking ? 'bg-amber-600 hover:bg-amber-700' : 'bg-red-500 hover:bg-red-600') : 'bg-green-600 hover:bg-green-700'}
                                 `}
                             >
                                 {capacityStats.isOver && !isEstimateMode ? (allowOverbooking ? <Clock size={20}/> : <AlertTriangle size={20}/>) : <Check size={20}/>}
-                                {capacityStats.isOver && !isEstimateMode ? (allowOverbooking ? 'Confirm Overbook Job (Overtime)' : 'Over Capacity - Select different date') : `Confirm & Create ${isEstimateMode ? 'Estimate' : 'Job'}`}
+                                {!isEstimateMode && hasMotLineItem && !motAvailability.hasAvailableTester
+                                    ? 'No MOT Tester on site - Select different date'
+                                    : capacityStats.isOver && !isEstimateMode
+                                        ? (allowOverbooking ? 'Confirm Overbook Job (Overtime)' : 'Over Capacity - Select different date')
+                                        : `Confirm & Create ${isEstimateMode ? 'Estimate' : 'Job'}`}
                             </button>
                         </div>
                     </>

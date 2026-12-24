@@ -1,9 +1,11 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { useApp } from '../core/state/AppContext';
 import { useData } from '../core/state/DataContext';
 import { Job, Lift } from '../types';
 import { X, Calendar, CheckCircle, AlertTriangle, Clock } from 'lucide-react';
 import { formatDate, dateStringToDate, getRelativeDate } from '../core/utils/dateUtils';
+import { getMotTesterAvailabilityForDate } from '../core/utils/motAvailabilityUtils';
 import { TIME_SEGMENTS, SEGMENT_DURATION_MINUTES } from '../constants';
 
 interface MOTBookingModalProps {
@@ -15,9 +17,15 @@ interface MOTBookingModalProps {
 }
 
 export const MOTBookingModal: React.FC<MOTBookingModalProps> = ({ isOpen, onClose, onSelect, entityId, initialDate }) => {
-    const { jobs, lifts } = useData();
+    const { users } = useApp();
+    const { jobs, lifts, engineers, absenceRequests } = useData();
     const [selectedDate, setSelectedDate] = useState(initialDate || getRelativeDate(1));
     const [selectedSlot, setSelectedSlot] = useState<{ date: string, time: string, liftId: string } | null>(null);
+
+    const motAvailability = useMemo(
+        () => getMotTesterAvailabilityForDate(selectedDate, entityId, users, engineers, absenceRequests),
+        [selectedDate, entityId, users, engineers, absenceRequests]
+    );
 
     // Sync state with prop when modal opens
     useEffect(() => {
@@ -43,7 +51,7 @@ export const MOTBookingModal: React.FC<MOTBookingModalProps> = ({ isOpen, onClos
             // Only care about jobs in this entity
             if (job.entityId !== entityId) return;
             // Only active jobs
-            if (job.status === 'Cancelled') return;
+            if (job.status === 'Cancelled' || job.status === 'Archived') return;
 
             (job.segments || []).forEach(segment => {
                 if (segment.date === selectedDate && segment.allocatedLift && map.has(segment.allocatedLift)) {
@@ -127,14 +135,42 @@ export const MOTBookingModal: React.FC<MOTBookingModalProps> = ({ isOpen, onClos
                     <button onClick={onClose}><X size={24} className="text-gray-500 hover:text-gray-800" /></button>
                 </div>
                 
-                <div className="p-4 border-b bg-gray-50">
-                    <label className="block text-sm font-semibold text-gray-700 mb-1">Select Date</label>
-                    <input 
-                        type="date" 
-                        value={selectedDate} 
-                        onChange={(e) => { setSelectedDate(e.target.value); setSelectedSlot(null); }}
-                        className="w-full p-2 border rounded-lg"
-                    />
+                <div className="p-4 border-b bg-gray-50 space-y-2.5">
+                    <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Select Date</label>
+                        <input 
+                            type="date" 
+                            value={selectedDate} 
+                            onChange={(e) => { setSelectedDate(e.target.value); setSelectedSlot(null); }}
+                            className="w-full p-2 border rounded-lg bg-white"
+                        />
+                    </div>
+                    {motAvailability.hasAvailableTester ? (
+                        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                            <CheckCircle size={15} className="text-emerald-600 flex-shrink-0 mt-0.5" />
+                            <div>
+                                <span className="font-bold">MOT Tester on site:</span>{' '}
+                                {motAvailability.availableTesters.map(t => t.name).join(', ')}
+                                {motAvailability.absentTesters.length > 0 && (
+                                    <span className="block text-[11px] text-amber-800 mt-0.5">
+                                        Off: {motAvailability.absentTesters.map(a => `${a.tester.name} (${a.absence.type})`).join(', ')}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-rose-50 border border-rose-300 text-xs text-rose-900">
+                            <AlertTriangle size={15} className="text-rose-600 flex-shrink-0 mt-0.5" />
+                            <div>
+                                <span className="font-bold">No MOT Tester on site on {selectedDate}</span>
+                                <span className="block text-[11px] mt-0.5">
+                                    {motAvailability.totalTesters === 0
+                                        ? 'No staff member is assigned the MOT Tester role for this site.'
+                                        : `Absent / on holiday: ${motAvailability.absentTesters.map(a => `${a.tester.name} (${a.absence.type})`).join(', ')}. Choose another date.`}
+                                </span>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 <div className="flex-grow overflow-y-auto p-4">
@@ -156,13 +192,14 @@ export const MOTBookingModal: React.FC<MOTBookingModalProps> = ({ isOpen, onClos
                                         {availableSlots.filter(s => s.liftId === lift.id).map(slot => (
                                             <button
                                                 key={`${slot.liftId}-${slot.index}`}
-                                                disabled={slot.status !== 'free'}
+                                                disabled={slot.status !== 'free' || !motAvailability.hasAvailableTester}
                                                 onClick={() => handleSlotClick(slot)}
                                                 className={`
                                                     py-2 text-xs font-medium rounded border transition-all
-                                                    ${slot.status === 'occupied' ? 'bg-red-100 text-red-800 border-red-200 cursor-not-allowed' : ''}
-                                                    ${slot.status === 'conflict' ? 'bg-amber-50 text-amber-600 border-amber-100 cursor-not-allowed' : ''}
-                                                    ${slot.status === 'free' ? 'bg-green-50 text-green-800 border-green-200 hover:bg-green-100 hover:border-green-400 hover:shadow-sm' : ''}
+                                                    ${!motAvailability.hasAvailableTester ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : ''}
+                                                    ${motAvailability.hasAvailableTester && slot.status === 'occupied' ? 'bg-red-100 text-red-800 border-red-200 cursor-not-allowed' : ''}
+                                                    ${motAvailability.hasAvailableTester && slot.status === 'conflict' ? 'bg-amber-50 text-amber-600 border-amber-100 cursor-not-allowed' : ''}
+                                                    ${motAvailability.hasAvailableTester && slot.status === 'free' ? 'bg-green-50 text-green-800 border-green-200 hover:bg-green-100 hover:border-green-400 hover:shadow-sm' : ''}
                                                     ${selectedSlot?.time === slot.time && selectedSlot?.liftId === slot.liftId ? 'ring-2 ring-indigo-500 bg-indigo-100 border-indigo-300 z-10' : ''}
                                                 `}
                                             >
@@ -185,7 +222,7 @@ export const MOTBookingModal: React.FC<MOTBookingModalProps> = ({ isOpen, onClos
                         <button onClick={onClose} className="px-4 py-2 bg-gray-200 rounded-lg text-sm font-semibold hover:bg-gray-300">Cancel</button>
                         <button 
                             onClick={handleConfirm} 
-                            disabled={!selectedSlot}
+                            disabled={!selectedSlot || !motAvailability.hasAvailableTester}
                             className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                         >
                             <Clock size={16} /> Confirm Slot
