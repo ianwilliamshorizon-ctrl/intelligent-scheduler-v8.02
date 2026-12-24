@@ -60,7 +60,7 @@ const SummaryMetrics: React.FC<{
     storageBookings: T.StorageBooking[];
 }> = ({ jobs, selectedEntityId, today, setCurrentView, storageBookings }) => {
     const stats = useMemo(() => {
-        const activeJobs = jobs.filter(j => (selectedEntityId === 'all' || j.entityId === selectedEntityId) && j.status !== 'Cancelled');
+        const activeJobs = jobs.filter(j => (selectedEntityId === 'all' || j.entityId === selectedEntityId) && j.status !== 'Cancelled' && j.status !== 'Archived');
         const jobsToday = activeJobs.flatMap(j => j.segments || []).filter(s => s.date === today && s.allocatedLift).length;
         const jobsOnSite = activeJobs.filter(j => j.vehicleStatus === 'On Site').length;
         const jobsOffSite = activeJobs.filter(j => j.vehicleStatus === 'Off-Site (Partner)').length;
@@ -71,15 +71,21 @@ const SummaryMetrics: React.FC<{
         
         const vehiclesOnSite = vehiclesOnSiteJobs + activeStorageCount;
         const pendingQC = activeJobs.filter(j => j.status === 'Pending QC').length;
+        const pausedJobs = activeJobs.filter(j =>
+            j.status !== 'Invoiced' &&
+            j.status !== 'Closed' &&
+            (j.segments || []).some(s => s.status === 'Paused')
+        ).length;
         const unallocatedJobs = activeJobs.filter(j => (j.segments || []).some(s => s.status === 'Unallocated')).length;
-        return { jobsToday, vehiclesOnSite, pendingQC, unallocatedJobs };
+        return { jobsToday, vehiclesOnSite, pendingQC, pausedJobs, unallocatedJobs };
     }, [jobs, selectedEntityId, today, storageBookings]);
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 shrink-0">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 shrink-0">
             <StatCard title="Jobs Today" value={stats.jobsToday} icon={CalendarCheck} colorClass="bg-blue-500" onClick={() => setCurrentView('dispatch')} />
             <StatCard title="Vehicles On Site" value={stats.vehiclesOnSite} icon={Car} colorClass="bg-green-500" onClick={() => setCurrentView('concierge')} />
             <StatCard title="Pending QC" value={stats.pendingQC} icon={ClipboardCheck} colorClass="bg-orange-500" onClick={() => setCurrentView('concierge')} />
+            <StatCard title="Paused Jobs" value={stats.pausedJobs} icon={PauseCircle} colorClass="bg-amber-500" onClick={() => setCurrentView('workflow')} />
             <StatCard title="Unallocated Jobs" value={stats.unallocatedJobs} icon={AlertCircle} colorClass="bg-red-500" onClick={() => setCurrentView('dispatch')} />
         </div>
     );
@@ -94,7 +100,7 @@ const OnSiteByDivisionCard: React.FC<{
     const data = useMemo(() => {
         const counts: Record<string, { count: number, id: string }> = {};
         jobs.forEach(job => {
-            if (job.vehicleStatus === 'On Site' && job.status !== 'Cancelled') {
+            if (job.vehicleStatus === 'On Site' && job.status !== 'Cancelled' && job.status !== 'Archived') {
                 const entityId = job.entityId || 'unknown';
                 if (!counts[entityId]) counts[entityId] = { count: 0, id: entityId };
                 counts[entityId].count++;
@@ -289,7 +295,7 @@ const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision
     const today = getRelativeDate(0);
 
     const stats = useMemo(() => {
-        const entityJobs = jobs.filter(j => j.entityId === selectedEntityId && j.status !== 'Cancelled');
+        const entityJobs = jobs.filter(j => j.entityId === selectedEntityId && j.status !== 'Cancelled' && j.status !== 'Archived');
         const jobsToday = entityJobs.flatMap(j => j.segments || []).filter(s => s.date === today && s.allocatedLift).length;
         const vehiclesOnSite = entityJobs.filter(j => j.vehicleStatus === 'On Site').length;
         const pendingQC = entityJobs.filter(j => j.status === 'Pending QC').length;
@@ -305,7 +311,7 @@ const AdminDispatcherDashboard: React.FC<DashboardViewProps & { onSelectDivision
     }, [inquiries, selectedEntityId]);
 
     const unallocatedJobList = useMemo(() => {
-        return jobs.filter(j => (selectedEntityId === 'all' || j.entityId === selectedEntityId) && j.status !== 'Cancelled' && (j.segments || []).some(s => s.status === 'Unallocated'));
+        return jobs.filter(j => (selectedEntityId === 'all' || j.entityId === selectedEntityId) && j.status !== 'Cancelled' && j.status !== 'Archived' && (j.segments || []).some(s => s.status === 'Unallocated'));
     }, [jobs, selectedEntityId]);
     
     const userRoleDef = roles.find(r => r.name === currentUser.role);
@@ -450,6 +456,7 @@ const SalesDashboard: React.FC<DashboardViewProps & { onSelectDivision: (id: str
         return jobs.filter(j => 
             (selectedEntityId === 'all' || j.entityId === selectedEntityId) && 
             j.status !== 'Cancelled' &&
+            j.status !== 'Archived' &&
             (j.segments || []).some(s => s.date === today)
         ).sort((a,b) => (a.scheduledDate || '').localeCompare(b.scheduledDate || ''));
     }, [jobs, selectedEntityId, today]);
@@ -588,6 +595,7 @@ const UniversalRoleDashboard: React.FC<DashboardViewProps & { onSelectDivision: 
         return jobs.filter(j => 
             (selectedEntityId === 'all' || j.entityId === selectedEntityId) && 
             j.status !== 'Cancelled' &&
+            j.status !== 'Archived' &&
             (j.segments || []).some(s => s.date === today)
         );
     }, [jobs, selectedEntityId, today]);
@@ -713,7 +721,8 @@ const DashboardView: React.FC<DashboardViewProps> = (props) => {
         return jobs.filter(j => 
             (selectedDivision.id === 'unknown' ? !j.entityId : j.entityId === selectedDivision.id) && 
             (j.vehicleStatus === 'On Site' || j.vehicleStatus === 'Off-Site (Partner)') &&
-            j.status !== 'Cancelled'
+            j.status !== 'Cancelled' &&
+            j.status !== 'Archived'
         );
     }, [jobs, selectedDivision]);
 
