@@ -86,7 +86,9 @@ export const subscribeToCollection = <T>(
  * FETCH ALL DOCUMENTS
  */
 export const getAll = async <T>(collectionName: string): Promise<T[]> => {
-    if (!db) return [];
+    if (!db) {
+        throw new Error(`[Firestore getAll] Firestore not initialized for ${collectionName}`);
+    }
     try {
         const snapshot = await getDocs(collection(db, collectionName));
         return snapshot.docs.map(doc => {
@@ -99,7 +101,7 @@ export const getAll = async <T>(collectionName: string): Promise<T[]> => {
         } else {
             console.error(`[Firestore getAll Error] ${collectionName}:`, err);
         }
-        return [];
+        throw err;
     }
 };
 

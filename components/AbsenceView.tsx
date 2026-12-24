@@ -216,8 +216,8 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
                 const dateStr = formatDate(currentDate);
                 const dayOfWeek = currentDate.getUTCDay();
 
-                // Only show absence on working days (Mon-Sat) that are not bank holidays
-                if (dayOfWeek >= 1 && dayOfWeek <= 6 && !holidaySet.has(dateStr)) {
+                // Show absence on working days (Mon-Sat), including bank holidays if explicitly booked
+                if (dayOfWeek >= 1 && dayOfWeek <= 6) {
                      if (!map.has(dateStr)) map.set(dateStr, []);
                      map.get(dateStr)!.push(req);
                 }
