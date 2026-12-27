@@ -226,7 +226,7 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
             j.vehicleStatus !== 'Awaiting Collection' &&
             j.vehicleStatus !== 'Collected' &&
             (j.status === 'Paused' || (j.segments || []).some(s => s.status === 'Paused')) &&
-            (!showOnSiteOnly || j.vehicleStatus === 'On Site' || j.vehicleStatus === 'Off-Site (Partner)')
+            (!showOnSiteOnly || j.vehicleStatus === 'On Site' || j.vehicleStatus === 'On-Site' || j.vehicleStatus === 'Off-Site (Partner)')
         );
     }, [jobs, selectedEntityId, showOnSiteOnly]);
 
@@ -262,6 +262,7 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
         const segs: (JobSegment & { parentJobId: string })[] = [];
         jobs.forEach(job => {
             if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Invoiced' || job.status === 'Closed') return;
+            if (showOnSiteOnly && job.vehicleStatus !== 'On Site' && job.vehicleStatus !== 'On-Site' && job.vehicleStatus !== 'Off-Site (Partner)') return;
             (job.segments || []).forEach(segment => {
                 if (segment.date === currentDate && segment.allocatedLift === liftId && segment.status !== 'Unallocated') {
                     segs.push({ ...segment, parentJobId: job.id });

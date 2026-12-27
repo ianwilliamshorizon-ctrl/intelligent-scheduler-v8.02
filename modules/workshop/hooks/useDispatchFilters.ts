@@ -171,7 +171,7 @@ export const useDispatchFilters = ({
 
         // 2. Filter by On Site status if toggled (Includes Off-Site Partners for tracking)
         const siteFilteredJobs = showOnSiteOnly
-            ? allPotentialUnallocated.filter(job => job.vehicleStatus === 'On Site' || job.vehicleStatus === 'Off-Site (Partner)')
+            ? allPotentialUnallocated.filter(job => job.vehicleStatus === 'On Site' || job.vehicleStatus === 'On-Site' || job.vehicleStatus === 'Off-Site (Partner)')
             : allPotentialUnallocated;
 
         // 3. Filter by Date (overdue or undated unallocated jobs always stay visible until actioned)
@@ -194,6 +194,7 @@ export const useDispatchFilters = ({
         jobs.forEach(job => {
             if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Invoiced' || job.status === 'Closed' || job.vehicleStatus === 'Awaiting Collection' || job.vehicleStatus === 'Collected') return;
             if (selectedEntityId !== 'all' && job.entityId !== selectedEntityId) return;
+            if (showOnSiteOnly && job.vehicleStatus !== 'On Site' && job.vehicleStatus !== 'On-Site' && job.vehicleStatus !== 'Off-Site (Partner)') return;
 
             (job.segments || []).forEach(segment => {
                 if (segment.date === currentDate && segment.allocatedLift && segment.status !== 'Unallocated') {

@@ -142,7 +142,7 @@ export const DailyExpandedVehiclesView: React.FC<DailyExpandedVehiclesViewProps>
             );
             const isScheduledToday = job.scheduledDate === currentDate;
             const isOnSiteOrCollection =
-                job.vehicleStatus === 'On Site' || job.vehicleStatus === 'Awaiting Collection';
+                job.vehicleStatus === 'On Site' || job.vehicleStatus === 'On-Site' || job.vehicleStatus === 'Awaiting Collection';
 
             if (forceInclude || hasSegmentToday || isScheduledToday || isOnSiteOrCollection) {
                 seenIds.add(job.id);
@@ -177,6 +177,7 @@ export const DailyExpandedVehiclesView: React.FC<DailyExpandedVehiclesViewProps>
                 const siteStatus = job.vehicleStatus || 'Awaiting Arrival';
                 const isCheckedIn =
                     siteStatus === 'On Site' ||
+                    siteStatus === 'On-Site' ||
                     siteStatus === 'Awaiting Collection' ||
                     siteStatus === 'Collected';
                 const canCheckIn = !isCheckedIn && siteStatus !== 'Off-Site (Partner)';
@@ -240,7 +241,7 @@ export const DailyExpandedVehiclesView: React.FC<DailyExpandedVehiclesViewProps>
         return {
             all: rows.length,
             awaiting_checkin: rows.filter(r => r.canCheckIn).length,
-            on_site: rows.filter(r => r.siteStatus === 'On Site').length,
+            on_site: rows.filter(r => r.siteStatus === 'On Site' || r.siteStatus === 'On-Site').length,
             in_progress: rows.filter(r => r.isInProgress).length,
             paused_parts: rows.filter(r => r.isPausedOrParts).length,
             qc_complete: rows.filter(r => r.isQcOrComplete).length,
@@ -252,7 +253,7 @@ export const DailyExpandedVehiclesView: React.FC<DailyExpandedVehiclesViewProps>
         const q = searchQuery.trim().toLowerCase();
         return rows.filter(r => {
             if (activeFilter === 'awaiting_checkin' && !r.canCheckIn) return false;
-            if (activeFilter === 'on_site' && r.siteStatus !== 'On Site') return false;
+            if (activeFilter === 'on_site' && r.siteStatus !== 'On Site' && r.siteStatus !== 'On-Site') return false;
             if (activeFilter === 'in_progress' && !r.isInProgress) return false;
             if (activeFilter === 'paused_parts' && !r.isPausedOrParts) return false;
             if (activeFilter === 'qc_complete' && !r.isQcOrComplete) return false;

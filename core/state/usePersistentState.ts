@@ -87,9 +87,10 @@ export function usePersistentState<T>(
                 setIsInitialized(true);
             }
 
-            // 3. Refresh data from Firestore in the background only if cache is missing or stale past syncTtlMs.
+            // 3. Refresh data from Firestore in the background only if cache is missing, empty, or stale past syncTtlMs.
             let isCacheFresh = false;
-            if (cachedState !== undefined && syncTtlMs > 0) {
+            const hasNonEmptyCache = cachedState !== undefined && (!Array.isArray(cachedState) || cachedState.length > 0);
+            if (hasNonEmptyCache && syncTtlMs > 0) {
                 try {
                     const lastSynced = Number(localStorage.getItem(`${SYNC_TS_PREFIX}${key}`) || 0);
                     if (lastSynced > 0 && Date.now() - lastSynced < syncTtlMs) {

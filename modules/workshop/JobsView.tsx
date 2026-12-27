@@ -102,7 +102,7 @@ const JobsView: React.FC<JobsViewProps> = ({ onEditJob, onCheckIn, onOpenPurchas
                 return false;
             }
             
-            if (showOnSiteOnly && job.vehicleStatus !== 'On-Site') {
+            if (showOnSiteOnly && job.vehicleStatus !== 'On Site' && job.vehicleStatus !== 'On-Site') {
                 return false;
             }
             
