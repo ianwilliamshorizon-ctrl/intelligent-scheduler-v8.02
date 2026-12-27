@@ -333,8 +333,9 @@ export const findNextAvailableDate = (
             : maxCapacity;
 
         const dailyHours = (jobs || [])
+            .filter(job => job.status !== 'Cancelled' && job.status !== 'Archived' && job.status !== 'Paused')
             .flatMap(job => (Array.isArray(job.segments) ? job.segments : [])) // Protected from undefined segments
-            .filter(segment => segment.date === dateString && segment.status !== 'Cancelled')
+            .filter(segment => segment.date === dateString && segment.status !== 'Cancelled' && segment.status !== 'Paused')
             .reduce((sum, segment) => sum + (Number(segment.duration) || 0), 0);
 
         const hoursToFitOnFirstDay = Math.min(jobHours, 8);

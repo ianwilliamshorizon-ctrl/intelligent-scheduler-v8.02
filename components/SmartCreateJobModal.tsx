@@ -138,11 +138,16 @@ const SmartCreateJobModal: React.FC<SmartCreateJobModalProps> = ({
     const capacityStats = useMemo(() => {
         if (!selectedDate || !selectedEntity) return { allocated: 0, max: 0, available: 0, isOver: false, currentJobHours: 0 };
         
-        // 1. Calculate existing load for this entity on this date
-        const entityJobs = jobs.filter(j => j.entityId === selectedEntity.id);
+        // 1. Calculate existing load for this entity on this date (excluding cancelled, archived, and paused)
+        const entityJobs = jobs.filter(j =>
+            j.entityId === selectedEntity.id &&
+            j.status !== 'Cancelled' &&
+            j.status !== 'Archived' &&
+            j.status !== 'Paused'
+        );
         const allocatedHours = entityJobs
             .flatMap(j => j.segments || [])
-            .filter(s => s.date === selectedDate && s.status !== 'Cancelled')
+            .filter(s => s.date === selectedDate && s.status !== 'Cancelled' && s.status !== 'Paused')
             .reduce((sum, s) => sum + s.duration, 0);
 
         // 2. Calculate labor hours for the NEW job being built

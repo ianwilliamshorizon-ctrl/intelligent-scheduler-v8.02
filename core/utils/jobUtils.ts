@@ -145,11 +145,12 @@ export const calculateJobStatus = (segments: JobSegment[]): Job['status'] => {
 
         const segments = job.segments || [];
         if (segments.length > 0) {
-            // Any segment that is allocated, in progress, waiting, paused, or engineer complete
+            // Any segment that is allocated, in progress, engineer complete, qc complete,
+            // or paused while actually assigned to a lift or engineer
             const hasAllocatedSegment = segments.some(s =>
                 s.status === 'Allocated' ||
                 s.status === 'In Progress' ||
-                s.status === 'Paused' ||
+                (s.status === 'Paused' && !!(s.allocatedLift || s.engineerId)) ||
                 s.status === 'Engineer Complete' ||
                 s.status === 'QC Complete'
             );
@@ -161,8 +162,8 @@ export const calculateJobStatus = (segments: JobSegment[]): Job['status'] => {
             }
         }
 
-        // Explicit allocated / booked in status with a scheduled date
-        return job.status === 'Allocated' || (job.status === 'Booked In' && !!job.scheduledDate) || job.status === 'In Progress' || job.status === 'Paused';
+        // Explicit allocated / booked in status with a scheduled date (paused only if assigned above)
+        return job.status === 'Allocated' || (job.status === 'Booked In' && !!job.scheduledDate) || job.status === 'In Progress';
     };
 
     /**

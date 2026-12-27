@@ -63,10 +63,10 @@ export const WeeklyView: React.FC<WeeklyViewProps> = (props) => {
             const dateStr = formatDate(day);
             let totalHours = 0;
             jobs.forEach(job => {
-                if (job.status === 'Cancelled' || job.status === 'Archived') return;
+                if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Paused') return;
                 if (selectedEntityId !== 'all' && job.entityId !== selectedEntityId) return;
                 (job.segments || []).forEach(segment => {
-                    if (segment.date === dateStr) {
+                    if (segment.date === dateStr && segment.status !== 'Paused' && segment.status !== 'Cancelled') {
                         totalHours += segment.duration || 0;
                     }
                 });

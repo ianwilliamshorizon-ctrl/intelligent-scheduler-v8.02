@@ -1124,7 +1124,12 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
     }, [absenceRequests]);
 
     const jobsForEntity = useMemo(() => {
-        return (jobs || []).filter(j => j.entityId === selectedEntity.id);
+        return (jobs || []).filter(j =>
+            j.entityId === selectedEntity.id &&
+            j.status !== 'Cancelled' &&
+            j.status !== 'Archived' &&
+            j.status !== 'Paused'
+        );
     }, [jobs, selectedEntity]);
 
     const maxDailyCapacity = useMemo(() => {
@@ -1137,7 +1142,7 @@ export const ReceptionistBookingModal: React.FC<ReceptionistBookingModalProps> =
         const effectiveCapacity = Math.max(0, maxDailyCapacity - absenceHours);
 
         const currentBookedHours = (jobsForEntity.flatMap(j => Array.isArray(j.segments) ? j.segments : []))
-            .filter(s => s.date === dateStr && s.status !== 'Cancelled')
+            .filter(s => s.date === dateStr && s.status !== 'Cancelled' && s.status !== 'Paused')
             .reduce((sum, s) => sum + (Number(s.duration) || 0), 0);
 
         const targetDateObj = dateStringToDate(dateStr);

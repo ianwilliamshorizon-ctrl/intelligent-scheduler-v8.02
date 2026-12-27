@@ -128,7 +128,12 @@ export const BookingCalendarView: React.FC<BookingCalendarViewProps> = ({ jobs, 
             const date = new Date(Date.UTC(currentMonthDate.getUTCFullYear(), currentMonthDate.getUTCMonth(), day));
             const dateString = formatDate(date);
             const dailySegments = segmentsByDate.get(dateString) || [];
-            const totalHours = dailySegments.reduce((sum, item) => sum + item.segment.duration, 0);
+            const totalHours = dailySegments.reduce((sum, item) => {
+                if (item.job.status === 'Paused' || item.segment.status === 'Paused' || item.segment.status === 'Cancelled') {
+                    return sum;
+                }
+                return sum + item.segment.duration;
+            }, 0);
             const isSunday = date.getUTCDay() === 0;
 
             days.push({ 

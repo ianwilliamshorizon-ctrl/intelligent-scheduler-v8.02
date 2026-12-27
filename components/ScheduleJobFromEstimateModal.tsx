@@ -113,8 +113,13 @@ const ScheduleJobFromEstimateModal: React.FC<ScheduleJobFromEstimateModalProps> 
     const entityForEstimate = useMemo(() => businessEntities.find(e => e.id === estimate.entityId), [businessEntities, estimate]);
 
     const jobsForEntity = useMemo(() => {
-        if (!entityForEstimate) return jobs;
-        return jobs.filter(j => j.entityId === entityForEstimate.id);
+        const activeJobs = jobs.filter(j =>
+            j.status !== 'Cancelled' &&
+            j.status !== 'Archived' &&
+            j.status !== 'Paused'
+        );
+        if (!entityForEstimate) return activeJobs;
+        return activeJobs.filter(j => j.entityId === entityForEstimate.id);
     }, [jobs, entityForEstimate]);
 
     const absencesByDate = useMemo(() => {
@@ -141,7 +146,7 @@ const ScheduleJobFromEstimateModal: React.FC<ScheduleJobFromEstimateModalProps> 
         const effectiveCapacity = Math.max(0, maxCapacity - absenceHours);
 
         const currentLoad = (jobsForEntity.flatMap(j => j.segments) || [])
-            .filter(s => s.date === scheduledDate && s.status !== 'Cancelled')
+            .filter(s => s.date === scheduledDate && s.status !== 'Cancelled' && s.status !== 'Paused')
             .reduce((sum, s) => sum + s.duration, 0);
         
         // Multi-day split logic: only show the load for the FIRST segment (or total if < 8h)
@@ -202,7 +207,7 @@ const ScheduleJobFromEstimateModal: React.FC<ScheduleJobFromEstimateModalProps> 
         }
 
         const entityShortCode = entityForEstimate?.shortCode || 'UNK';
-        const dailyHours = (jobsForEntity.flatMap(j => j.segments) || []).filter(s => s.date === targetDate && s.status !== 'Cancelled').reduce((sum, s) => sum + s.duration, 0);
+        const dailyHours = (jobsForEntity.flatMap(j => j.segments) || []).filter(s => s.date === targetDate && s.status !== 'Cancelled' && s.status !== 'Paused').reduce((sum, s) => sum + s.duration, 0);
         const baseCapacity = (entityForEstimate as any)?.dailyCapacityHours || maxDailyCapacityHours;
         const absenceHours = absencesByDate.get(targetDate) || 0;
         const effectiveCapacity = Math.max(0, baseCapacity - absenceHours);
