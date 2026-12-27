@@ -88,7 +88,16 @@ export const SummaryJobCard: React.FC<SummaryJobCardProps> = (props) => {
                         )}
                         <span className="text-gray-400 font-mono">#{job.id}</span>
                         {job.vehicleStatus === 'Off-Site (Partner)' && (
-                            <span className="bg-amber-500 text-white px-1 rounded font-black uppercase tracking-tighter shadow-sm border border-amber-600/20">OFFSITE</span>
+                            <span
+                                title={[
+                                    job.offsiteLocation ? `Location: ${job.offsiteLocation}` : '',
+                                    job.offsiteDateLeft ? `Left: ${job.offsiteDateLeft}` : '',
+                                    job.offsiteExpectedReturn ? `Due back: ${job.offsiteExpectedReturn}` : '',
+                                ].filter(Boolean).join(' • ') || 'Vehicle Off-Site'}
+                                className="bg-amber-500 text-white px-1 rounded font-black uppercase tracking-tighter shadow-sm border border-amber-600/20 max-w-[140px] truncate"
+                            >
+                                OFFSITE{job.offsiteLocation ? `: ${job.offsiteLocation}` : ''}
+                            </span>
                         )}
                         {job.saleVehicleId && (
                             <span className="bg-indigo-600 text-white px-1 rounded font-black uppercase tracking-tighter shadow-sm border border-indigo-700/20">SALES</span>

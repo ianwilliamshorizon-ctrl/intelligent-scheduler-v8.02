@@ -230,6 +230,9 @@ export interface Job {
     depositMethod?: string;
     pauseReason?: string;
     pausedAt?: string;
+    offsiteLocation?: string;
+    offsiteDateLeft?: string;
+    offsiteExpectedReturn?: string;
     checkInPhotos?: CheckInPhoto[];
     saleVehicleId?: string;
     isSalesPrep?: boolean;
@@ -368,6 +371,9 @@ export interface JobSegment {
     engineerCompletedAt?: string;
     pauseReason?: string;
     pausedAt?: string;
+    offsiteLocation?: string;
+    offsiteDateLeft?: string;
+    offsiteExpectedReturn?: string;
 }
 
 export interface Lift { 

@@ -1057,6 +1057,7 @@ export const useWorkshopActions = (handleGenerateInvoice?: (jobId: string) => vo
                 segments: newSegments, 
                 status: calculateJobStatus(newSegments),
                 vehicleStatus: 'Off-Site (Partner)',
+                offsiteDateLeft: job.offsiteDateLeft || new Date().toISOString().split('T')[0],
                 notes: (job.notes || '') + `\n\n[System]: Vehicle sent Off-Site for third-party work on ${new Date().toLocaleDateString('en-GB')}.`
             };
             

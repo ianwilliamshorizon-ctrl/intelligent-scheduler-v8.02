@@ -575,6 +575,92 @@ const JobDetailsTab: React.FC<JobDetailsTabProps> = ({
                 </div>
             </TabSection>
 
+            <TabSection title="Vehicle Location / Off-Site Specialist" icon={Truck}>
+                <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                        <label htmlFor="vehicleStatus" className="font-semibold text-xs text-gray-500 uppercase whitespace-nowrap">Location Status</label>
+                        <select
+                            id="vehicleStatus"
+                            name="vehicleStatus"
+                            value={editableJob.vehicleStatus || 'Awaiting Arrival'}
+                            onChange={(e) => {
+                                onChange(e);
+                                if (e.target.value === 'Off-Site (Partner)' && !editableJob.offsiteDateLeft) {
+                                    onChange({ target: { name: 'offsiteDateLeft', value: new Date().toISOString().split('T')[0] } } as any);
+                                }
+                            }}
+                            className="p-1.5 border rounded-lg bg-white text-sm w-full font-bold text-gray-800 focus:ring-2 focus:ring-indigo-500 transition-all"
+                            disabled={isReadOnly}
+                        >
+                            <option value="Awaiting Arrival">Awaiting Arrival</option>
+                            <option value="On Site">On Site</option>
+                            <option value="Off-Site (Partner)">Off-Site (Specialist / Partner)</option>
+                            <option value="Awaiting Collection">Awaiting Collection</option>
+                            <option value="Collected">Collected</option>
+                        </select>
+                    </div>
+
+                    {editableJob.vehicleStatus === 'Off-Site (Partner)' && (
+                        <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 space-y-2.5">
+                            <div>
+                                <label htmlFor="offsiteLocation" className="block text-[10px] font-black uppercase tracking-wider text-amber-900 mb-1">
+                                    Off-Site Specialist / New Location
+                                </label>
+                                <input
+                                    id="offsiteLocation"
+                                    name="offsiteLocation"
+                                    type="text"
+                                    value={editableJob.offsiteLocation || ''}
+                                    onChange={onChange}
+                                    placeholder="e.g. Paint & Bodyshop, Auto Electrics, Trimmer..."
+                                    className="w-full p-2 border border-amber-300 rounded-lg bg-white text-sm font-semibold text-gray-800 focus:ring-2 focus:ring-amber-500 outline-none"
+                                    disabled={isReadOnly}
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label htmlFor="offsiteDateLeft" className="block text-[10px] font-black uppercase tracking-wider text-amber-900 mb-1">
+                                        Date Left Site
+                                    </label>
+                                    <input
+                                        id="offsiteDateLeft"
+                                        name="offsiteDateLeft"
+                                        type="date"
+                                        value={editableJob.offsiteDateLeft || ''}
+                                        onChange={onChange}
+                                        className="w-full p-1.5 border border-amber-300 rounded-lg bg-white text-xs font-bold text-gray-800 focus:ring-2 focus:ring-amber-500 outline-none"
+                                        disabled={isReadOnly}
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="offsiteExpectedReturn" className="block text-[10px] font-black uppercase tracking-wider text-amber-900 mb-1">
+                                        Expected Return (Opt.)
+                                    </label>
+                                    <input
+                                        id="offsiteExpectedReturn"
+                                        name="offsiteExpectedReturn"
+                                        type="date"
+                                        value={editableJob.offsiteExpectedReturn || ''}
+                                        onChange={onChange}
+                                        className="w-full p-1.5 border border-amber-300 rounded-lg bg-white text-xs font-bold text-gray-800 focus:ring-2 focus:ring-amber-500 outline-none"
+                                        disabled={isReadOnly}
+                                    />
+                                </div>
+                            </div>
+                            {!isReadOnly && (
+                                <button
+                                    type="button"
+                                    onClick={() => onChange({ target: { name: 'vehicleStatus', value: 'On Site' } } as any)}
+                                    className="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors"
+                                >
+                                    Mark Returned On Site
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </TabSection>
+
             {linkedMotJob && (
                 <TabSection title="Linked MOT Booking" icon={Wrench}>
                     <div className="space-y-3">
