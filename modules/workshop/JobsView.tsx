@@ -112,10 +112,17 @@ const JobsView: React.FC<JobsViewProps> = ({ onEditJob, onCheckIn, onOpenPurchas
                 return false;
             }
 
-            const isExcludedByDefault = ['Closed', 'Cancelled', 'Archived'].includes(job.status);
+            const isJobEffectivelyPaused =
+                job.status === 'Paused' ||
+                ((job.segments || []).some(s => s.status === 'Paused') &&
+                 !(job.segments || []).some(s => s.status === 'In Progress') &&
+                 !['Complete', 'Invoiced', 'Closed', 'Cancelled', 'Archived'].includes(job.status));
+            const effectiveStatus: Job['status'] = isJobEffectivelyPaused ? 'Paused' : job.status;
+
+            const isExcludedByDefault = ['Closed', 'Cancelled', 'Archived'].includes(effectiveStatus);
             const matchesStatus = statusFilter.length === 0 
                 ? !isExcludedByDefault 
-                : statusFilter.includes(job.status);
+                : statusFilter.includes(effectiveStatus);
             if (!matchesStatus) return false;
 
             const lowerFilter = filter.toLowerCase();
@@ -583,12 +590,38 @@ const JobsView: React.FC<JobsViewProps> = ({ onEditJob, onCheckIn, onOpenPurchas
                                      </td>
                                     <td className="p-3">{job.description}</td>
                                     <td className="p-3">
-                                        <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-                                            job.status === 'Complete' || job.status === 'Invoiced' ? 'bg-green-100 text-green-800' :
-                                            job.status === 'In Progress' ? 'bg-yellow-100 text-yellow-800' :
-                                            job.status === 'Allocated' ? 'bg-blue-100 text-blue-800' :
-                                            job.status === 'Closed' ? 'bg-gray-300 text-gray-800' :
-                                            'bg-gray-100'}`}>{job.status}</span>
+                                        {(() => {
+                                            const isJobEffectivelyPaused =
+                                                job.status === 'Paused' ||
+                                                ((job.segments || []).some(s => s.status === 'Paused') &&
+                                                 !(job.segments || []).some(s => s.status === 'In Progress') &&
+                                                 !['Complete', 'Invoiced', 'Closed', 'Cancelled', 'Archived'].includes(job.status));
+                                            const effectiveStatus = isJobEffectivelyPaused ? 'Paused' : job.status;
+                                            const pauseReasonText = isJobEffectivelyPaused
+                                                ? ((job.segments || []).find(s => s.status === 'Paused' && s.pauseReason)?.pauseReason || job.pauseReason)
+                                                : undefined;
+                                            return (
+                                                <div className="flex flex-col items-start gap-1">
+                                                    <span
+                                                        title={pauseReasonText ? `Paused: ${pauseReasonText}` : undefined}
+                                                        className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
+                                                            effectiveStatus === 'Complete' || effectiveStatus === 'Invoiced' ? 'bg-green-100 text-green-800' :
+                                                            effectiveStatus === 'Paused' ? 'bg-rose-100 text-rose-800 border border-rose-200' :
+                                                            effectiveStatus === 'In Progress' ? 'bg-yellow-100 text-yellow-800' :
+                                                            effectiveStatus === 'Allocated' ? 'bg-blue-100 text-blue-800' :
+                                                            effectiveStatus === 'Closed' ? 'bg-gray-300 text-gray-800' :
+                                                            'bg-gray-100'}`}
+                                                    >
+                                                        {effectiveStatus}
+                                                    </span>
+                                                    {pauseReasonText && (
+                                                        <span className="text-[10px] text-rose-700 font-medium max-w-[180px] truncate" title={pauseReasonText}>
+                                                            {pauseReasonText}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            );
+                                        })()}
                                     </td>
                                     <td className="p-3">
                                         <div className="flex gap-1" onClick={e => e.stopPropagation()}>
