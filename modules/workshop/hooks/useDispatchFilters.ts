@@ -157,7 +157,7 @@ export const useDispatchFilters = ({
     const { unallocatedJobs, allocatedSegmentsByLift } = useMemo(() => {
         const today = getRelativeDate(0);
 
-        // 1. Find all potential unallocated jobs
+        // 1. Find all potential unallocated jobs (also include paused jobs without an allocated lift)
         const allPotentialUnallocated = jobs.filter(job =>
             job.status !== 'Cancelled' &&
             job.status !== 'Archived' &&
@@ -166,7 +166,7 @@ export const useDispatchFilters = ({
             job.vehicleStatus !== 'Awaiting Collection' &&
             job.vehicleStatus !== 'Collected' &&
             (selectedEntityId === 'all' || job.entityId === selectedEntityId) &&
-            (job.segments || []).some(s => s.status === 'Unallocated')
+            (job.segments || []).some(s => s.status === 'Unallocated' || (s.status === 'Paused' && !s.allocatedLift))
         );
 
         // 2. Filter by On Site status if toggled (Includes Off-Site Partners for tracking)
@@ -178,7 +178,7 @@ export const useDispatchFilters = ({
         const dateFilteredJobs = siteFilteredJobs.filter(job => {
             if (unallocatedDateFilter === 'all') return true;
 
-            const firstUnallocatedSegment = (job.segments || []).find(s => s.status === 'Unallocated');
+            const firstUnallocatedSegment = (job.segments || []).find(s => s.status === 'Unallocated' || (s.status === 'Paused' && !s.allocatedLift));
             const jobDate = firstUnallocatedSegment?.date;
 
             if (!jobDate) return true;

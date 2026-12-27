@@ -129,6 +129,7 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
     } = props;
 
     const [unallocatedSearch, setUnallocatedSearch] = useState('');
+    const [showPausedOnly, setShowPausedOnly] = useState(false);
     const [viewMode, setViewMode] = useState<'standard' | 'summary'>('summary');
     const [layoutMode, setLayoutMode] = useState<'bays' | 'expanded'>('bays');
     const [assistantJobId, setAssistantJobId] = useState<string | null>(null);
@@ -218,11 +219,23 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
         setCurrentDate(formatDate(next));
     };
 
-    // Filter unallocated jobs
+    const pausedQueueJobs = useMemo(() => {
+        return jobs.filter(j =>
+            (selectedEntityId === 'all' || j.entityId === selectedEntityId) &&
+            !['Cancelled', 'Archived', 'Invoiced', 'Closed'].includes(j.status) &&
+            j.vehicleStatus !== 'Awaiting Collection' &&
+            j.vehicleStatus !== 'Collected' &&
+            (j.status === 'Paused' || (j.segments || []).some(s => s.status === 'Paused')) &&
+            (!showOnSiteOnly || j.vehicleStatus === 'On Site' || j.vehicleStatus === 'Off-Site (Partner)')
+        );
+    }, [jobs, selectedEntityId, showOnSiteOnly]);
+
+    // Filter unallocated jobs (or paused jobs when Paused Only is toggled)
     const filteredUnallocatedJobs = useMemo(() => {
-        if (!unallocatedSearch.trim()) return unallocatedJobs;
+        const baseList = showPausedOnly ? pausedQueueJobs : unallocatedJobs;
+        if (!unallocatedSearch.trim()) return baseList;
         const q = unallocatedSearch.toLowerCase();
-        return unallocatedJobs.filter(j => {
+        return baseList.filter(j => {
             const vehicle = vehiclesById.get(j.vehicleId);
             const customer = customersById.get(j.customerId);
             const custName = customer ? getCustomerDisplayName(customer).toLowerCase() : '';
@@ -235,7 +248,7 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
                 custName.includes(q)
             );
         });
-    }, [unallocatedJobs, unallocatedSearch, vehiclesById, customersById]);
+    }, [showPausedOnly, pausedQueueJobs, unallocatedJobs, unallocatedSearch, vehiclesById, customersById]);
 
     const totalUnallocatedHours = useMemo(() => {
         return Number(filteredUnallocatedJobs.reduce((sum, j) => sum + (j.estimatedHours || 1), 0).toFixed(1));
@@ -458,21 +471,42 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
                             ))}
                         </div>
 
-                        {/* On-site only checkbox */}
-                        {setShowOnSiteOnly && (
-                            <div className="flex items-center gap-2 mb-2">
-                                <input
-                                    type="checkbox"
-                                    id="show-on-site-capacity"
-                                    checked={showOnSiteOnly}
-                                    onChange={(e) => setShowOnSiteOnly(e.target.checked)}
-                                    className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                                />
-                                <label htmlFor="show-on-site-capacity" className="text-xs text-slate-600 font-medium cursor-pointer">
-                                    Show 'On Site' vehicles only
+                        {/* On-site only & Paused only checkboxes */}
+                        <div className="space-y-1.5 mb-2">
+                            {setShowOnSiteOnly && (
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        type="checkbox"
+                                        id="show-on-site-capacity"
+                                        checked={showOnSiteOnly}
+                                        onChange={(e) => setShowOnSiteOnly(e.target.checked)}
+                                        className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                    />
+                                    <label htmlFor="show-on-site-capacity" className="text-xs text-slate-600 font-medium cursor-pointer">
+                                        Show 'On Site' vehicles only
+                                    </label>
+                                </div>
+                            )}
+                            <div className="flex items-center justify-between gap-2">
+                                <label htmlFor="show-paused-only-capacity" className="flex items-center gap-2 text-xs text-amber-900 font-bold cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        id="show-paused-only-capacity"
+                                        checked={showPausedOnly}
+                                        onChange={(e) => setShowPausedOnly(e.target.checked)}
+                                        className="h-3.5 w-3.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                                    />
+                                    Paused Jobs Only
                                 </label>
+                                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                                    pausedQueueJobs.length > 0
+                                        ? 'bg-amber-100 text-amber-800 border-amber-300'
+                                        : 'bg-slate-200 text-slate-500 border-slate-300'
+                                }`}>
+                                    {pausedQueueJobs.length}
+                                </span>
                             </div>
-                        )}
+                        </div>
 
                         {/* Quick Search */}
                         <div className="relative">
@@ -510,9 +544,11 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
                             };
 
                             if (viewMode === 'summary') {
-                                const unallocatedSegments = (job.segments || []).filter(s => s.status === 'Unallocated');
-                                if (unallocatedSegments.length === 0) return null;
-                                const segmentToDrag = unallocatedSegments[0];
+                                const matchingSegments = (job.segments || []).filter(s =>
+                                    showPausedOnly ? (s.status === 'Paused' || s.status === 'Unallocated') : s.status === 'Unallocated'
+                                );
+                                const segmentToDrag = matchingSegments[0] || (job.segments || [])[0];
+                                if (!segmentToDrag) return null;
                                 const userRoleObj = roles.find(r => r.name === currentUser.role);
                                 const baseRole = userRoleObj ? userRoleObj.baseRole : currentUser.role;
                                 const canDrag = baseRole === 'Admin' || baseRole === 'Dispatcher';
@@ -546,6 +582,7 @@ export const DailyBreakdownCapacityView: React.FC<DailyBreakdownCapacityViewProp
                                 <div key={job.id} className="relative group">
                                     <DraggableJobCard
                                         {...commonProps}
+                                        allowPaused={showPausedOnly}
                                         onDragStart={onDragStart}
                                         onDragEnd={onDragEnd}
                                     />

@@ -22,6 +22,7 @@ import { CheckCircle2, XCircle, AlertTriangle, Send, ShieldCheck } from 'lucide-
 import MainLayout from './components/MainLayout';
 import AppModals from './components/AppModals';
 import CoBrowsingController from './components/CoBrowsingController';
+import PauseReasonModal from './components/PauseReasonModal';
 
 // Lazy Loaded Views
 const DashboardView = lazy(() => import('./components/DashboardView'));
@@ -85,6 +86,8 @@ const AuthenticatedApp = () => {
     }, [currentView, platformFeatures, setCurrentView]);
 
     useInactivityLogout(logout, isAuthenticated, 30 * 60 * 1000);
+
+    const [pausePromptData, setPausePromptData] = useState<{ jobId: string; segmentId: string } | null>(null);
 
     const data = useData();
     const { 
@@ -342,15 +345,22 @@ const AuthenticatedApp = () => {
         setters.setCustomerModal({ isOpen: true, customerId: customerId });
     };
 
+    const handlePauseRequest = useCallback((id: string, segId: string, reason?: string) => {
+        if (reason && reason.trim()) {
+            workshopActions.handleUpdateSegmentStatus(id, segId, 'Paused', {
+                pauseReason: reason.trim(),
+                pausedAt: new Date().toISOString(),
+            });
+            return;
+        }
+        setPausePromptData({ jobId: id, segmentId: segId });
+    }, [workshopActions]);
+
     const commonProps = {
         onViewCustomer: (id: string) => setters.setCustomerModal({ isOpen: true, customerId: id }),
         onViewVehicle: (id: string) => setters.setVehicleModal({ isOpen: true, vehicleId: id }),
         onStartWork: (jobId: string, segmentId: string) => workshopActions.handleUpdateSegmentStatus(jobId, segmentId, 'In Progress'),
-        onPause: (id: string, segId: string, reason?: string) =>
-            workshopActions.handleUpdateSegmentStatus(id, segId, 'Paused', {
-                ...(reason ? { pauseReason: reason } : {}),
-                pausedAt: new Date().toISOString(),
-            }),
+        onPause: handlePauseRequest,
         onRestartWork: (jobId: string, segmentId: string) => workshopActions.handleUpdateSegmentStatus(jobId, segmentId, 'In Progress'),
         onRestart: (jobId: string, segmentId: string) => workshopActions.handleUpdateSegmentStatus(jobId, segmentId, 'In Progress'),
         onEngineerComplete: (job: T.Job, segmentId: string) => workshopActions.handleUpdateSegmentStatus(job.id, segmentId, 'Engineer Complete', { engineerCompletedAt: new Date().toISOString() }),
@@ -410,7 +420,7 @@ const AuthenticatedApp = () => {
                 />;
             case 'workflow':
                 const workflowJobs = (jobs || []).filter(j => selectedEntityId === 'all' || j.entityId === selectedEntityId);
-                return <WorkflowView jobs={workflowJobs} vehicles={vehicles || []} customers={customers || []} engineers={engineers || []} currentUser={currentUser} onQcApprove={commonProps.onQcApprove} onGenerateInvoice={handleGenerateInvoice} onEditJob={commonProps.onEditJob} onCheckIn={(id) => setters.setCheckInJob((jobs || []).find(j => j.id === id) || null)} onStartWork={commonProps.onStartWork} onEngineerComplete={commonProps.onEngineerComplete} onPause={(id, segId, reason) => { workshopActions.handleUpdateSegmentStatus(id, segId, 'Paused', { ...(reason ? { pauseReason: reason } : {}), pausedAt: new Date().toISOString() }); }} onRestart={commonProps.onRestart} onOpenAssistant={commonProps.onOpenAssistant} onOpenPurchaseOrder={(po) => setters.setPoModal({isOpen: true, po})} />;
+                return <WorkflowView jobs={workflowJobs} vehicles={vehicles || []} customers={customers || []} engineers={engineers || []} currentUser={currentUser} onQcApprove={commonProps.onQcApprove} onGenerateInvoice={handleGenerateInvoice} onEditJob={commonProps.onEditJob} onCheckIn={(id) => setters.setCheckInJob((jobs || []).find(j => j.id === id) || null)} onStartWork={commonProps.onStartWork} onEngineerComplete={commonProps.onEngineerComplete} onPause={handlePauseRequest} onRestart={commonProps.onRestart} onOpenAssistant={commonProps.onOpenAssistant} onOpenPurchaseOrder={(po) => setters.setPoModal({isOpen: true, po})} />;
             case 'jobs':
                 return <JobsView onEditJob={commonProps.onEditJob} onCheckIn={(id) => setters.setCheckInJob((jobs || []).find(j => j.id === id) || null)} onOpenPurchaseOrder={(po) => setters.setPoModal({isOpen: true, po})} onSmartCreateClick={() => { setters.setSmartCreateMode('job'); setters.setIsSmartCreateOpen(true); }} onOpenInquiry={(inq) => setters.setInquiryModal({isOpen: true, inquiry: inq})} onCreateInvoice={(job) => handleGenerateInvoice(job.id)} />;
             case 'estimates':
@@ -470,7 +480,7 @@ const AuthenticatedApp = () => {
                     onQcApprove={commonProps.onQcApprove} 
                     onStartWork={commonProps.onStartWork} 
                     onEngineerComplete={commonProps.onEngineerComplete} 
-                    onPause={(id, segId, reason) => { workshopActions.handleUpdateSegmentStatus(id, segId, 'Paused', { ...(reason ? { pauseReason: reason } : {}), pausedAt: new Date().toISOString() }); }} 
+                    onPause={handlePauseRequest} 
                     onRestart={commonProps.onRestart} 
                     onEditEstimate={(est) => setters.setEstimateFormModal({isOpen: true, estimate: est})} 
                     onOpenInquiry={(inq) => setters.setInquiryModal({isOpen: true, inquiry: inq})} 
@@ -837,6 +847,21 @@ const AuthenticatedApp = () => {
                         </div>
                     );
                 })()}
+                {pausePromptData && (
+                    <PauseReasonModal
+                        isOpen={!!pausePromptData}
+                        onClose={() => setPausePromptData(null)}
+                        onConfirm={(reason) => {
+                            if (pausePromptData) {
+                                workshopActions.handleUpdateSegmentStatus(pausePromptData.jobId, pausePromptData.segmentId, 'Paused', {
+                                    pauseReason: reason,
+                                    pausedAt: new Date().toISOString(),
+                                });
+                                setPausePromptData(null);
+                            }
+                        }}
+                    />
+                )}
                  <HelpCentre open={isHelpCentreOpen} onClose={() => setIsHelpCentreOpen(false)} />
                 <ToastContainer aria-label="Notifications" />
             </MainLayout>

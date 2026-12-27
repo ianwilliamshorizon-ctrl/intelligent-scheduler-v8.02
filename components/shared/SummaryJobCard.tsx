@@ -37,11 +37,16 @@ export const SummaryJobCard: React.FC<SummaryJobCardProps> = (props) => {
     const baseRole = userRoleObj ? userRoleObj.baseRole : currentUser.role;
 
     const canControl = (segment: any) => {
-        const isAdminOrManagement = ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager', 'Sales', 'Garage Concierge'].includes(baseRole) ||
-                                   ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager', 'Sales', 'Garage Concierge'].includes(currentUser.role);
+        const isAdminOrManagement = [
+            'Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager',
+            'Sales', 'Garage Concierge', 'Service Advisor', 'Receptionist'
+        ].includes(baseRole) || [
+            'Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager',
+            'Sales', 'Garage Concierge', 'Service Advisor', 'Receptionist'
+        ].includes(currentUser.role);
         if (isAdminOrManagement) return true;
-        if (currentUser.role === 'Engineer') {
-            return !!segment.engineerId && segment.engineerId === currentUser.engineerId;
+        if (currentUser.role === 'Engineer' || baseRole === 'Engineer') {
+            return !segment.engineerId || segment.engineerId === currentUser.engineerId;
         }
         return false;
     };
@@ -192,7 +197,7 @@ export const SummaryJobCard: React.FC<SummaryJobCardProps> = (props) => {
                                             <PlayCircle size={10} /> Restart
                                         </button>
                                     )}
-                                    {seg.status === 'In Progress' && (
+                                    {(seg.status === 'In Progress' || seg.status === 'Allocated') && (
                                         <button
                                             onClick={(e) => { e.stopPropagation(); props.onPause(job.id, targetSegId); }}
                                             className="px-1.5 py-0.5 bg-amber-600 text-white rounded text-[8px] font-black uppercase tracking-tight hover:bg-amber-700 transition-all active:scale-95 flex items-center gap-0.5"
@@ -212,6 +217,38 @@ export const SummaryJobCard: React.FC<SummaryJobCardProps> = (props) => {
                             </div>
                         );
                     })}
+
+                    {segmentsToday.length === 0 && (job.segments || []).length > 0 && (() => {
+                        const queueSeg = (job.segments || [])[0];
+                        if (!canControl(queueSeg)) return null;
+                        const queueSegId = queueSeg.segmentId || queueSeg.id || '';
+                        const isJobPaused = job.status === 'Paused' || queueSeg.status === 'Paused';
+                        return (
+                            <div
+                                className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between gap-1"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <span className={`text-[9px] font-black tracking-tight uppercase ${isJobPaused ? 'text-rose-600 animate-pulse' : 'text-gray-500'}`}>
+                                    {isJobPaused ? 'PAUSED' : 'IN QUEUE'}
+                                </span>
+                                {isJobPaused ? (
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); props.onRestart(job.id, queueSegId); }}
+                                        className="px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[8px] font-black uppercase tracking-tight hover:bg-emerald-700 transition-all active:scale-95 flex items-center gap-0.5"
+                                    >
+                                        <PlayCircle size={10} /> Restart
+                                    </button>
+                                ) : (
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); props.onPause(job.id, queueSegId); }}
+                                        className="px-1.5 py-0.5 bg-amber-600 text-white rounded text-[8px] font-black uppercase tracking-tight hover:bg-amber-700 transition-all active:scale-95 flex items-center gap-0.5"
+                                    >
+                                        <PauseCircle size={10} /> Pause
+                                    </button>
+                                )}
+                            </div>
+                        );
+                    })()}
 
                     {(props.highlightAction === 'checkIn' || (props.onCheckIn && job.vehicleStatus !== 'On Site' && job.vehicleStatus !== 'On-Site' && job.vehicleStatus !== 'Off-Site (Partner)' && job.vehicleStatus !== 'Collected' && job.vehicleStatus !== 'Awaiting Collection')) && (
                         <button

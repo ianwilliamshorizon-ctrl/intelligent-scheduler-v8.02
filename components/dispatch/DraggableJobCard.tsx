@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Job, Vehicle, Customer, PurchaseOrder, User, VehicleStatus, Engineer } from '../../types';
-import { Package as PackageIcon, PackageCheck, CheckCircle, ArrowRightCircle, Clock, Wrench, Edit, Wand2, LogIn, XCircle, Car, FileText } from 'lucide-react';
+import { Package as PackageIcon, PackageCheck, CheckCircle, ArrowRightCircle, Clock, Wrench, Edit, Wand2, LogIn, XCircle, Car, FileText, PauseCircle } from 'lucide-react';
 import { getCustomerDisplayName } from '../../core/utils/customerUtils';
 import { getPoStatusColor } from '../../core/utils/statusUtils';
 import { useApp } from '../../core/state/AppContext';
@@ -41,6 +41,7 @@ export const DraggableJobCard: React.FC<{
     const userRoleObj = roles.find(r => r.name === currentUser.role);
     const baseRole = userRoleObj ? userRoleObj.baseRole : currentUser.role;
     const canDrag = ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager'].includes(baseRole) || ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager'].includes(currentUser.role);
+    const canPauseOrRestart = canDrag || ['Engineer', 'Garage Concierge', 'Service Advisor', 'Receptionist'].includes(baseRole) || ['Engineer', 'Garage Concierge', 'Service Advisor', 'Receptionist'].includes(currentUser.role);
     const segmentToDrag = unallocatedSegments[0];
     const segmentToDragId = segmentToDrag.segmentId || segmentToDrag.id || '';
     const { partsStatus, vehicleStatus } = job;
@@ -267,6 +268,16 @@ export const DraggableJobCard: React.FC<{
                         <span title={`Vehicle Status: ${currentVehicleStatus.text}`} className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider ${job.vehicleStatus === 'Off-Site (Partner)' ? 'text-amber-600' : 'text-gray-500'}`}>
                             <currentVehicleStatus.icon size={12}/> {currentVehicleStatus.text}
                         </span>
+                        {canPauseOrRestart && job.status !== 'Paused' && segmentToDrag.status !== 'Paused' && (
+                            <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); onPause(job.id, segmentToDragId); }}
+                                className="flex items-center gap-1 px-2 py-0.5 bg-amber-500 hover:bg-amber-600 text-white rounded text-[10px] font-bold uppercase tracking-wider shadow-xs"
+                                title="Pause Job"
+                            >
+                                <PauseCircle size={11} /> Pause
+                            </button>
+                        )}
                     </div>
                     <div className="flex items-center gap-1.5">
                         {needsCheckIn && onCheckIn && (
