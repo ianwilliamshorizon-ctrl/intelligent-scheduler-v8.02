@@ -81,24 +81,12 @@ export const SummaryJobCard: React.FC<SummaryJobCardProps> = (props) => {
                 className={`p-2 rounded-lg shadow-sm hover:shadow-md hover:border-indigo-400 cursor-pointer transition-all duration-200 ${cardBorderAndColorClass} ${hasServicePackages && job.vehicleStatus !== 'Off-Site (Partner)' ? 'border-l-4 border-l-indigo-500' : ''}`}
                 onClick={() => props.onEdit(job.id)}
             >
-                <div className="flex justify-between items-center text-[9px] font-bold mb-1">
-                    <div className="flex items-center gap-1">
+                <div className="flex justify-between items-center gap-1 text-[9px] font-bold mb-1">
+                    <div className="flex items-center gap-1 min-w-0 flex-wrap">
                         {job.hasNewReply && (
                             <span className="bg-red-500 text-white px-1 rounded font-black uppercase tracking-tighter shadow-sm animate-pulse">REPLY</span>
                         )}
                         <span className="text-gray-400 font-mono">#{job.id}</span>
-                        {job.vehicleStatus === 'Off-Site (Partner)' && (
-                            <span
-                                title={[
-                                    job.offsiteLocation ? `Location: ${job.offsiteLocation}` : '',
-                                    job.offsiteDateLeft ? `Left: ${job.offsiteDateLeft}` : '',
-                                    job.offsiteExpectedReturn ? `Due back: ${job.offsiteExpectedReturn}` : '',
-                                ].filter(Boolean).join(' • ') || 'Vehicle Off-Site'}
-                                className="bg-amber-500 text-white px-1 rounded font-black uppercase tracking-tighter shadow-sm border border-amber-600/20 max-w-[140px] truncate"
-                            >
-                                OFFSITE{job.offsiteLocation ? `: ${job.offsiteLocation}` : ''}
-                            </span>
-                        )}
                         {job.saleVehicleId && (
                             <span className="bg-indigo-600 text-white px-1 rounded font-black uppercase tracking-tighter shadow-sm border border-indigo-700/20">SALES</span>
                         )}
@@ -106,7 +94,7 @@ export const SummaryJobCard: React.FC<SummaryJobCardProps> = (props) => {
                             <span className="bg-rose-600 text-white px-1 rounded font-black uppercase tracking-tighter shadow-sm border border-rose-700/20">PARTS NEEDED</span>
                         )}
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0">
                         {(() => {
                             const effectiveDate = getEffectiveJobScheduledDate(job);
                             if (!effectiveDate) return null;
@@ -131,6 +119,20 @@ export const SummaryJobCard: React.FC<SummaryJobCardProps> = (props) => {
                         )}
                     </div>
                 </div>
+                {job.vehicleStatus === 'Off-Site (Partner)' && (
+                    <div className="mb-1">
+                        <span
+                            title={[
+                                job.offsiteLocation ? `Location: ${job.offsiteLocation}` : '',
+                                job.offsiteDateLeft ? `Left: ${job.offsiteDateLeft}` : '',
+                                job.offsiteExpectedReturn ? `Due back: ${job.offsiteExpectedReturn}` : '',
+                            ].filter(Boolean).join(' • ') || 'Vehicle Off-Site'}
+                            className="inline-block bg-amber-500 text-white px-1.5 py-0.2 rounded text-[9px] font-black uppercase tracking-tighter shadow-sm border border-amber-600/20 max-w-full truncate"
+                        >
+                            OFFSITE{job.offsiteLocation ? `: ${job.offsiteLocation}` : ''}
+                        </span>
+                    </div>
+                )}
                 
                 <div className="flex flex-col gap-0.5">
                     <div className="flex items-center justify-between gap-1.5">
