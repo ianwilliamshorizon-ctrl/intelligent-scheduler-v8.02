@@ -196,7 +196,7 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
 
     const { workflowJobs, today } = useMemo(() => {
         let filteredJobs = jobs.filter(job => 
-            !['Unallocated', 'Invoiced', 'Closed', 'Cancelled'].includes(job.status) &&
+            !['Invoiced', 'Closed', 'Cancelled', 'Archived'].includes(job.status) &&
             job.vehicleStatus !== 'Awaiting Collection' &&
             job.vehicleStatus !== 'Collected'
         );
@@ -224,19 +224,21 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
 
         const today = getRelativeDate(0);
         
+        const unallocated = filteredJobs.filter(job => job.status === 'Unallocated' || job.status === 'Booked In');
         const inProgress = filteredJobs.filter(job => job.status === 'In Progress' || job.status === 'Paused' || (job.segments || []).some(s => s.status === 'Paused'));
         const pendingQC = filteredJobs.filter(job => job.status === 'Pending QC');
         const allocated = filteredJobs.filter(job => job.status === 'Allocated');
         const complete = filteredJobs.filter(job => job.status === 'Complete');
         
         return { 
-            workflowJobs: { inProgress, pendingQC, allocated, complete },
+            workflowJobs: { unallocated, inProgress, pendingQC, allocated, complete },
             today
         };
 
     }, [jobs, isEngineerView, currentUser.engineerId, selectedEngineerId, searchTerm, vehiclesById, customersById, purchaseOrders]);
     
     const statusColumns: { title: string; jobs: Job[]; color: string; bgColor: string; icon: React.ElementType }[] = [
+        { title: 'Unallocated', jobs: workflowJobs.unallocated, color: 'border-slate-300', bgColor: 'bg-slate-50 text-slate-900 border-slate-200', icon: Clock },
         { title: 'Allocated', jobs: workflowJobs.allocated, color: 'border-blue-200', bgColor: 'bg-blue-50 text-blue-900 border-blue-200', icon: Clock },
         { title: 'In Progress', jobs: workflowJobs.inProgress, color: 'border-amber-200', bgColor: 'bg-amber-50 text-amber-900 border-amber-200', icon: Wrench },
         { title: 'Pending QC', jobs: workflowJobs.pendingQC, color: 'border-orange-200', bgColor: 'bg-orange-50 text-orange-900 border-orange-200', icon: ClipboardCheck },
@@ -295,6 +297,20 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
                 : job.vehicleStatus;
 
         switch (targetTitle) {
+            case 'Unallocated':
+                updatedJob = {
+                    ...job,
+                    scheduledDate: undefined,
+                    status: 'Unallocated',
+                    segments: (job.segments || []).map(seg => ({
+                        ...seg,
+                        status: 'Unallocated',
+                        allocatedLift: undefined,
+                        scheduledStartSegment: undefined,
+                        engineerId: undefined,
+                    })),
+                };
+                break;
             case 'Allocated':
                 updatedJob = {
                     ...job,
@@ -544,7 +560,7 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
                 </div>
             </header>
             <main className="flex-grow overflow-y-auto">
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 h-full">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4 h-full">
                     {statusColumns.map(({ title, jobs, color, bgColor, icon: Icon }) => (
                         <div
                             key={title}

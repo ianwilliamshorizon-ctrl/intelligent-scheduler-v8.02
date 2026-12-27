@@ -32,18 +32,19 @@ export const DraggableJobCard: React.FC<{
     allowPaused?: boolean;
 }> = ({ job, vehicle, customer, purchaseOrders, onDragStart, onDragEnd, onEdit, onCheckIn, onOpenPurchaseOrder, currentUser, onOpenAssistant, engineers = [], onStartWork = () => {}, onPause = () => {}, onRestart = () => {}, onQcApprove = () => {}, onPassToSales = () => {}, onCreateInvoice, allowPaused = false }) => {
     const [isActionsMenuOpen, setIsActionsMenuOpen] = React.useState(false);
+    const { roles } = useApp();
     const unallocatedSegments = (job.segments || []).filter(s =>
-        allowPaused ? (s.status === 'Unallocated' || s.status === 'Paused') : s.status === 'Unallocated'
+        allowPaused
+            ? (s.status === 'Unallocated' || s.status === 'Paused')
+            : (s.status === 'Unallocated' || (s.status === 'Paused' && !s.allocatedLift))
     );
 
-    if (unallocatedSegments.length === 0) return null;
-    const { roles } = useApp();
     const userRoleObj = roles.find(r => r.name === currentUser.role);
     const baseRole = userRoleObj ? userRoleObj.baseRole : currentUser.role;
     const canDrag = ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager'].includes(baseRole) || ['Super Admin', 'Admin', 'Dispatcher', 'Director', 'Manager'].includes(currentUser.role);
     const canPauseOrRestart = canDrag || ['Engineer', 'Garage Concierge', 'Service Advisor', 'Receptionist'].includes(baseRole) || ['Engineer', 'Garage Concierge', 'Service Advisor', 'Receptionist'].includes(currentUser.role);
     const segmentToDrag = unallocatedSegments[0];
-    const segmentToDragId = segmentToDrag.segmentId || segmentToDrag.id || '';
+    const segmentToDragId = segmentToDrag?.segmentId || segmentToDrag?.id || '';
     const { partsStatus, vehicleStatus } = job;
     const wheelbaseInfo = getWheelbaseAlertInfo(vehicle?.wheelbaseType);
 
@@ -138,6 +139,8 @@ export const DraggableJobCard: React.FC<{
 
         return list;
     }, [job.id, job.vehicleStatus, onOpenAssistant, onEdit, onCheckIn, onCreateInvoice, needsCheckIn]);
+
+    if (unallocatedSegments.length === 0 || !segmentToDrag) return null;
 
     return (
             <div
