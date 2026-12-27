@@ -1719,9 +1719,26 @@ User Request: ${JSON.stringify(userText)}`;
 
                         {/* Financial Summary Footer */}
                         <div className="p-4 bg-white border-t flex-shrink-0 space-y-3">
-                             <div className="flex gap-2">
-                                <button onClick={handleAddLabor} className="px-3 py-2 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 text-sm font-semibold flex items-center gap-1"><Plus size={14}/> Labor</button>
-                                <button onClick={handleAddPart} className="px-3 py-2 bg-green-100 text-green-700 rounded hover:bg-green-200 text-sm font-semibold flex items-center gap-1"><Plus size={14}/> Part</button>
+                             <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex gap-2">
+                                    <button onClick={handleAddLabor} className="px-3 py-2 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 text-sm font-semibold flex items-center gap-1"><Plus size={14}/> Labor</button>
+                                    <button onClick={handleAddPart} className="px-3 py-2 bg-green-100 text-green-700 rounded hover:bg-green-200 text-sm font-semibold flex items-center gap-1"><Plus size={14}/> Part</button>
+                                </div>
+                                {!isEstimateMode && (
+                                    <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1.5">
+                                        <Calendar size={15} className="text-indigo-600 flex-shrink-0" />
+                                        <label htmlFor="smart-create-footer-date" className="text-xs font-bold text-indigo-900 whitespace-nowrap">
+                                            Schedule Date:
+                                        </label>
+                                        <input
+                                            id="smart-create-footer-date"
+                                            type="date"
+                                            value={selectedDate}
+                                            onChange={e => { setSelectedDate(e.target.value); setAllowOverbooking(false); }}
+                                            className="p-1 border border-indigo-200 rounded bg-white text-xs font-bold text-gray-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                                        />
+                                    </div>
+                                )}
                             </div>
                             <div className="flex justify-between items-center font-bold text-lg text-gray-800">
                                 <span>Grand Total:</span>
