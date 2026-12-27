@@ -1,7 +1,7 @@
 import { cloudSpeechSynthesis, CloudSpeechSynthesisUtterance } from '../../../core/utils/cloudSpeech';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import * as T from '../../../types';
-import { Car, User, KeyRound, Edit, Phone, Mail, MapPin, Building, Briefcase, Expand, ImageIcon, X, Gauge, Info, Wrench, DollarSign, Printer, CheckCircle, Volume2, Truck, Plus, UserPlus, RefreshCw, UserCheck } from 'lucide-react';
+import { Car, User, KeyRound, Edit, Phone, Mail, MapPin, Building, Briefcase, Expand, ImageIcon, X, Gauge, Info, Wrench, DollarSign, Printer, CheckCircle, Volume2, Truck, Plus, UserPlus, RefreshCw, UserCheck, PauseCircle, PlayCircle } from 'lucide-react';
 import { HoverInfo } from '../../shared/HoverInfo';
 import SpeechToTextButton from '../../shared/SpeechToTextButton';
 import LiveAssistant from '../../LiveAssistant';
@@ -176,6 +176,85 @@ const JobDetailsTab: React.FC<JobDetailsTabProps> = ({
 
     return (
         <div className="space-y-4 pb-10">
+             {(() => {
+                const pausedSegments = (editableJob.segments || []).filter(s => s.status === 'Paused');
+                const isJobPaused = editableJob.status === 'Paused' || pausedSegments.length > 0;
+                if (!isJobPaused) return null;
+                const activePauseReason =
+                    editableJob.pauseReason ||
+                    pausedSegments.find(s => s.pauseReason)?.pauseReason ||
+                    '';
+                const pausedAt = editableJob.pausedAt || pausedSegments.find(s => s.pausedAt)?.pausedAt;
+
+                const handleResumeFromFrontPage = async () => {
+                    const updatedSegments = (editableJob.segments || []).map(s =>
+                        s.status === 'Paused'
+                            ? { ...s, status: (s.allocatedLift ? 'In Progress' : 'Allocated') as T.JobSegment['status'], pauseReason: undefined, pausedAt: undefined }
+                            : s
+                    );
+                    const nextStatus: T.Job['status'] = updatedSegments.some(s => s.status === 'In Progress')
+                        ? 'In Progress'
+                        : 'Allocated';
+                    onChange({ target: { name: 'status', value: nextStatus } } as any);
+                    onChange({ target: { name: 'pauseReason', value: '' } } as any);
+                    onChange({ target: { name: 'segments', value: updatedSegments } } as any);
+                    if (editableJob?.id) {
+                        const updated: T.Job = {
+                            ...editableJob,
+                            status: nextStatus,
+                            segments: updatedSegments,
+                            pauseReason: undefined,
+                            pausedAt: undefined,
+                        };
+                        await saveRecord('jobs', updated);
+                        if (setJobs) setJobs((prev: T.Job[]) => (Array.isArray(prev) ? prev : []).map(j => j.id === updated.id ? updated : j));
+                    }
+                };
+
+                return (
+                    <div className="p-4 rounded-xl border-2 border-rose-300 bg-rose-50/90 shadow-sm space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-rose-900">
+                                <PauseCircle size={20} className="text-rose-600 animate-pulse" />
+                                <span className="font-black uppercase tracking-wider text-sm">Job Paused</span>
+                                {pausedAt && (
+                                    <span className="text-[11px] font-semibold text-rose-700 bg-white/80 px-2 py-0.5 rounded border border-rose-200">
+                                        {new Date(pausedAt).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}
+                                    </span>
+                                )}
+                            </div>
+                            {!isReadOnly && (
+                                <button
+                                    type="button"
+                                    onClick={handleResumeFromFrontPage}
+                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-lg shadow-sm transition-all active:scale-95"
+                                >
+                                    <PlayCircle size={14} /> Resume Job
+                                </button>
+                            )}
+                        </div>
+                        <div>
+                            <label className="block text-[10px] font-black uppercase tracking-wider text-rose-800 mb-1">
+                                Reason for Pause
+                            </label>
+                            {isReadOnly ? (
+                                <p className="text-sm font-semibold text-rose-950 bg-white/80 p-2 rounded border border-rose-200">
+                                    {activePauseReason || 'No pause reason recorded.'}
+                                </p>
+                            ) : (
+                                <input
+                                    type="text"
+                                    name="pauseReason"
+                                    value={activePauseReason}
+                                    onChange={onChange}
+                                    placeholder="Enter reason for pause (e.g. Awaiting Parts, Customer Authorisation)..."
+                                    className="w-full p-2 border border-rose-300 rounded-lg bg-white text-sm font-semibold text-rose-950 focus:ring-2 focus:ring-rose-500 outline-none"
+                                />
+                            )}
+                        </div>
+                    </div>
+                );
+             })()}
              <TabSection title="Job Description" icon={Briefcase}>
                 {isReadOnly ? (
                     <p className="text-sm text-gray-800 whitespace-pre-wrap">{editableJob.description || 'No description provided.'}</p>
@@ -483,6 +562,7 @@ const JobDetailsTab: React.FC<JobDetailsTabProps> = ({
                             <option value="Allocated">Allocated</option>
                             <option value="Unallocated">Unallocated</option>
                             <option value="In Progress">In Progress</option>
+                            <option value="Paused">Paused</option>
                             <option value="Awaiting Parts">Awaiting Parts</option>
                             <option value="Awaiting Customer">Awaiting Customer</option>
                             <option value="Awaiting Collection">Awaiting Collection</option>

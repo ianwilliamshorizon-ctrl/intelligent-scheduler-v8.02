@@ -228,6 +228,8 @@ export interface Job {
     storageLocationId?: string;
     depositAmount?: number;
     depositMethod?: string;
+    pauseReason?: string;
+    pausedAt?: string;
     checkInPhotos?: CheckInPhoto[];
     saleVehicleId?: string;
     isSalesPrep?: boolean;

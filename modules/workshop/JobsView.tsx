@@ -23,7 +23,7 @@ interface JobsViewProps {
     onCreateInvoice?: (job: Job) => void;
 }
 
-const statusFilterOptions: readonly Job['status'][] = ['Unallocated', 'Allocated', 'In Progress', 'Pending QC', 'Complete', 'Invoiced', 'Cancelled', 'Closed'];
+const statusFilterOptions: readonly Job['status'][] = ['Unallocated', 'Allocated', 'In Progress', 'Paused', 'Pending QC', 'Complete', 'Invoiced', 'Cancelled', 'Closed'];
 
 const dateFilterOptions = {
     'today': 'Today',
@@ -50,7 +50,7 @@ const JobsView: React.FC<JobsViewProps> = ({ onEditJob, onCheckIn, onOpenPurchas
     const safeParts = Array.isArray(parts) ? parts : [];
     
     const [filter, setFilter] = useState('');
-    const [statusFilter, setStatusFilter] = useState<Job['status'][]>(['Unallocated', 'Allocated', 'In Progress', 'Pending QC', 'Complete', 'Invoiced']);
+    const [statusFilter, setStatusFilter] = useState<Job['status'][]>(['Unallocated', 'Allocated', 'In Progress', 'Paused', 'Pending QC', 'Complete', 'Invoiced']);
     const [showOnSiteOnly, setShowOnSiteOnly] = useState(false);
     const [dateFilter, setDateFilter] = useState<DateFilterOption>('30days');
     const [startDate, setStartDate] = useState(() => getRelativeDate(-30));

@@ -224,7 +224,7 @@ const WorkflowView: React.FC<WorkflowViewProps> = ({ jobs, vehicles, customers, 
 
         const today = getRelativeDate(0);
         
-        const inProgress = filteredJobs.filter(job => job.status === 'In Progress' || (job.segments || []).some(s => s.status === 'Paused'));
+        const inProgress = filteredJobs.filter(job => job.status === 'In Progress' || job.status === 'Paused' || (job.segments || []).some(s => s.status === 'Paused'));
         const pendingQC = filteredJobs.filter(job => job.status === 'Pending QC');
         const allocated = filteredJobs.filter(job => job.status === 'Allocated');
         const complete = filteredJobs.filter(job => job.status === 'Complete');

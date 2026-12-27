@@ -132,7 +132,7 @@ const ConciergeView: React.FC<ConciergeViewProps> = (props) => {
                 return;
             }
 
-            if (job.status === 'In Progress' || (job.segments || []).some(s => s.status === 'Paused')) {
+            if (job.status === 'In Progress' || job.status === 'Paused' || (job.segments || []).some(s => s.status === 'Paused')) {
                 inProgress.push(job);
                 return;
             }

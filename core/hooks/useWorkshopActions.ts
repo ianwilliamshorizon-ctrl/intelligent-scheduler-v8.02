@@ -962,7 +962,20 @@ export const useWorkshopActions = (handleGenerateInvoice?: (jobId: string) => vo
                     : s
             );
             const newStatusCalculated = calculateJobStatus(newSegments);
-            const updatedJob = { ...job, segments: newSegments, status: newStatusCalculated } as T.Job;
+            const hasRemainingPaused = newSegments.some(s => s.status === 'Paused');
+            const updatedJob = {
+                ...job,
+                segments: newSegments,
+                status: newStatusCalculated,
+                ...(newStatus === 'Paused'
+                    ? {
+                        pauseReason: extraUpdates.pauseReason ?? job.pauseReason,
+                        pausedAt: extraUpdates.pausedAt ?? new Date().toISOString(),
+                    }
+                    : !hasRemainingPaused
+                        ? { pauseReason: undefined, pausedAt: undefined }
+                        : {}),
+            } as T.Job;
             await handleSaveItem(setJobs, updatedJob, 'brooks_jobs');
             return updatedJob;
         }

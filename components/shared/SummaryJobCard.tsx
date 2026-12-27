@@ -218,6 +218,17 @@ export const SummaryJobCard: React.FC<SummaryJobCardProps> = (props) => {
                         );
                     })}
 
+                    {(() => {
+                        const pausedSeg = (job.segments || []).find(s => s.status === 'Paused' && s.pauseReason);
+                        const reasonText = pausedSeg?.pauseReason || job.pauseReason;
+                        if (!(job.status === 'Paused' || (job.segments || []).some(s => s.status === 'Paused')) || !reasonText) return null;
+                        return (
+                            <div className="mt-1.5 px-2 py-1 rounded bg-rose-50 border border-rose-200 text-[10px] font-semibold text-rose-900 truncate" title={`Pause reason: ${reasonText}`}>
+                                <strong>Paused:</strong> {reasonText}
+                            </div>
+                        );
+                    })()}
+
                     {segmentsToday.length === 0 && (job.segments || []).length > 0 && (() => {
                         const queueSeg = (job.segments || [])[0];
                         if (!canControl(queueSeg)) return null;
