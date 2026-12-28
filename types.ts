@@ -844,6 +844,8 @@ export interface Engineer {
     transferredAt?: string;
 }
 
+export type ServicePackageVerificationStatus = 'unverified' | 'pending_verification' | 'verified';
+
 export interface ServicePackage {
     id: string;
     entityId?: string;
@@ -863,6 +865,19 @@ export interface ServicePackage {
     isActive?: boolean;
     isStorageCharge?: boolean;
     storageBookingId?: string;
+    verificationStatus?: ServicePackageVerificationStatus;
+    verificationSubmittedAt?: string;
+    verificationSubmittedBy?: string;
+    verificationSourceJobId?: string;
+    verificationSourceInvoiceId?: string;
+    verificationNotes?: string;
+    pendingVerificationItems?: EstimateLineItem[];
+    pendingApplicableMake?: string;
+    pendingApplicableModel?: string;
+    pendingApplicableVariant?: string;
+    pendingApplicableEngineSize?: number;
+    verifiedAt?: string;
+    verifiedBy?: string;
 }
 
 /**

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { toast } from 'react-toastify';
 import { Invoice, Customer, Vehicle, BusinessEntity, TaxRate, ServicePackage, Part, EstimateLineItem as InvoiceLineItem, Job, DiscountCode } from '../types';
-import { Save, PlusCircle, Gauge, Info, FileText, ChevronUp, ChevronDown, Trash2, X, TrendingUp, Plus, Tag, Package } from 'lucide-react';
+import { Save, PlusCircle, Gauge, Info, FileText, ChevronUp, ChevronDown, Trash2, X, TrendingUp, Plus, Tag, Package, ShieldCheck, Clock, Send } from 'lucide-react';
 import { formatDate, addDays } from '../core/utils/dateUtils';
 import { generateInvoiceId } from '../core/utils/numberGenerators';
 import { formatCurrency } from '../utils/formatUtils';
@@ -10,6 +10,7 @@ import VehicleFormModal from './VehicleFormModal';
 import SearchableSelect from './SearchableSelect';
 import FormModal from './FormModal';
 import { useData } from '../core/state/DataContext';
+import { useApp } from '../core/state/AppContext';
 import { calculatePackagePrices } from '../core/utils/packageUtils';
 import { ServicePackageSelectionModal } from './ServicePackageSelectionModal';
 
@@ -67,14 +68,35 @@ const MemoizedEditableLineItemRow = React.memo(({ item, taxRates, onLineItemChan
 
     return (
         <div className={`grid grid-cols-12 gap-2 items-center p-2 rounded-lg border ${isPackageComponent ? 'bg-gray-100 ml-4' : 'bg-white'}`}>
-            <input 
-                type="text" 
-                placeholder="Description" 
-                value={item.description || ''} 
-                onChange={e => onLineItemChange(item.id, 'description', e.target.value)} 
-                className="col-span-5 p-1 border rounded text-sm disabled:bg-gray-200" 
-                disabled={isPackageComponent} 
-            />
+            {isPackageComponent && !item.isLabor ? (
+                <div className="col-span-5 flex items-center gap-1.5">
+                    <input
+                        type="text"
+                        placeholder="Part #"
+                        value={item.partNumber || ''}
+                        onChange={e => onLineItemChange(item.id, 'partNumber', e.target.value)}
+                        className="w-28 shrink-0 p-1 border border-indigo-200 rounded text-xs font-mono bg-white"
+                        title="Actual Part Number used"
+                    />
+                    <input
+                        type="text"
+                        placeholder="Description"
+                        value={item.description || ''}
+                        onChange={e => onLineItemChange(item.id, 'description', e.target.value)}
+                        className="w-full p-1 border rounded text-sm disabled:bg-gray-200"
+                        disabled={isPackageComponent}
+                    />
+                </div>
+            ) : (
+                <input 
+                    type="text" 
+                    placeholder="Description" 
+                    value={item.description || ''} 
+                    onChange={e => onLineItemChange(item.id, 'description', e.target.value)} 
+                    className="col-span-5 p-1 border rounded text-sm disabled:bg-gray-200" 
+                    disabled={isPackageComponent} 
+                />
+            )}
             <input 
                 type="number" 
                 step="0.1" 
@@ -155,7 +177,8 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
     vehicles, onSaveVehicle, businessEntities, taxRates, servicePackages, parts, invoices, discountCodes,
     selectedEntityId 
 }) => {
-    const { estimates, jobs } = useData();
+    const { estimates, jobs, saveRecord } = useData();
+    const { currentUser } = useApp();
     const [formData, setFormData] = useState<Partial<Invoice>>({});
     const [selectedPackage, setSelectedPackage] = useState<ServicePackage | null>(null);
     const [isPackageSelectionModalOpen, setIsPackageSelectionModalOpen] = useState(false);
@@ -726,12 +749,73 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                                 <div className="col-span-2 text-center">Tax</div>
                                 <div className="col-span-1"></div>
                             </div>
-                            {invoiceBreakdown.packages.map(({ header, children }) => (
-                                <div key={header.id} className="space-y-1 border-l-4 border-indigo-400 pl-2">
-                                    <MemoizedEditableLineItemRow item={header} taxRates={taxRates} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />
-                                    {children.map(child => <MemoizedEditableLineItemRow key={child.id} item={child} taxRates={taxRates} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />)}
-                                </div>
-                            ))}
+                            {invoiceBreakdown.packages.map(({ header, children }) => {
+                                const pkg = (servicePackages || []).find(p => p.id === header.servicePackageId);
+                                const verStatus = pkg?.verificationStatus || 'unverified';
+                                const handleSubmitPackageForVerification = async () => {
+                                    if (!pkg) {
+                                        toast.error('Original service package record not found.');
+                                        return;
+                                    }
+                                    try {
+                                        await saveRecord('servicePackages', {
+                                            ...pkg,
+                                            verificationStatus: 'pending_verification',
+                                            verificationSubmittedAt: new Date().toISOString(),
+                                            verificationSubmittedBy: currentUser?.name || currentUser?.id || 'Operator',
+                                            verificationSourceJobId: formData.jobId || job?.id,
+                                            verificationSourceInvoiceId: formData.id || invoice?.id,
+                                            pendingVerificationItems: children,
+                                            pendingApplicableMake: selectedVehicle?.make || pkg.applicableMake,
+                                            pendingApplicableModel: selectedVehicle?.model || pkg.applicableModel,
+                                            pendingApplicableVariant: selectedVehicle?.variant || pkg.applicableVariant,
+                                            pendingApplicableEngineSize: Number(selectedVehicle?.cc || pkg.applicableEngineSize) || undefined,
+                                        } as ServicePackage);
+                                        toast.success(`Submitted "${pkg.name}" (${selectedVehicle?.make || ''} ${selectedVehicle?.model || ''}) for Director/Admin verification.`);
+                                    } catch (err) {
+                                        console.error('Failed to submit package for verification:', err);
+                                        toast.error('Failed to submit package for verification.');
+                                    }
+                                };
+                                return (
+                                    <div key={header.id} className="space-y-1 border-l-4 border-indigo-400 pl-2">
+                                        {pkg && (
+                                            <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 rounded bg-slate-50 border border-slate-200 text-xs">
+                                                <div className="flex items-center gap-2">
+                                                    {verStatus === 'verified' ? (
+                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                                                            <ShieldCheck size={11} /> Verified Package
+                                                        </span>
+                                                    ) : verStatus === 'pending_verification' ? (
+                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">
+                                                            <Clock size={11} /> Pending Verification
+                                                        </span>
+                                                    ) : (
+                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px]">
+                                                            Unverified Package
+                                                        </span>
+                                                    )}
+                                                    <span className="text-[11px] text-slate-500">
+                                                        {selectedVehicle ? `${selectedVehicle.make} ${selectedVehicle.model}${selectedVehicle.variant ? ` ${selectedVehicle.variant}` : ''}` : 'Verify part numbers for this vehicle'}
+                                                    </span>
+                                                </div>
+                                                {verStatus !== 'verified' && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleSubmitPackageForVerification}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] shadow-xs transition-colors"
+                                                    >
+                                                        <Send size={11} />
+                                                        {verStatus === 'pending_verification' ? 'Re-submit for Verification' : 'Submit for Verification'}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                        <MemoizedEditableLineItemRow item={header} taxRates={taxRates} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />
+                                        {children.map(child => <MemoizedEditableLineItemRow key={child.id} item={child} taxRates={taxRates} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />)}
+                                    </div>
+                                );
+                            })}
                             {invoiceBreakdown.customLabor.map(item => <MemoizedEditableLineItemRow key={item.id} item={item} taxRates={taxRates} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />)}
                             {invoiceBreakdown.customParts.map(item => <MemoizedEditableLineItemRow key={item.id} item={item} taxRates={taxRates} onLineItemChange={handleLineItemChange} onRemoveLineItem={removeLineItem} />)}
 

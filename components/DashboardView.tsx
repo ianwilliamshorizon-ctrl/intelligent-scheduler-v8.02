@@ -84,7 +84,7 @@ const SummaryMetrics: React.FC<{
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 shrink-0">
             <StatCard title="Jobs Today" value={stats.jobsToday} icon={CalendarCheck} colorClass="bg-blue-500" onClick={() => setCurrentView('dispatch')} />
-            <StatCard title="Vehicles On Site" value={stats.vehiclesOnSite} icon={Car} colorClass="bg-green-500" onClick={() => setCurrentView('concierge')} />
+            <StatCard title="Vehicles Checked In" value={stats.vehiclesOnSite} icon={Car} colorClass="bg-green-500" onClick={() => setCurrentView('concierge')} />
             <StatCard title="Pending QC" value={stats.pendingQC} icon={ClipboardCheck} colorClass="bg-orange-500" onClick={() => setCurrentView('concierge')} />
             <StatCard title="Paused Jobs" value={stats.pausedJobs} icon={PauseCircle} colorClass="bg-amber-500" onClick={onOpenPausedJobs || (() => setCurrentView('workflow'))} />
             <StatCard title="Unallocated Jobs" value={stats.unallocatedJobs} icon={AlertCircle} colorClass="bg-red-500" onClick={() => setCurrentView('dispatch')} />
@@ -126,7 +126,7 @@ const OnSiteByDivisionCard: React.FC<{
     }, [jobs, businessEntities]);
 
     return (
-        <Widget title="Vehicles On Site by Division" icon={LayoutGrid}>
+        <Widget title="Vehicles Checked In by Division" icon={LayoutGrid}>
             <div className="space-y-4">
                 {data.length > 0 ? data.map((item, idx) => (
                     <div key={idx} className="flex flex-col gap-1.5">
@@ -181,7 +181,7 @@ const VehiclesOnSiteModal: React.FC<{
                             <Car size={20} />
                         </div>
                         <div>
-                            <h2 className="text-xl font-black text-gray-900 leading-tight">Vehicles On Site & Off-Site</h2>
+                            <h2 className="text-xl font-black text-gray-900 leading-tight">Vehicles Checked In (On Site &amp; Off-Site)</h2>
                             <p className="text-sm text-indigo-600 font-bold">{entityName}</p>
                         </div>
                     </div>

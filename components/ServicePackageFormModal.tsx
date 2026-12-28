@@ -2,7 +2,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { toast } from 'react-toastify';
 import { ServicePackage, EstimateLineItem, TaxRate, BusinessEntity, Part, Supplier } from '../types';
-import { PlusCircle, Trash2, Filter, RefreshCw } from 'lucide-react';
+import { PlusCircle, Trash2, Filter, RefreshCw, ShieldCheck, Clock, ShieldAlert, CheckCircle2, XCircle } from 'lucide-react';
+import { useApp } from '../core/state/AppContext';
 import { formatCurrency } from '../core/utils/formatUtils';
 import FormModal from './FormModal';
 import PartFormModal from './PartFormModal';
@@ -10,7 +11,15 @@ import { useData } from '../core/state/DataContext';
 
 const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxRates, entityId, businessEntities, parts }: { isOpen: boolean, onClose: () => void, onSave: (pkg: ServicePackage) => void, servicePackage: Partial<ServicePackage> | null, taxRates: TaxRate[], entityId: string, businessEntities: BusinessEntity[], parts: Part[] }) => {
     const [formData, setFormData] = useState<Partial<ServicePackage>>({});
-    const { suppliers, saveRecord } = useData();
+    const { suppliers, saveRecord, roles } = useData();
+    const { currentUser } = useApp();
+
+    const canAuthoriseVerification = useMemo(() => {
+        const role = currentUser?.role || '';
+        const userRoleObj = (roles || []).find(r => r.name === role);
+        const baseRole = userRoleObj?.baseRole;
+        return ['Super Admin', 'Admin', 'admin', 'Director'].includes(role) || baseRole === 'Admin';
+    }, [currentUser?.role, roles]);
 
     const standardTaxRateId = useMemo(() => taxRates.find(t => t.code === 'T1')?.id, [taxRates]);
     const t99RateId = useMemo(() => taxRates.find(t => t.code === 'T99')?.id, [taxRates]);
@@ -178,6 +187,20 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
             isMixedVat: isMixedVat,
             taxCodeId: finalPackageTaxCodeId || standardTaxRateId || '',
             costItems: finalCostItems,
+            isActive: formData.isActive !== false,
+            verificationStatus: formData.verificationStatus || 'unverified',
+            verificationSubmittedAt: formData.verificationSubmittedAt,
+            verificationSubmittedBy: formData.verificationSubmittedBy,
+            verificationSourceJobId: formData.verificationSourceJobId,
+            verificationSourceInvoiceId: formData.verificationSourceInvoiceId,
+            verificationNotes: formData.verificationNotes,
+            pendingVerificationItems: formData.pendingVerificationItems,
+            pendingApplicableMake: formData.pendingApplicableMake,
+            pendingApplicableModel: formData.pendingApplicableModel,
+            pendingApplicableVariant: formData.pendingApplicableVariant,
+            pendingApplicableEngineSize: formData.pendingApplicableEngineSize,
+            verifiedAt: formData.verifiedAt,
+            verifiedBy: formData.verifiedBy,
         };
 
         onSave(packageToSave);
@@ -307,6 +330,135 @@ const ServicePackageFormModal = ({ isOpen, onClose, onSave, servicePackage, taxR
                             {formData.isActive !== false ? 'Active' : 'Inactive'}
                         </span>
                     </label>
+                </div>
+
+                {/* Verification Status & Authorisation Banner */}
+                <div className={`mt-3 p-3 rounded-lg border ${formData.verificationStatus === 'verified'
+                    ? 'bg-emerald-50 border-emerald-200'
+                    : formData.verificationStatus === 'pending_verification'
+                        ? 'bg-amber-50 border-amber-300'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            {formData.verificationStatus === 'verified' ? (
+                                <ShieldCheck size={18} className="text-emerald-600 shrink-0" />
+                            ) : formData.verificationStatus === 'pending_verification' ? (
+                                <Clock size={18} className="text-amber-600 shrink-0" />
+                            ) : (
+                                <ShieldAlert size={18} className="text-slate-500 shrink-0" />
+                            )}
+                            <div>
+                                <div className="text-sm font-bold text-gray-900">
+                                    {formData.verificationStatus === 'verified'
+                                        ? 'Verified Package (Confirmed Part Numbers)'
+                                        : formData.verificationStatus === 'pending_verification'
+                                            ? 'Pending Director / Admin Verification'
+                                            : 'Unverified / Generic Package'}
+                                </div>
+                                <div className="text-xs text-gray-600">
+                                    {formData.verificationStatus === 'verified'
+                                        ? `Verified by ${formData.verifiedBy || 'Admin'}${formData.verifiedAt ? ` on ${new Date(formData.verifiedAt).toLocaleDateString('en-GB')}` : ''}`
+                                        : formData.verificationStatus === 'pending_verification'
+                                            ? `Submitted by ${formData.verificationSubmittedBy || 'Operator'}${formData.verificationSourceJobId ? ` from Job #${formData.verificationSourceJobId}` : ''}${[formData.pendingApplicableMake, formData.pendingApplicableModel, formData.pendingApplicableVariant].filter(Boolean).length ? ` for ${[formData.pendingApplicableMake, formData.pendingApplicableModel, formData.pendingApplicableVariant].filter(Boolean).join(' ')}` : ''}`
+                                            : 'Part numbers have not yet been verified from a completed invoice.'}
+                                </div>
+                            </div>
+                        </div>
+
+                        {canAuthoriseVerification && (
+                            <div className="flex items-center gap-2">
+                                {formData.verificationStatus !== 'verified' ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const pending = formData.pendingVerificationItems;
+                                            const nextCostItems = pending && pending.length > 0
+                                                ? pending.map(item => ({
+                                                    ...item,
+                                                    isPackageComponent: false,
+                                                    servicePackageId: undefined,
+                                                }))
+                                                : (formData.costItems || []);
+                                            setFormData(p => ({
+                                                ...p,
+                                                costItems: nextCostItems,
+                                                applicableMake: p.pendingApplicableMake || p.applicableMake,
+                                                applicableModel: p.pendingApplicableModel || p.applicableModel,
+                                                applicableVariant: p.pendingApplicableVariant || p.applicableVariant,
+                                                applicableEngineSize: p.pendingApplicableEngineSize || p.applicableEngineSize,
+                                                verificationStatus: 'verified',
+                                                verifiedAt: new Date().toISOString(),
+                                                verifiedBy: currentUser?.name || currentUser?.id || 'Authorised',
+                                                pendingVerificationItems: undefined,
+                                                pendingApplicableMake: undefined,
+                                                pendingApplicableModel: undefined,
+                                                pendingApplicableVariant: undefined,
+                                                pendingApplicableEngineSize: undefined,
+                                            }));
+                                            toast.success('Package authorised as Verified — click Save to persist.');
+                                        }}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
+                                    >
+                                        <CheckCircle2 size={14} /> Authorise &amp; Mark Verified
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setFormData(p => ({
+                                                ...p,
+                                                verificationStatus: 'unverified',
+                                                verifiedAt: undefined,
+                                                verifiedBy: undefined,
+                                            }));
+                                            toast.info('Package reverted to Unverified — click Save to persist.');
+                                        }}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold transition-colors"
+                                    >
+                                        <XCircle size={14} /> Revert to Unverified
+                                    </button>
+                                )}
+                                {formData.verificationStatus === 'pending_verification' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setFormData(p => ({
+                                                ...p,
+                                                verificationStatus: 'unverified',
+                                                pendingVerificationItems: undefined,
+                                                pendingApplicableMake: undefined,
+                                                pendingApplicableModel: undefined,
+                                                pendingApplicableVariant: undefined,
+                                                pendingApplicableEngineSize: undefined,
+                                            }));
+                                            toast.info('Submission returned to Unverified.');
+                                        }}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold transition-colors"
+                                    >
+                                        <XCircle size={14} /> Reject
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    {formData.verificationStatus === 'pending_verification' && formData.pendingVerificationItems && formData.pendingVerificationItems.length > 0 && (
+                        <div className="mt-2 pt-2 border-t border-amber-200">
+                            <div className="text-[11px] font-bold text-amber-900 mb-1">Submitted Invoice Line Items for Review:</div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px]">
+                                {formData.pendingVerificationItems.map((item, idx) => (
+                                    <div key={item.id || idx} className="flex items-center justify-between bg-white px-2 py-1 rounded border border-amber-200">
+                                        <span className="truncate">
+                                            {!item.isLabor && <strong className="font-mono text-indigo-700 mr-1">{item.partNumber || 'NO PART #'}</strong>}
+                                            {item.description}
+                                        </span>
+                                        <span className="text-gray-500 ml-2 shrink-0">x{item.quantity}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 <div className="mt-4 p-4 bg-gray-50 border rounded-lg">

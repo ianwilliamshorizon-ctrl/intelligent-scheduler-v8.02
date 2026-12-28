@@ -103,7 +103,7 @@ export const TimelineView: React.FC<TimelineViewProps> = (props) => {
             job.vehicleStatus !== 'Awaiting Collection' &&
             job.vehicleStatus !== 'Collected' &&
             (job.status === 'Paused' || (job.segments || []).some(s => s.status === 'Paused')) &&
-            (!showOnSiteOnly || job.vehicleStatus === 'On Site' || job.vehicleStatus === 'On-Site' || job.vehicleStatus === 'Off-Site (Partner)')
+            (!showOnSiteOnly || job.vehicleStatus === 'On Site' || job.vehicleStatus === 'On-Site')
         );
     }, [jobs, selectedEntityId, showOnSiteOnly]);
 

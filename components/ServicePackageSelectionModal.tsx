@@ -5,7 +5,7 @@ import { calculatePackagePrices } from '../core/utils/packageUtils';
 import { formatCurrency } from '../utils/formatUtils';
 import { 
     X, Package, CheckSquare, Square, Search, Filter, Sparkles, 
-    CheckCircle2, AlertCircle, Car, ChevronDown, ChevronUp, ShieldCheck, Wrench, AlertTriangle, Plus 
+    CheckCircle2, AlertCircle, Car, ChevronDown, ChevronUp, ShieldCheck, Wrench, AlertTriangle, Plus, Clock 
 } from 'lucide-react';
 
 interface ServicePackageSelectionModalProps {
@@ -438,6 +438,23 @@ export const ServicePackageSelectionModal: React.FC<ServicePackageSelectionModal
                                                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${color || 'bg-gray-100 text-gray-600'}`}>
                                                     {matchType}
                                                 </span>
+
+                                                {/* Verification Badge */}
+                                                {pkg.verificationStatus === 'verified' ? (
+                                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1" title="Part numbers verified">
+                                                        <ShieldCheck size={11} className="text-emerald-600" />
+                                                        Verified
+                                                    </span>
+                                                ) : pkg.verificationStatus === 'pending_verification' ? (
+                                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1" title="Submitted for Director/Admin verification">
+                                                        <Clock size={11} className="text-amber-600" />
+                                                        Pending Verification
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200" title="Generic / part numbers not yet verified">
+                                                        Unverified
+                                                    </span>
+                                                )}
 
                                                 {/* Narrative Badge */}
                                                 {isNarrativeMatched && (

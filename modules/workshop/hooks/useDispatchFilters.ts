@@ -169,9 +169,9 @@ export const useDispatchFilters = ({
             (job.segments || []).some(s => s.status === 'Unallocated' || (s.status === 'Paused' && !s.allocatedLift))
         );
 
-        // 2. Filter by On Site status if toggled (Includes Off-Site Partners for tracking)
+        // 2. Filter by On Site status if toggled (strictly On Site only, excluding Off-Site Partner vehicles)
         const siteFilteredJobs = showOnSiteOnly
-            ? allPotentialUnallocated.filter(job => job.vehicleStatus === 'On Site' || job.vehicleStatus === 'On-Site' || job.vehicleStatus === 'Off-Site (Partner)')
+            ? allPotentialUnallocated.filter(job => job.vehicleStatus === 'On Site' || job.vehicleStatus === 'On-Site')
             : allPotentialUnallocated;
 
         // 3. Filter by Date (overdue or undated unallocated jobs always stay visible until actioned)
@@ -194,7 +194,7 @@ export const useDispatchFilters = ({
         jobs.forEach(job => {
             if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Invoiced' || job.status === 'Closed' || job.vehicleStatus === 'Awaiting Collection' || job.vehicleStatus === 'Collected') return;
             if (selectedEntityId !== 'all' && job.entityId !== selectedEntityId) return;
-            if (showOnSiteOnly && job.vehicleStatus !== 'On Site' && job.vehicleStatus !== 'On-Site' && job.vehicleStatus !== 'Off-Site (Partner)') return;
+            if (showOnSiteOnly && job.vehicleStatus !== 'On Site' && job.vehicleStatus !== 'On-Site') return;
 
             (job.segments || []).forEach(segment => {
                 if (segment.date === currentDate && segment.allocatedLift && segment.status !== 'Unallocated') {

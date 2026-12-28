@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../../core/state/DataContext';
 import { ServicePackage, BusinessEntity } from '../../../types';
-import { PlusCircle, Copy, Trash2, ArrowUpDown, Filter, X, UploadCloud, Download, FileText } from 'lucide-react';
+import { PlusCircle, Copy, Trash2, ArrowUpDown, Filter, X, UploadCloud, Download, FileText, ShieldCheck, Clock, ShieldAlert } from 'lucide-react';
 import { formatCurrency } from '../../../utils/formatUtils';
 import ServicePackageFormModal from '../../ServicePackageFormModal';
 import { ImportServicePackagesModal } from '../ImportServicePackagesModal';
@@ -19,8 +19,8 @@ type SortField = 'name' | 'totalPrice';
 type SortOrder = 'asc' | 'desc';
 
 export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ searchTerm, onShowStatus }) => {
-    const { servicePackages, setServicePackages, taxRates, businessEntities, parts } = useData();
-    const { selectedEntityId, setConfirmation } = useApp();
+    const { servicePackages, setServicePackages, taxRates, businessEntities, parts, roles } = useData();
+    const { selectedEntityId, setConfirmation, currentUser } = useApp();
     const { updateItem, deleteItem } = useManagementTable<ServicePackage>(
         servicePackages,
         'brooks_servicePackages',
@@ -38,6 +38,18 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
     const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
     const [entityFilter, setEntityFilter] = useState<string>('all');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+    const [verificationFilter, setVerificationFilter] = useState<'all' | 'unverified' | 'pending_verification' | 'verified'>('all');
+
+    const canAuthoriseVerification = useMemo(() => {
+        const role = currentUser?.role || '';
+        const userRoleObj = (roles || []).find(r => r.name === role);
+        const baseRole = userRoleObj?.baseRole;
+        return ['Super Admin', 'Admin', 'admin', 'Director'].includes(role) || baseRole === 'Admin';
+    }, [currentUser?.role, roles]);
+
+    const pendingVerificationCount = useMemo(() => {
+        return (servicePackages || []).filter(p => p.verificationStatus === 'pending_verification').length;
+    }, [servicePackages]);
 
     // Bulk Update State
     const [isBulkPanelOpen, setIsBulkPanelOpen] = useState(false);
@@ -61,6 +73,10 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
             results = results.filter(p => p.isActive === false);
         }
 
+        if (verificationFilter !== 'all') {
+            results = results.filter(p => (p.verificationStatus || 'unverified') === verificationFilter);
+        }
+
         return results.sort((a, b) => {
             let valA = a[sortField] || '';
             let valB = b[sortField] || '';
@@ -72,7 +88,38 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
             if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
             return 0;
         });
-    }, [servicePackages, searchTerm, entityFilter, statusFilter, sortField, sortOrder]);
+    }, [servicePackages, searchTerm, entityFilter, statusFilter, verificationFilter, sortField, sortOrder]);
+
+    const handleAuthorisePackage = (pkg: ServicePackage) => {
+        if (!canAuthoriseVerification) return;
+        const pendingItems = pkg.pendingVerificationItems;
+        const mergedCostItems = pendingItems && pendingItems.length > 0
+            ? pendingItems.map(item => ({
+                ...item,
+                isPackageComponent: false,
+                servicePackageId: undefined,
+            }))
+            : (pkg.costItems || []);
+
+        const updated: ServicePackage = {
+            ...pkg,
+            costItems: mergedCostItems,
+            applicableMake: pkg.pendingApplicableMake || pkg.applicableMake,
+            applicableModel: pkg.pendingApplicableModel || pkg.applicableModel,
+            applicableVariant: pkg.pendingApplicableVariant || pkg.applicableVariant,
+            applicableEngineSize: pkg.pendingApplicableEngineSize || pkg.applicableEngineSize,
+            verificationStatus: 'verified',
+            verifiedAt: new Date().toISOString(),
+            verifiedBy: currentUser?.name || currentUser?.id || 'Authorised',
+            pendingVerificationItems: undefined,
+            pendingApplicableMake: undefined,
+            pendingApplicableModel: undefined,
+            pendingApplicableVariant: undefined,
+            pendingApplicableEngineSize: undefined,
+        };
+        updateItem(updated);
+        onShowStatus(`"${pkg.name}" authorised and marked Verified.`, 'success');
+    };
 
     const handleClone = (pkg: ServicePackage) => {
         const newPackage = JSON.parse(JSON.stringify(pkg));
@@ -166,6 +213,20 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 bg-gray-50 p-4 rounded-xl border border-gray-100 shadow-sm relative overflow-hidden">
                 <div className="flex flex-wrap items-center gap-4">
                     <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border shadow-sm">
+                        <span className="text-sm font-medium text-gray-700">Verification:</span>
+                        <select
+                            value={verificationFilter}
+                            onChange={(e) => setVerificationFilter(e.target.value as any)}
+                            className="text-sm border-none bg-transparent focus:ring-0 outline-none pr-6 cursor-pointer"
+                        >
+                            <option value="all">All</option>
+                            <option value="pending_verification">Pending Verification ({pendingVerificationCount})</option>
+                            <option value="unverified">Unverified</option>
+                            <option value="verified">Verified</option>
+                        </select>
+                    </div>
+
+                    <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border shadow-sm">
                         <Filter size={16} className="text-gray-400" />
                         <span className="text-sm font-medium text-gray-700">Entity:</span>
                         <select
@@ -181,6 +242,20 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                     </div>
 
                     <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border shadow-sm">
+                        <span className="text-sm font-medium text-gray-700">Verification:</span>
+                        <select
+                            value={verificationFilter}
+                            onChange={(e) => setVerificationFilter(e.target.value as any)}
+                            className="text-sm border-none bg-transparent focus:ring-0 outline-none pr-6 cursor-pointer"
+                        >
+                            <option value="all">All</option>
+                            <option value="pending_verification">Pending Verification ({pendingVerificationCount})</option>
+                            <option value="unverified">Unverified</option>
+                            <option value="verified">Verified</option>
+                        </select>
+                    </div>
+
+                    <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border shadow-sm">
                         <span className="text-sm font-medium text-gray-700">Status:</span>
                         <select
                             value={statusFilter}
@@ -190,6 +265,20 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                             <option value="all">All</option>
                             <option value="active">Active Only</option>
                             <option value="inactive">Inactive / Staged</option>
+                        </select>
+                    </div>
+
+                    <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border shadow-sm">
+                        <span className="text-sm font-medium text-gray-700">Verification:</span>
+                        <select
+                            value={verificationFilter}
+                            onChange={(e) => setVerificationFilter(e.target.value as any)}
+                            className="text-sm border-none bg-transparent focus:ring-0 outline-none pr-6 cursor-pointer"
+                        >
+                            <option value="all">All</option>
+                            <option value="pending_verification">Pending Verification ({pendingVerificationCount})</option>
+                            <option value="unverified">Unverified</option>
+                            <option value="verified">Verified</option>
                         </select>
                     </div>
 
@@ -210,9 +299,9 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                         </button>
                     </div>
 
-                    {(entityFilter !== 'all' || statusFilter !== 'all') && (
+                    {(entityFilter !== 'all' || statusFilter !== 'all' || verificationFilter !== 'all') && (
                         <button
-                            onClick={() => { setEntityFilter('all'); setStatusFilter('all'); }}
+                            onClick={() => { setEntityFilter('all'); setStatusFilter('all'); setVerificationFilter('all'); }}
                             className="text-xs text-indigo-600 hover:text-indigo-800 font-medium flex items-center gap-1"
                         >
                             <X size={12} /> Clear Filter
@@ -328,6 +417,7 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                             <tr className="border-b">
                                 <th className="p-4 font-semibold text-gray-600 uppercase tracking-wider">Package Name</th>
                                 <th className="p-4 font-semibold text-gray-600 uppercase tracking-wider">Entity</th>
+                                <th className="p-4 font-semibold text-gray-600 uppercase tracking-wider text-center">Verification</th>
                                 <th className="p-4 font-semibold text-gray-600 uppercase tracking-wider text-center">Status</th>
                                 <th className="p-4 font-semibold text-gray-600 uppercase tracking-wider text-right">Total Price</th>
                                 <th className="p-4 font-semibold text-gray-600 uppercase tracking-wider text-center">Actions</th>
@@ -342,6 +432,40 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                                             <td className="p-4 font-medium text-gray-900">{p.name}</td>
                                             <td className="p-4 text-gray-500 italic text-xs">
                                                 {businessEntities.find(e => e.id === p.entityId)?.name || 'Multiple/All'}
+                                            </td>
+                                            <td className="p-4 text-center">
+                                                {(() => {
+                                                    const vStatus = p.verificationStatus || 'unverified';
+                                                    if (vStatus === 'verified') {
+                                                        return (
+                                                            <span
+                                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                                                title={p.verifiedBy ? `Verified by ${p.verifiedBy}` : 'Verified'}
+                                                            >
+                                                                <ShieldCheck size={13} /> Verified
+                                                            </span>
+                                                        );
+                                                    }
+                                                    if (vStatus === 'pending_verification') {
+                                                        const vehLabel = [p.pendingApplicableMake, p.pendingApplicableModel, p.pendingApplicableVariant].filter(Boolean).join(' ');
+                                                        return (
+                                                            <div className="flex flex-col items-center gap-1">
+                                                                <span
+                                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300"
+                                                                    title={`Submitted by ${p.verificationSubmittedBy || 'Operator'}${vehLabel ? ` for ${vehLabel}` : ''}`}
+                                                                >
+                                                                    <Clock size={13} /> Pending Review
+                                                                </span>
+                                                                {vehLabel && <span className="text-[10px] text-amber-700 font-semibold">{vehLabel}</span>}
+                                                            </div>
+                                                        );
+                                                    }
+                                                    return (
+                                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                                                            <ShieldAlert size={13} /> Unverified
+                                                        </span>
+                                                    );
+                                                })()}
                                             </td>
                                             <td className="p-4 text-center">
                                                 <button
@@ -364,7 +488,16 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                                                 {formatCurrency(p.totalPrice)}
                                             </td>
                                             <td className="p-4">
-                                                <div className="flex items-center justify-center gap-3 opacity-80 group-hover:opacity-100">
+                                                <div className="flex items-center justify-center gap-2 opacity-80 group-hover:opacity-100">
+                                                    {canAuthoriseVerification && (p.verificationStatus || 'unverified') !== 'verified' && (
+                                                        <button
+                                                            onClick={() => handleAuthorisePackage(p)}
+                                                            className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1 shadow-xs"
+                                                            title="Authorise and mark this package as Verified"
+                                                        >
+                                                            <ShieldCheck size={14} /> Authorise
+                                                        </button>
+                                                    )}
                                                     <button
                                                         onClick={() => { setSelectedPackage(p); setIsModalOpen(true); }}
                                                         className="p-1.5 text-indigo-600 hover:bg-indigo-100 rounded-lg transition-colors"
@@ -393,7 +526,7 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                                 })
                             ) : (
                                 <tr>
-                                    <td colSpan={5} className="p-8 text-center text-gray-500">
+                                    <td colSpan={6} className="p-8 text-center text-gray-500">
                                         No service packages found matching your criteria.
                                     </td>
                                 </tr>
