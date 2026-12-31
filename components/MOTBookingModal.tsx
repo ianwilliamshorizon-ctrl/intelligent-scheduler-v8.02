@@ -12,11 +12,12 @@ interface MOTBookingModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSelect: (date: string, time: string, liftId: string) => void;
+    onSelectThirdParty?: () => void;
     entityId: string;
     initialDate?: string;
 }
 
-export const MOTBookingModal: React.FC<MOTBookingModalProps> = ({ isOpen, onClose, onSelect, entityId, initialDate }) => {
+export const MOTBookingModal: React.FC<MOTBookingModalProps> = ({ isOpen, onClose, onSelect, onSelectThirdParty, entityId, initialDate }) => {
     const { users } = useApp();
     const { jobs, lifts, engineers, absenceRequests } = useData();
     const [selectedDate, setSelectedDate] = useState(initialDate || getRelativeDate(1));
@@ -168,6 +169,15 @@ export const MOTBookingModal: React.FC<MOTBookingModalProps> = ({ isOpen, onClos
                                         ? 'No staff member is assigned the MOT Tester role for this site.'
                                         : `Absent / on holiday: ${motAvailability.absentTesters.map(a => `${a.tester.name} (${a.absence.type})`).join(', ')}. Choose another date.`}
                                 </span>
+                                {onSelectThirdParty && (
+                                    <button
+                                        type="button"
+                                        onClick={onSelectThirdParty}
+                                        className="mt-2 px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold shadow-xs transition-colors"
+                                    >
+                                        Use Third-Party MOT Instead
+                                    </button>
+                                )}
                             </div>
                         </div>
                     )}
@@ -175,10 +185,19 @@ export const MOTBookingModal: React.FC<MOTBookingModalProps> = ({ isOpen, onClos
 
                 <div className="flex-grow overflow-y-auto p-4">
                     {motLifts.length === 0 ? (
-                        <div className="text-center py-10 text-gray-500">
+                        <div className="text-center py-10 text-gray-500 space-y-2">
                             <AlertTriangle size={32} className="mx-auto mb-2 text-amber-500"/>
-                            <p>No MOT Ramp found for this entity.</p>
-                            <p className="text-xs">Please configure a Lift with type 'MOT' in Management settings.</p>
+                            <p className="font-semibold text-gray-700">No in-house MOT Ramp configured for this site.</p>
+                            <p className="text-xs">If this site uses a third-party MOT station, schedule as Third-Party MOT instead.</p>
+                            {onSelectThirdParty && (
+                                <button
+                                    type="button"
+                                    onClick={onSelectThirdParty}
+                                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition-colors"
+                                >
+                                    Use Third-Party MOT
+                                </button>
+                            )}
                         </div>
                     ) : (
                         <div className="space-y-4">

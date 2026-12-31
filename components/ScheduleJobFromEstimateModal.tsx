@@ -35,7 +35,7 @@ interface ScheduleJobFromEstimateModalProps {
 
 const ScheduleJobFromEstimateModal: React.FC<ScheduleJobFromEstimateModalProps> = ({ isOpen, onClose, onConfirm, estimate, customer, vehicle, jobs, vehicles, maxDailyCapacityHours, businessEntities, customers, absenceRequests, onEditJob, inquiry, parts }) => {
     const { setConfirmation, currentUser } = useApp();
-    const { saveRecord, purchaseOrders, servicePackages } = useData();
+    const { saveRecord, purchaseOrders, servicePackages, lifts } = useData();
     const [scheduledDate, setScheduledDate] = useState(() => estimate.jobId ? getRelativeDate(0) : (estimate as any).requestedDate || getRelativeDate(0));
     const [suggestion, setSuggestion] = useState<{ suggestedDate: string; originalDate: string } | null>(null);
     const [allowOverbooking, setAllowOverbooking] = useState(false);
@@ -43,6 +43,13 @@ const ScheduleJobFromEstimateModal: React.FC<ScheduleJobFromEstimateModalProps> 
     
     const [isMotBookingOpen, setIsMotBookingOpen] = useState(false);
     const [motBooking, setMotBooking] = useState<{ date: string; time: string; liftId: string } | null>(null);
+    const hasInHouseMotBay = useMemo(
+        () => (lifts || []).some(l => l.entityId === estimate.entityId && l.type === 'MOT'),
+        [lifts, estimate.entityId]
+    );
+    const [motFulfillmentMode, setMotFulfillmentMode] = useState<'in_house' | 'third_party'>(() =>
+        (lifts || []).some(l => l.entityId === estimate.entityId && l.type === 'MOT') ? 'in_house' : 'third_party'
+    );
     const isMotRequired = useMemo(() => 
         estimate.lineItems.some(item => 
             (/\bmot\b/i.test(item.description || '') || item.partNumber === 'MOT')
@@ -90,8 +97,9 @@ const ScheduleJobFromEstimateModal: React.FC<ScheduleJobFromEstimateModalProps> 
             setSuggestion(null);
             setAllowOverbooking(false);
             setMotBooking(null);
+            setMotFulfillmentMode(hasInHouseMotBay ? 'in_house' : 'third_party');
         }
-    }, [isOpen, estimate, onClose]);
+    }, [isOpen, estimate, onClose, hasInHouseMotBay]);
     
     const laborHours = useMemo(() => {
         const hours = (estimate?.lineItems || [])
@@ -189,11 +197,11 @@ const ScheduleJobFromEstimateModal: React.FC<ScheduleJobFromEstimateModalProps> 
     if (!isOpen) return null;
 
     const handleConfirmClick = async (overrideOverbook: boolean = false, overrideDate?: string) => {
-        if (isMotRequired && !motBooking) {
+        if (isMotRequired && motFulfillmentMode === 'in_house' && !motBooking) {
             setConfirmation({
                 isOpen: true,
                 title: 'MOT Booking Required',
-                message: 'This estimate includes an MOT. Please use the "Book Specific MOT Slot" button to schedule the MOT before creating the job.',
+                message: 'This estimate includes an in-house MOT. Please use "Book Specific MOT Slot" or switch to "Third-Party MOT" before creating the job.',
                 type: 'error',
                 onConfirm: () => setConfirmation({ isOpen: false, title: '', message: '' }),
             });
@@ -279,6 +287,10 @@ Linked MOT Booking: #${motJobId} @ ${motBooking.time}`;
         if (isOverbookingAuthorized) {
             const overtimeNote = `[Overbooked - Engineer Overtime Authorized for ${formatReadableDate(targetDate)}]`;
             mainJob.notes = mainJob.notes ? `${mainJob.notes}\n\n${overtimeNote}` : overtimeNote;
+        }
+        if (isMotRequired && motFulfillmentMode === 'third_party') {
+            const thirdPartyNote = '[MOT: Third-Party / Subcontracted]';
+            mainJob.notes = mainJob.notes ? `${mainJob.notes}\n\n${thirdPartyNote}` : thirdPartyNote;
         }
 
         mainJob.partsStatus = calculateJobPartsStatus(estimate, purchaseOrders || []);
@@ -557,20 +569,46 @@ Linked MOT Booking: #${motJobId} @ ${motBooking.time}`;
                                 </div>
 
                                 {isMotRequired && (
-                                <div className="pt-2">
-                                     <button 
-                                        type="button" 
-                                        onClick={() => setIsMotBookingOpen(true)}
-                                        className={`w-full flex items-center justify-center gap-1.5 text-sm px-3 py-2 rounded border transition-colors ${motBooking ? 'bg-green-100 border-green-200 text-green-800' : 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100'}`}
-                                        title="Book specific slot on MOT Ramp"
-                                    >
-                                        <Clock size={16}/>
-                                        {motBooking ? (
-                                            <span className="font-semibold">MOT: {motBooking.time}</span>
-                                        ) : (
-                                            "Book Specific MOT Slot"
+                                <div className="pt-2 space-y-2">
+                                    <div className="flex rounded-lg border border-gray-200 bg-gray-100 p-0.5 text-xs font-bold">
+                                        {hasInHouseMotBay && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setMotFulfillmentMode('in_house')}
+                                                className={`flex-1 py-1.5 px-2 rounded-md transition-colors ${motFulfillmentMode === 'in_house' ? 'bg-white text-indigo-700 shadow-xs' : 'text-gray-600 hover:text-gray-900'}`}
+                                            >
+                                                In-House MOT Bay
+                                            </button>
                                         )}
-                                    </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => { setMotFulfillmentMode('third_party'); setMotBooking(null); }}
+                                            className={`flex-1 py-1.5 px-2 rounded-md transition-colors ${motFulfillmentMode === 'third_party' ? 'bg-white text-amber-800 shadow-xs' : 'text-gray-600 hover:text-gray-900'}`}
+                                        >
+                                            Third-Party MOT
+                                        </button>
+                                    </div>
+                                    {motFulfillmentMode === 'in_house' && hasInHouseMotBay ? (
+                                        <button 
+                                            type="button" 
+                                            onClick={() => setIsMotBookingOpen(true)}
+                                            className={`w-full flex items-center justify-center gap-1.5 text-sm px-3 py-2 rounded border transition-colors ${motBooking ? 'bg-green-100 border-green-200 text-green-800' : 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100'}`}
+                                            title="Book specific slot on MOT Ramp"
+                                        >
+                                            <Clock size={16}/>
+                                            {motBooking ? (
+                                                <span className="font-semibold">MOT: {motBooking.time}</span>
+                                            ) : (
+                                                "Book Specific MOT Slot"
+                                            )}
+                                        </button>
+                                    ) : (
+                                        <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                                            {hasInHouseMotBay
+                                                ? 'Third-party MOT selected — no in-house MOT bay slot required.'
+                                                : 'This site uses third-party MOTs — no in-house MOT bay slot required.'}
+                                        </div>
+                                    )}
                                 </div>
                                 )}
 
@@ -672,6 +710,11 @@ Linked MOT Booking: #${motJobId} @ ${motBooking.time}`;
                     isOpen={isMotBookingOpen}
                     onClose={() => setIsMotBookingOpen(false)}
                     onSelect={handleMotSelect}
+                    onSelectThirdParty={() => {
+                        setMotFulfillmentMode('third_party');
+                        setMotBooking(null);
+                        setIsMotBookingOpen(false);
+                    }}
                     entityId={estimate.entityId}
                     initialDate={scheduledDate}
                 />

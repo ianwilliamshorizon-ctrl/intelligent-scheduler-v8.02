@@ -33,7 +33,7 @@ export const getMotTestersForEntity = (
     const testersByKey = new Map<string, MotTesterInfo>();
     const matchesEntity = (eid?: string | null) => {
         if (!entityId || entityId === 'all') return true;
-        if (!eid) return true;
+        if (!eid) return false;
         return eid === entityId;
     };
 
