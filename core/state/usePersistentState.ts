@@ -36,7 +36,7 @@ export function usePersistentState<T>(
     });
     
     // Flag to prevent writing to IndexedDB before the initial state has been loaded.
-    const [isInitialized, setIsInitialized] = useState(skipLoad);
+    const [isInitialized, setIsInitialized] = useState(false);
     const [isLoading, setIsLoading] = useState(!skipLoad && deferMs === 0);
     const skipNextIdbWriteRef = useRef(true);
 
@@ -64,8 +64,11 @@ export function usePersistentState<T>(
     useEffect(() => {
         if (skipLoad) {
             setIsLoading(false);
-            setIsInitialized(true);
+            setIsInitialized(false);
             return;
+        }
+        if (deferMs === 0) {
+            setIsLoading(true);
         }
 
         let isMounted = true;
