@@ -39,6 +39,8 @@ export function usePersistentState<T>(
     const [isInitialized, setIsInitialized] = useState(false);
     const [isLoading, setIsLoading] = useState(!skipLoad && deferMs === 0);
     const skipNextIdbWriteRef = useRef(true);
+    const stateRef = useRef(state);
+    stateRef.current = state;
 
     // Function to refresh data from Firestore, update IndexedDB cache, and update the component state.
     const refreshStateFromDb = useCallback(async () => {
@@ -50,6 +52,18 @@ export function usePersistentState<T>(
             const newState = allowEmptyFromDb
                 ? (Array.isArray(dbValue) ? dbValue : [])
                 : ((dbValue && (dbValue as any[]).length > 0) ? dbValue : derivedInitialValue);
+
+            // Guard: never overwrite non-empty local/cached data with an empty array from a transient Firestore read
+            if (
+                allowEmptyFromDb &&
+                Array.isArray(newState) &&
+                newState.length === 0 &&
+                Array.isArray(stateRef.current) &&
+                stateRef.current.length > 0
+            ) {
+                console.warn(`[Sync] Firestore returned 0 records for '${key}' while ${stateRef.current.length} cached record(s) exist; keeping cached data.`);
+                return;
+            }
             
             skipNextIdbWriteRef.current = true;
             await idbSet(key, newState); // Update the IndexedDB cache.
@@ -77,23 +91,21 @@ export function usePersistentState<T>(
         const loadInitialState = async () => {
             // 1. Try to load from IndexedDB cache for an instant initial render.
             const cachedState = await idbGet<T>(key);
+            const hasUsableCache = cachedState !== undefined && (!Array.isArray(cachedState) || cachedState.length > 0);
             
             if (isMounted && cachedState !== undefined) {
                 skipNextIdbWriteRef.current = true;
                 setState(cachedState);
                 // Cache hydrated — unblock UI immediately while Firestore syncs in background
-                setIsLoading(false);
-            }
-            
-            // 2. Mark initialization as complete so that subsequent user state changes can be cached.
-            if (isMounted) {
-                setIsInitialized(true);
+                if (hasUsableCache) {
+                    setIsLoading(false);
+                    setIsInitialized(true);
+                }
             }
 
-            // 3. Refresh data from Firestore in the background only if cache is missing, empty, or stale past syncTtlMs.
+            // 2. Refresh data from Firestore in the background only if cache is missing, empty, or stale past syncTtlMs.
             let isCacheFresh = false;
-            const hasNonEmptyCache = cachedState !== undefined && (!Array.isArray(cachedState) || cachedState.length > 0);
-            if (hasNonEmptyCache && syncTtlMs > 0) {
+            if (hasUsableCache && syncTtlMs > 0) {
                 try {
                     const lastSynced = Number(localStorage.getItem(`${SYNC_TS_PREFIX}${key}`) || 0);
                     if (lastSynced > 0 && Date.now() - lastSynced < syncTtlMs) {
@@ -103,18 +115,22 @@ export function usePersistentState<T>(
             }
 
             if (isCacheFresh) {
-                if (isMounted) setIsLoading(false);
+                if (isMounted) {
+                    setIsInitialized(true);
+                    setIsLoading(false);
+                }
                 return;
             }
 
             const runBgSync = async () => {
                 await refreshStateFromDb();
                 if (isMounted) {
+                    setIsInitialized(true);
                     setIsLoading(false);
                 }
             };
 
-            if (deferMs > 0) {
+            if (deferMs > 0 && hasUsableCache) {
                 bgTimer = setTimeout(() => {
                     if (isMounted) {
                         runBgSync();

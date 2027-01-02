@@ -78,15 +78,6 @@ const VersionChecker = () => {
                 const keys = await caches.keys();
                 await Promise.all(keys.map(k => caches.delete(k)));
             }
-            // Only clear operational sync TTLs on app update so large/static collections (parts, auditLog, etc.) stay cached
-            const operationalKeys = [
-                'brooks_sync_ts_v2_brooks_jobs',
-                'brooks_sync_ts_v2_brooks_estimates',
-                'brooks_sync_ts_v2_brooks_purchaseOrders',
-                'brooks_sync_ts_v2_brooks_vehicles',
-                'brooks_sync_ts_v2_brooks_customers',
-            ];
-            operationalKeys.forEach(k => localStorage.removeItem(k));
         } catch (err) {
             console.warn("[VersionChecker] Cache clear warning:", err);
         }
