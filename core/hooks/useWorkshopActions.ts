@@ -274,12 +274,12 @@ export const useWorkshopActions = (handleGenerateInvoice?: (jobId: string) => vo
             
             // 1. Filter items that need ordering
             const activeItemsForPO = (estimate.lineItems || []).filter(li => {
-                // Labor exclusion
-                if (li.isLabor || li.type === 'labor' || li.description?.toLowerCase().includes('labour')) return false;
+                // Labor exclusion (do not exclude actual parts that happen to mention 'labour' in description)
+                if (li.isLabor || li.type === 'labor' || (!li.partNumber && !li.partId && li.description?.toLowerCase().includes('labour'))) return false;
                 
-                // Stock exclusion: Check both the item flag and the part's current status
+                // Stock exclusion: Respect explicit li.fromStock === false ("To Order"); only fall back to part catalog when undefined
                 const part = parts.find(p => p.id === li.partId || (p.partNumber === li.partNumber && p.partNumber));
-                const isActuallyStock = li.fromStock || (part?.isStockItem && part.stockQuantity > 0);
+                const isActuallyStock = li.fromStock === true || (li.fromStock === undefined && Boolean(part?.isStockItem && part.stockQuantity > 0));
                 if (isActuallyStock) return false;
 
                 // User requirement: Do not re-order items that are already received
