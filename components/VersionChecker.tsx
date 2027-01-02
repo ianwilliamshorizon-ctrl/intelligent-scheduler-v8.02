@@ -78,6 +78,10 @@ const VersionChecker = () => {
                 const keys = await caches.keys();
                 await Promise.all(keys.map(k => caches.delete(k)));
             }
+            // Clear sync TTL timestamps so the updated app re-syncs all collections from Firestore
+            Object.keys(localStorage)
+                .filter(k => k.startsWith('brooks_sync_ts_'))
+                .forEach(k => localStorage.removeItem(k));
         } catch (err) {
             console.warn("[VersionChecker] Cache clear warning:", err);
         }
