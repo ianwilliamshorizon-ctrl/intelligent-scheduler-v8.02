@@ -259,14 +259,20 @@ export const useWorkshopActions = (handleGenerateInvoice?: (jobId: string) => vo
 
         try {
             let livePurchaseOrders = purchaseOrders || [];
-            try {
-                const fetchedPOs = await getAll<T.PurchaseOrder>('brooks_purchaseOrders');
-                if (Array.isArray(fetchedPOs)) {
-                    livePurchaseOrders = fetchedPOs;
-                    setPurchaseOrders(fetchedPOs);
+            const poSyncTsKey = 'brooks_sync_ts_v2_brooks_purchaseOrders';
+            const lastPoSync = Number((typeof localStorage !== 'undefined' && localStorage.getItem(poSyncTsKey)) || 0);
+            const shouldFetchLivePOs = Boolean(options?.forceNew) || !lastPoSync || (Date.now() - lastPoSync > 2 * 60 * 1000);
+            if (shouldFetchLivePOs) {
+                try {
+                    const fetchedPOs = await getAll<T.PurchaseOrder>('brooks_purchaseOrders');
+                    if (Array.isArray(fetchedPOs)) {
+                        livePurchaseOrders = fetchedPOs;
+                        setPurchaseOrders(fetchedPOs);
+                        try { localStorage.setItem(poSyncTsKey, String(Date.now())); } catch {}
+                    }
+                } catch (fetchErr) {
+                    console.warn('⚠️ syncPurchaseOrdersFromEstimate: Could not fetch live POs, using local state:', fetchErr);
                 }
-            } catch (fetchErr) {
-                console.warn('⚠️ syncPurchaseOrdersFromEstimate: Could not fetch live POs, using local state:', fetchErr);
             }
 
             const job = jobs.find(j => j.id === estimate.jobId);
