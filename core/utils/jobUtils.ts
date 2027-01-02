@@ -199,3 +199,16 @@ export const calculateJobStatus = (segments: JobSegment[]): Job['status'] => {
         }
         return items;
     };
+
+    /**
+     * Returns true if a non-labor line item represents oil/lubricant consumable (excluding oil filters, seals, pumps, etc.).
+     */
+    export const isOilConsumableItem = (item?: { isLabor?: boolean; description?: string; partNumber?: string } | null): boolean => {
+        if (!item || item.isLabor) return false;
+        const desc = String(item.description || '').toLowerCase();
+        if (!/\boil\b/.test(desc)) return false;
+        if (/\b(filter|cooler|seal|pump|pan|sump|sensor|switch|pipe|line|hose|cap|drain|plug|level|gasket|housing|strainer)\b/.test(desc)) {
+            return false;
+        }
+        return true;
+    };

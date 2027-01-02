@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useData } from '../../../core/state/DataContext';
 import { ServicePackage, BusinessEntity } from '../../../types';
-import { PlusCircle, Copy, Trash2, ArrowUpDown, Filter, X, UploadCloud, Download, FileText, ShieldCheck, Clock, ShieldAlert } from 'lucide-react';
+import { PlusCircle, Copy, Trash2, ArrowUpDown, Filter, X, UploadCloud, Download, FileText, ShieldCheck, Clock, ShieldAlert, Droplets } from 'lucide-react';
 import { formatCurrency } from '../../../utils/formatUtils';
 import ServicePackageFormModal from '../../ServicePackageFormModal';
 import { ImportServicePackagesModal } from '../ImportServicePackagesModal';
@@ -9,6 +9,9 @@ import { PrintableServicePackageCatalogModal } from '../PrintableServicePackageC
 import { useManagementTable } from '../hooks/useManagementTable';
 import { useApp } from '../../../core/state/AppContext';
 import { AlertCircle, Zap, Percent, PoundSterling, Check } from 'lucide-react';
+import { isOilConsumableItem } from '../../../core/utils/jobUtils';
+import { db } from '../../../core/db';
+import { writeBatch, doc } from 'firebase/firestore';
 
 interface ManagementPackagesTabProps {
     searchTerm: string;
@@ -50,6 +53,54 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
     const pendingVerificationCount = useMemo(() => {
         return (servicePackages || []).filter(p => p.verificationStatus === 'pending_verification').length;
     }, [servicePackages]);
+
+    const packagesWithNonStockOil = useMemo(() => {
+        return (servicePackages || []).filter(p =>
+            (p.costItems || []).some(item => isOilConsumableItem(item) && item.fromStock !== true)
+        );
+    }, [servicePackages]);
+
+    const handleSetOilToStock = () => {
+        if (packagesWithNonStockOil.length === 0) {
+            onShowStatus('All oil items in service packages are already marked as From Stock.', 'info');
+            return;
+        }
+        setConfirmation({
+            isOpen: true,
+            title: 'Set Oil to Stock in Service Packages',
+            message: `Found ${packagesWithNonStockOil.length} service package(s) with oil items not marked as From Stock. Mark all oil items (excluding oil filters/hardware) as From Stock?`,
+            type: 'warning',
+            onConfirm: async () => {
+                setConfirmation({ isOpen: false, title: '', message: '' });
+                setIsUpdating(true);
+                try {
+                    const updatedPackages: ServicePackage[] = packagesWithNonStockOil.map(p => ({
+                        ...p,
+                        costItems: (p.costItems || []).map(item =>
+                            isOilConsumableItem(item) ? { ...item, fromStock: true } : item
+                        )
+                    }));
+                    if (db) {
+                        for (let i = 0; i < updatedPackages.length; i += 400) {
+                            const batch = writeBatch(db);
+                            updatedPackages.slice(i, i + 400).forEach(pkg => {
+                                batch.set(doc(db, 'brooks_servicePackages', pkg.id), pkg);
+                            });
+                            await batch.commit();
+                        }
+                    }
+                    const updatedMap = new Map(updatedPackages.map(p => [p.id, p]));
+                    setServicePackages(prev => (prev || []).map(p => updatedMap.get(p.id) || p));
+                    onShowStatus(`Updated oil items to From Stock across ${updatedPackages.length} service package(s).`, 'success');
+                } catch (err) {
+                    console.error('Failed to update oil items to stock:', err);
+                    onShowStatus('Failed to update service packages.', 'error');
+                } finally {
+                    setIsUpdating(false);
+                }
+            }
+        });
+    };
 
     // Bulk Update State
     const [isBulkPanelOpen, setIsBulkPanelOpen] = useState(false);
@@ -332,6 +383,15 @@ export const ManagementPackagesTab: React.FC<ManagementPackagesTabProps> = ({ se
                         title="Open live publication catalogue and print or save as PDF"
                     >
                         <FileText size={17} /> Publication (PDF)
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleSetOilToStock}
+                        disabled={isUpdating || packagesWithNonStockOil.length === 0}
+                        className="px-3.5 py-2 rounded-lg font-semibold flex items-center gap-2 transition-all text-sm bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 disabled:opacity-50"
+                        title="Mark oil consumables in all service packages as From Stock"
+                    >
+                        <Droplets size={17} /> Set Oil to Stock ({packagesWithNonStockOil.length})
                     </button>
                     <button
                         onClick={() => setIsBulkPanelOpen(!isBulkPanelOpen)}

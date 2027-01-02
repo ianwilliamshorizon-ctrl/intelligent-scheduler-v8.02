@@ -24,7 +24,7 @@ import PrintableJobCard from './PrintableJobCard';
 import InspectionChecklist from './InspectionChecklist';
 import { calculatePackagePrices } from '../core/utils/packageUtils';
 import { useDebouncedSave } from '../core/hooks/useDebouncedSave';
-import { calculateJobPartsStatus, calculateJobStatus, moveLineItemInGroup } from '../core/utils/jobUtils';
+import { calculateJobPartsStatus, calculateJobStatus, moveLineItemInGroup, isOilConsumableItem } from '../core/utils/jobUtils';
 import { getEstimateDriftSummary, createEstimateOverrideRecord } from '../core/utils/estimateVersioning';
 import { ShieldCheck as ShieldCheckIcon, AlertTriangle as AlertTriangleIcon } from 'lucide-react';
 import { MOTBookingModal } from './MOTBookingModal';
@@ -644,7 +644,7 @@ const EditJobModal: React.FC<EditJobModalProps> = ({
                 isPackageComponent: true,
                 isOptional: false,
                 supplierId: part?.defaultSupplierId || costItem.supplierId,
-                fromStock: costItem.fromStock ?? (costItem.isLabor ? true : (part?.isStockItem && (part.stockQuantity || 0) > 0)),
+                fromStock: costItem.fromStock ?? (costItem.isLabor || isOilConsumableItem(costItem) ? true : (part?.isStockItem && (part.stockQuantity || 0) > 0)),
             };
             currentLineItems.push(newItem);
         }

@@ -21,7 +21,7 @@ import LiveAssistant from './LiveAssistant';
 import { getScoredServicePackages } from '../utils/servicePackageScoring';
 import SupplierSelectionModal from './SupplierSelectionModal';
 import { calculatePackagePrices } from '../core/utils/packageUtils';
-import { moveLineItemInGroup } from '../core/utils/jobUtils';
+import { moveLineItemInGroup, isOilConsumableItem } from '../core/utils/jobUtils';
 import { HoverInfo } from './shared/HoverInfo';
 import LookupModal from './LookupModal';
 import { AddressDetails } from '../services/postcodeLookupService';
@@ -1004,7 +1004,7 @@ const EstimateFormModal: React.FC<EstimateFormModalProps> = ({
                     isPackageComponent: true,
                     isOptional,
                     supplierId: part?.defaultSupplierId || costItem.supplierId,
-                    fromStock: costItem.fromStock ?? (part?.isStockItem && part.stockQuantity > 0)
+                    fromStock: costItem.fromStock ?? (isOilConsumableItem(costItem) ? true : (part?.isStockItem && part.stockQuantity > 0))
                 });
             });
         }
