@@ -57,6 +57,9 @@ interface EditableLineItemRowProps {
     packageTotal?: number;
     onLineItemChange: (id: string, field: keyof EstimateLineItem, value: any) => void;
     onRemoveLineItem: (id: string) => void;
+    onMoveLineItem?: (id: string, direction: 'up' | 'down') => void;
+    canMoveUp?: boolean;
+    canMoveDown?: boolean;
     onPartSearchChange: (value: string) => void;
     onSetActivePartSearch: (id: string | null) => void;
     onSelectPart: (lineItemId: string, part: Part) => void;
@@ -71,7 +74,7 @@ interface EditableLineItemRowProps {
 }
 
 const MemoizedEditableLineItemRow = React.memo(({ 
-    item, onLineItemChange, onRemoveLineItem, filteredParts, activePartSearch, onPartSearchChange, 
+    item, onLineItemChange, onRemoveLineItem, onMoveLineItem, canMoveUp, canMoveDown, filteredParts, activePartSearch, onPartSearchChange, 
     onSetActivePartSearch, onSelectPart, isReadOnly, canViewPricing, onManageMedia, 
     onAddNewPart, suppliers, onOpenSupplierSelection, purchaseOrders, packageTotal, onEditPart,
     isCollapsed, onToggleCollapse
@@ -166,51 +169,68 @@ const MemoizedEditableLineItemRow = React.memo(({
                         title="Mark as Optional"
                     />
                 )}
-                <div className="flex-grow space-y-1 min-w-0">
+                <div className="relative flex-grow space-y-1 min-w-0">
                     <input 
                         type="text" 
-                        placeholder="Part No." 
+                        placeholder="Part No. (Search)" 
                         value={item.partNumber || ''} 
-                        onChange={e => onLineItemChange(item.id, 'partNumber', e.target.value)} 
+                        onChange={e => {
+                            const val = e.target.value;
+                            onLineItemChange(item.id, 'partNumber', val);
+                            if (!item.isLabor && !isPackageComponent) {
+                                onSetActivePartSearch(item.id);
+                                onPartSearchChange(val);
+                            }
+                        }}
+                        onFocus={() => {
+                            if (!item.isLabor && !isPackageComponent) {
+                                onSetActivePartSearch(item.id);
+                                onPartSearchChange(item.partNumber || item.description || '');
+                            }
+                        }}
+                        onBlur={() => setTimeout(() => onSetActivePartSearch(null), 150)}
                         className="w-full p-1 border rounded disabled:bg-gray-200 text-sm" 
                         disabled={isReadOnly || item.isLabor} 
                     />
-                    <div className="relative w-full">
-                        <input
-                            type="text"
-                            placeholder="Description"
-                            value={item.description}
-                            onChange={handleDescriptionChange}
-                            onFocus={() => !item.isLabor && onSetActivePartSearch(item.id)}
-                            onBlur={() => setTimeout(() => onSetActivePartSearch(null), 150)}
-                            className="w-full p-1 border rounded disabled:bg-gray-200 text-sm"
-                            disabled={isReadOnly}
-                        />
-                         {activePartSearch === item.id && (
-                            <div className="absolute z-20 top-full left-0 w-full bg-white border rounded shadow-lg max-h-60 overflow-y-auto mt-1">
-                                {filteredParts.map(part => (
-                                    <div key={part.id} onMouseDown={() => onSelectPart(item.id, part)} className="p-2 hover:bg-green-100 cursor-pointer text-sm border-b last:border-0 flex justify-between items-center group">
-                                        <div className="flex-grow">
-                                            <p className="font-semibold text-green-700">{part.partNumber}</p>
-                                            <p className="text-gray-600 truncate">{part.description}</p>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <button 
-                                                onMouseDown={(e) => { e.stopPropagation(); onEditPart(part); }}
-                                                className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors"
-                                                title="Edit Part Details"
-                                            >
-                                                <Edit size={14} />
-                                            </button>
-                                        </div>
+                    <input
+                        type="text"
+                        placeholder="Description (Search)"
+                        value={item.description}
+                        onChange={handleDescriptionChange}
+                        onFocus={() => {
+                            if (!item.isLabor && !isPackageComponent) {
+                                onSetActivePartSearch(item.id);
+                                onPartSearchChange(item.description || item.partNumber || '');
+                            }
+                        }}
+                        onBlur={() => setTimeout(() => onSetActivePartSearch(null), 150)}
+                        className="w-full p-1 border rounded disabled:bg-gray-200 text-sm"
+                        disabled={isReadOnly}
+                    />
+                    {activePartSearch === item.id && (
+                        <div className="absolute z-20 top-full left-0 w-full bg-white border rounded shadow-lg max-h-60 overflow-y-auto mt-1">
+                            {filteredParts.map(part => (
+                                <div key={part.id} onMouseDown={() => onSelectPart(item.id, part)} className="p-2 hover:bg-green-100 cursor-pointer text-sm border-b last:border-0 flex justify-between items-center group">
+                                    <div className="flex-grow">
+                                        <p className="font-semibold text-green-700">{part.partNumber}</p>
+                                        <p className="text-gray-600 truncate">{part.description}</p>
                                     </div>
-                                ))}
-                                <div onMouseDown={() => onAddNewPart(item.id, item.description || '')} className="p-2 bg-green-50 hover:bg-green-100 cursor-pointer text-sm text-green-700 font-semibold border-t flex items-center gap-1">
-                                    <PlusCircle size={14}/> Create New Part "{item.description}"
+                                    <div className="flex items-center gap-2">
+                                        <button 
+                                            onMouseDown={(e) => { e.stopPropagation(); onEditPart(part); }}
+                                            className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors"
+                                            title="Edit Part Details"
+                                        >
+                                            <Edit size={14} />
+                                        </button>
+                                    </div>
                                 </div>
+                            ))}
+                            <div onMouseDown={() => onAddNewPart(item.id, item.description || item.partNumber || '')} className="p-2 bg-green-50 hover:bg-green-100 cursor-pointer text-sm text-green-700 font-semibold border-t flex items-center gap-1">
+                                <PlusCircle size={14}/> Create New Part "{item.description || item.partNumber}"
                             </div>
-                        )}
-                    </div>
+                        </div>
+                    )}
                     {item.isOptional && (
                         <div className="flex gap-1">
                             <input 
@@ -272,6 +292,28 @@ const MemoizedEditableLineItemRow = React.memo(({
             </div>
            
             <div className="flex justify-end items-center gap-1 self-center">
+                {!isPackageComponent && onMoveLineItem && !isReadOnly && (
+                    <div className="flex flex-col">
+                        <button
+                            type="button"
+                            onClick={() => onMoveLineItem(item.id, 'up')}
+                            disabled={!canMoveUp}
+                            className="p-0.5 text-gray-400 hover:text-indigo-600 disabled:opacity-25 disabled:cursor-not-allowed leading-none"
+                            title="Move Up"
+                        >
+                            <ChevronUp size={12} />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => onMoveLineItem(item.id, 'down')}
+                            disabled={!canMoveDown}
+                            className="p-0.5 text-gray-400 hover:text-indigo-600 disabled:opacity-25 disabled:cursor-not-allowed leading-none"
+                            title="Move Down"
+                        >
+                            <ChevronDown size={12} />
+                        </button>
+                    </div>
+                )}
                 {!isPackageComponent && (
                     <button 
                         onClick={() => onManageMedia(item.id)} 
@@ -358,6 +400,9 @@ interface JobEstimateTabProps {
     onAddPackage: (pkg: ServicePackage, netPrice: number, vat: number) => void;
     onLineItemChange: (id: string, field: keyof EstimateLineItem, value: any) => void;
     onRemoveLineItem: (id: string) => void;
+    onMoveLineItem?: (id: string, direction: 'up' | 'down') => void;
+    canMoveUp?: boolean;
+    canMoveDown?: boolean;
     onPartSearchChange: (value: string) => void;
     onSetActivePartSearch: (id: string | null) => void;
     onSelectPart: (lineItemId: string, part: Part) => void;
@@ -376,7 +421,7 @@ export const JobEstimateTab: React.FC<JobEstimateTabProps> = ({
     partsStatus, purchaseOrderIds, purchaseOrders, supplierMap, editableEstimate, supplementaryEstimates,
     estimateBreakdown, isReadOnly, canViewPricing, taxRates, filteredParts, activePartSearch, servicePackages,
     totalNet, vatBreakdown, grandTotal, currentJobHours, onOpenPurchaseOrder, onCreateEstimate, onRaiseSupplementaryEstimate, onViewEstimate,
-    onAddLineItem, onAddPackage, onLineItemChange, onRemoveLineItem, onPartSearchChange, onSetActivePartSearch, onSelectPart, onManageMedia,
+    onAddLineItem, onAddPackage, onLineItemChange, onRemoveLineItem, onMoveLineItem, onPartSearchChange, onSetActivePartSearch, onSelectPart, onManageMedia,
     vehicle, customer, onAddNewPart, suppliers, onRaisePurchaseOrders, isRaisingPOs, onCreatePackage, onEditPart,
     entityId
 }) => {
@@ -760,10 +805,10 @@ export const JobEstimateTab: React.FC<JobEstimateTabProps> = ({
                             })}
                             
                             {estimateBreakdown.standaloneLabor.length > 0 && <h5 className="font-bold text-gray-800 text-xs uppercase pt-2">Labor</h5>}
-                            {estimateBreakdown.standaloneLabor.map((item: any) => <MemoizedEditableLineItemRow key={item.id} canViewPricing={canViewPricing} isReadOnly={isReadOnly} item={item} taxRates={taxRates} suppliers={suppliers} purchaseOrders={purchaseOrders} onLineItemChange={onLineItemChange} onRemoveLineItem={onRemoveLineItem} filteredParts={filteredParts} activePartSearch={activePartSearch} onPartSearchChange={onPartSearchChange} onSetActivePartSearch={onSetActivePartSearch} onSelectPart={onSelectPart} onManageMedia={onManageMedia} onAddNewPart={onAddNewPart} onOpenSupplierSelection={openSupplierSelection} onEditPart={onEditPart}/>)}
+                            {estimateBreakdown.standaloneLabor.map((item: any, idx: number) => <MemoizedEditableLineItemRow key={item.id} canViewPricing={canViewPricing} isReadOnly={isReadOnly} item={item} taxRates={taxRates} suppliers={suppliers} purchaseOrders={purchaseOrders} onLineItemChange={onLineItemChange} onRemoveLineItem={onRemoveLineItem} onMoveLineItem={onMoveLineItem} canMoveUp={idx > 0} canMoveDown={idx < estimateBreakdown.standaloneLabor.length - 1} filteredParts={filteredParts} activePartSearch={activePartSearch} onPartSearchChange={onPartSearchChange} onSetActivePartSearch={onSetActivePartSearch} onSelectPart={onSelectPart} onManageMedia={onManageMedia} onAddNewPart={onAddNewPart} onOpenSupplierSelection={openSupplierSelection} onEditPart={onEditPart}/>)}
                             
                             {estimateBreakdown.standaloneParts.length > 0 && <h5 className="font-bold text-gray-800 text-xs uppercase pt-2">Parts</h5>}
-                            {estimateBreakdown.standaloneParts.map((item: any) => <MemoizedEditableLineItemRow key={item.id} canViewPricing={canViewPricing} isReadOnly={isReadOnly} item={item} taxRates={taxRates} suppliers={suppliers} purchaseOrders={purchaseOrders} onLineItemChange={onLineItemChange} onRemoveLineItem={onRemoveLineItem} filteredParts={filteredParts} activePartSearch={activePartSearch} onPartSearchChange={onPartSearchChange} onSetActivePartSearch={onSetActivePartSearch} onSelectPart={onSelectPart} onManageMedia={onManageMedia} onAddNewPart={onAddNewPart} onOpenSupplierSelection={openSupplierSelection} onEditPart={onEditPart}/>)}
+                            {estimateBreakdown.standaloneParts.map((item: any, idx: number) => <MemoizedEditableLineItemRow key={item.id} canViewPricing={canViewPricing} isReadOnly={isReadOnly} item={item} taxRates={taxRates} suppliers={suppliers} purchaseOrders={purchaseOrders} onLineItemChange={onLineItemChange} onRemoveLineItem={onRemoveLineItem} onMoveLineItem={onMoveLineItem} canMoveUp={idx > 0} canMoveDown={idx < estimateBreakdown.standaloneParts.length - 1} filteredParts={filteredParts} activePartSearch={activePartSearch} onPartSearchChange={onPartSearchChange} onSetActivePartSearch={onSetActivePartSearch} onSelectPart={onSelectPart} onManageMedia={onManageMedia} onAddNewPart={onAddNewPart} onOpenSupplierSelection={openSupplierSelection} onEditPart={onEditPart}/>)}
                             
                             {!isReadOnly && (
                                 <div className="flex justify-between items-center pt-4 mt-4 border-t">

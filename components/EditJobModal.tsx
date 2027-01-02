@@ -24,7 +24,7 @@ import PrintableJobCard from './PrintableJobCard';
 import InspectionChecklist from './InspectionChecklist';
 import { calculatePackagePrices } from '../core/utils/packageUtils';
 import { useDebouncedSave } from '../core/hooks/useDebouncedSave';
-import { calculateJobPartsStatus, calculateJobStatus } from '../core/utils/jobUtils';
+import { calculateJobPartsStatus, calculateJobStatus, moveLineItemInGroup } from '../core/utils/jobUtils';
 import { getEstimateDriftSummary, createEstimateOverrideRecord } from '../core/utils/estimateVersioning';
 import { ShieldCheck as ShieldCheckIcon, AlertTriangle as AlertTriangleIcon } from 'lucide-react';
 import { MOTBookingModal } from './MOTBookingModal';
@@ -858,6 +858,13 @@ const EditJobModal: React.FC<EditJobModalProps> = ({
         });
     }, [safePurchaseOrders, data.setPurchaseOrders, handleSaveItem]);
 
+    const moveLineItem = useCallback((id: string, direction: 'up' | 'down') => {
+        setEditableEstimate(prev => {
+            if (!prev) return null;
+            return { ...prev, lineItems: moveLineItemInGroup(prev.lineItems || [], id, direction) };
+        });
+    }, []);
+
     const filteredParts = useMemo(() => {
         if (!partSearchTerm) return [];
         const lowerSearch = partSearchTerm.toLowerCase();
@@ -1041,12 +1048,13 @@ const EditJobModal: React.FC<EditJobModalProps> = ({
             .reduce((sum, li) => sum + Number(li.quantity || 0), 0);
     }, [editableEstimate, job?.estimatedHours]);
 
-    const handleSaveMain = async () => {
+    const handleSaveMain = async (shouldCreatePOs = false) => {
         if (!editableJob) { onClose(); return; }
         let jobToSave = { ...editableJob };
         const obs = Array.isArray(jobToSave.technicianObservations) ? jobToSave.technicianObservations : [];
         jobToSave.technicianObservations = obs.filter(o => o.trim() !== '');
     
+        let savedEstimate: T.Estimate | null = null;
         if (editableEstimate) {
             let estimateToSave = { ...editableEstimate };
             let newEstimateId: string | null = null;
@@ -1055,12 +1063,30 @@ const EditJobModal: React.FC<EditJobModalProps> = ({
                 newEstimateId = estimateToSave.id;
             }
             await handleSaveEstimate(estimateToSave);
+            savedEstimate = estimateToSave;
             if (newEstimateId) { jobToSave.estimateId = newEstimateId; }
         }
         if (jobToSave.status === 'Invoiced' && jobToSave.vehicleStatus !== 'Collected') {
             jobToSave.vehicleStatus = 'Awaiting Collection';
         }
         await handleSaveItem(setJobs, jobToSave, 'brooks_jobs');
+
+        if (shouldCreatePOs && savedEstimate) {
+            setIsRaisingPOs(true);
+            try {
+                await syncPurchaseOrdersFromEstimate(savedEstimate);
+                if (forceRefresh) {
+                    await Promise.all([
+                        forceRefresh('brooks_jobs'),
+                        forceRefresh('brooks_purchaseOrders'),
+                        forceRefresh('brooks_estimates'),
+                    ]);
+                }
+                toast.success('Job saved and Purchase Orders created/updated.');
+            } finally {
+                setIsRaisingPOs(false);
+            }
+        }
         onClose();
     };
 
@@ -1237,6 +1263,7 @@ const EditJobModal: React.FC<EditJobModalProps> = ({
                                     onAddPackage={addPackage}
                                     onLineItemChange={handleLineItemChange}
                                     onRemoveLineItem={removeLineItem}
+                                    onMoveLineItem={moveLineItem}
                                     entityId={editableJob?.entityId}
                                     onPartSearchChange={setPartSearchTerm}
                                     onSetActivePartSearch={setActivePartSearch}
@@ -2129,7 +2156,11 @@ const EditJobModal: React.FC<EditJobModalProps> = ({
                                 <FileText size={14} /> <span className="hidden sm:inline">Convert to Invoice</span><span className="sm:hidden">Invoice</span>
                             </button>
                         )}
-                        <button type="button" onClick={handleSaveMain} className="flex items-center gap-2 py-2 px-3 sm:px-4 bg-indigo-600 text-white font-semibold rounded-lg disabled:opacity-50 text-xs sm:text-sm" disabled={isReadOnly}><Save size={14}/> Save</button>
+                        <button type="button" onClick={() => handleSaveMain(false)} className="flex items-center gap-2 py-2 px-3 sm:px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg disabled:opacity-50 text-xs sm:text-sm" disabled={isReadOnly || isRaisingPOs}><Save size={14}/> Save</button>
+                        <button type="button" onClick={() => handleSaveMain(true)} className="flex items-center gap-2 py-2 px-3 sm:px-4 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg disabled:opacity-50 text-xs sm:text-sm shadow-sm" disabled={isReadOnly || isRaisingPOs || !editableEstimate} title="Save job and create/sync Purchase Orders from parts on this job">
+                            {isRaisingPOs ? <Loader2 size={14} className="animate-spin" /> : <Package size={14} />}
+                            <span>{isRaisingPOs ? 'Creating POs...' : 'Save & Create POs'}</span>
+                        </button>
                     </div>
                 </footer>
             </div>

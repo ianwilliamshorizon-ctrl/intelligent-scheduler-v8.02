@@ -768,7 +768,7 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                                             pendingVerificationItems: children,
                                             pendingApplicableMake: selectedVehicle?.make || pkg.applicableMake,
                                             pendingApplicableModel: selectedVehicle?.model || pkg.applicableModel,
-                                            pendingApplicableVariant: selectedVehicle?.variant || pkg.applicableVariant,
+                                            pendingApplicableVariant: (selectedVehicle as any)?.variant || pkg.applicableVariant,
                                             pendingApplicableEngineSize: Number(selectedVehicle?.cc || pkg.applicableEngineSize) || undefined,
                                         } as ServicePackage);
                                         toast.success(`Submitted "${pkg.name}" (${selectedVehicle?.make || ''} ${selectedVehicle?.model || ''}) for Director/Admin verification.`);
@@ -796,7 +796,7 @@ const InvoiceFormModal: React.FC<InvoiceFormModalProps> = ({
                                                         </span>
                                                     )}
                                                     <span className="text-[11px] text-slate-500">
-                                                        {selectedVehicle ? `${selectedVehicle.make} ${selectedVehicle.model}${selectedVehicle.variant ? ` ${selectedVehicle.variant}` : ''}` : 'Verify part numbers for this vehicle'}
+                                                        {selectedVehicle ? `${selectedVehicle.make} ${selectedVehicle.model}${(selectedVehicle as any).variant ? ` ${(selectedVehicle as any).variant}` : ''}` : 'Verify part numbers for this vehicle'}
                                                     </span>
                                                 </div>
                                                 {verStatus !== 'verified' && (

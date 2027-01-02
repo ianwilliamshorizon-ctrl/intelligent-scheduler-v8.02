@@ -48,16 +48,17 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
     onTransferLineItem,
 }) => {
     const [descriptionSearch, setDescriptionSearch] = useState(item.description || '');
-    const [showResults, setShowResults] = useState(false);
+    const [partSearchTerm, setPartSearchTerm] = useState(item.description || item.partNumber || '');
+    const [activeField, setActiveField] = useState<'description' | 'partNumber' | null>(null);
 
     const filteredParts = useMemo(() => {
-        if (descriptionSearch.length < 2) return [];
-        const lowerSearch = descriptionSearch.toLowerCase();
+        if (partSearchTerm.length < 2) return [];
+        const lowerSearch = partSearchTerm.toLowerCase();
         return parts.filter(p =>
             p.description.toLowerCase().includes(lowerSearch) ||
             p.partNumber.toLowerCase().includes(lowerSearch)
         ).slice(0, 10);
-    }, [descriptionSearch, parts]);
+    }, [partSearchTerm, parts]);
 
     const handleSelectPart = (part: Part) => {
         onLineItemChange(item.id, 'partNumber', part.partNumber);
@@ -66,7 +67,8 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
         onLineItemChange(item.id, 'supplierId', part.defaultSupplierId);
         onLineItemChange(item.id, 'partId', part.id);
         setDescriptionSearch(part.description);
-        setShowResults(false);
+        setPartSearchTerm(part.description);
+        setActiveField(null);
     };
 
     useEffect(() => {
@@ -90,15 +92,19 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
                     value={descriptionSearch}
                     onChange={e => {
                         setDescriptionSearch(e.target.value);
+                        setPartSearchTerm(e.target.value);
                         onLineItemChange(item.id, 'description', e.target.value);
-                        if (!showResults) setShowResults(true);
+                        setActiveField('description');
                     }}
-                    onFocus={() => setShowResults(true)}
-                    onBlur={() => setTimeout(() => setShowResults(false), 200)}
+                    onFocus={() => {
+                        setPartSearchTerm(descriptionSearch || item.partNumber || '');
+                        setActiveField('description');
+                    }}
+                    onBlur={() => setTimeout(() => setActiveField(null), 200)}
                     className="w-full p-1 border rounded disabled:bg-gray-100 disabled:cursor-not-allowed text-sm"
                     disabled={isFullyReceived || isPendingReturn}
                 />
-                {showResults && (
+                {activeField === 'description' && (
                     <div className="absolute z-20 w-full bg-white border rounded-md mt-1 max-h-60 overflow-y-auto shadow-lg">
                         {filteredParts.map(part => (
                             <div key={part.id} onMouseDown={() => handleSelectPart(part)} className="p-2 hover:bg-indigo-50 cursor-pointer">
@@ -107,14 +113,47 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
                                 <p className="text-xs text-gray-500">Stock: {part.stockQuantity}</p>
                             </div>
                         ))}
-                        <div onMouseDown={() => onAddNewPart(item.id, descriptionSearch)} className="p-2 bg-indigo-50 hover:bg-indigo-100 cursor-pointer text-sm text-indigo-700 font-semibold border-t flex items-center gap-1">
+                        <div onMouseDown={() => onAddNewPart(item.id, descriptionSearch || item.partNumber || '')} className="p-2 bg-indigo-50 hover:bg-indigo-100 cursor-pointer text-sm text-indigo-700 font-semibold border-t flex items-center gap-1">
                             <Plus size={14} /> Create New Part
                         </div>
                     </div>
                 )}
             </div>
 
-            <input type="text" placeholder="Part Number" value={item.partNumber || ''} onChange={e => onLineItemChange(item.id, 'partNumber', e.target.value)} className="col-span-2 p-1 border rounded disabled:bg-gray-100 disabled:cursor-not-allowed text-sm font-medium" disabled={isFullyReceived || isPendingReturn} />
+            <div className="col-span-2 relative">
+                <input
+                    type="text"
+                    placeholder="Part Number"
+                    value={item.partNumber || ''}
+                    onChange={e => {
+                        const val = e.target.value;
+                        onLineItemChange(item.id, 'partNumber', val);
+                        setPartSearchTerm(val);
+                        setActiveField('partNumber');
+                    }}
+                    onFocus={() => {
+                        setPartSearchTerm(item.partNumber || descriptionSearch || '');
+                        setActiveField('partNumber');
+                    }}
+                    onBlur={() => setTimeout(() => setActiveField(null), 200)}
+                    className="w-full p-1 border rounded disabled:bg-gray-100 disabled:cursor-not-allowed text-sm font-medium"
+                    disabled={isFullyReceived || isPendingReturn}
+                />
+                {activeField === 'partNumber' && (
+                    <div className="absolute z-20 w-64 left-0 bg-white border rounded-md mt-1 max-h-60 overflow-y-auto shadow-lg">
+                        {filteredParts.map(part => (
+                            <div key={part.id} onMouseDown={() => handleSelectPart(part)} className="p-2 hover:bg-indigo-50 cursor-pointer">
+                                <p className="font-bold text-sm font-mono text-indigo-700">{part.partNumber}</p>
+                                <p className="text-xs text-gray-600 truncate">{part.description}</p>
+                                <p className="text-xs text-gray-400">Stock: {part.stockQuantity}</p>
+                            </div>
+                        ))}
+                        <div onMouseDown={() => onAddNewPart(item.id, item.partNumber || descriptionSearch || '')} className="p-2 bg-indigo-50 hover:bg-indigo-100 cursor-pointer text-sm text-indigo-700 font-semibold border-t flex items-center gap-1">
+                            <Plus size={14} /> Create New Part
+                        </div>
+                    </div>
+                )}
+            </div>
             <input type="number" step="1" value={item.quantity ?? 0} onChange={e => onLineItemChange(item.id, 'quantity', e.target.value)} className={`col-span-1 p-1 border rounded text-right disabled:bg-gray-100 disabled:cursor-not-allowed text-sm ${isCredit ? 'text-red-600 font-bold' : ''}`} disabled={fieldsDisabled || (isLockedByJob && !!item.jobLineItemId && isOrderedOrLater)} />
 
             <div className="col-span-1 relative">

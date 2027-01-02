@@ -174,3 +174,28 @@ export const calculateJobStatus = (segments: JobSegment[]): Job['status'] => {
         if (['Cancelled', 'Complete', 'Invoiced', 'Closed', 'Archived'].includes(job.status)) return false;
         return !isJobAllocated(job);
     };
+
+    /**
+     * Swaps a standalone (non-package) line item with the nearest adjacent item of the same kind (labor or part).
+     */
+    export const moveLineItemInGroup = <T extends { id: string; isLabor?: boolean; servicePackageId?: string }>(
+        items: T[],
+        id: string,
+        direction: 'up' | 'down'
+    ): T[] => {
+        const idx = items.findIndex(i => i.id === id);
+        if (idx === -1) return items;
+        const target = items[idx];
+        if (target.servicePackageId) return items;
+        const step = direction === 'up' ? -1 : 1;
+        for (let j = idx + step; j >= 0 && j < items.length; j += step) {
+            const candidate = items[j];
+            if (!candidate.servicePackageId && Boolean(candidate.isLabor) === Boolean(target.isLabor)) {
+                const next = [...items];
+                next[idx] = candidate;
+                next[j] = target;
+                return next;
+            }
+        }
+        return items;
+    };
