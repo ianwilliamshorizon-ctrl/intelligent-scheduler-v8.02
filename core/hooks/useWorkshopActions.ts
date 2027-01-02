@@ -278,7 +278,8 @@ export const useWorkshopActions = (handleGenerateInvoice?: (jobId: string) => vo
                 if (li.isLabor || li.type === 'labor' || (!li.partNumber && !li.partId && li.description?.toLowerCase().includes('labour'))) return false;
                 
                 // Stock exclusion: Respect explicit li.fromStock === false ("To Order"); only fall back to part catalog when undefined
-                const part = parts.find(p => p.id === li.partId || (p.partNumber === li.partNumber && p.partNumber));
+                const part = (li.partId ? parts.find(p => p.id === li.partId) : undefined)
+                    || (li.partNumber ? parts.find(p => p.partNumber === li.partNumber) : undefined);
                 const isActuallyStock = li.fromStock === true || (li.fromStock === undefined && Boolean(part?.isStockItem && part.stockQuantity > 0));
                 if (isActuallyStock) return false;
 

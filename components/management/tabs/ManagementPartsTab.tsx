@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, memo, useDeferredValue, useCallbac
 import { VList } from 'virtua'; 
 import { useData } from '../../../core/state/DataContext';
 import { Part } from '../../../types';
-import { PlusCircle, Upload, RefreshCw, Search } from 'lucide-react';
+import { PlusCircle, Upload, RefreshCw, Search, Layers } from 'lucide-react';
 import { formatCurrency } from '../../../utils/formatUtils';
 import PartFormModal from '../../PartFormModal';
 import { useManagementTable } from '../hooks/useManagementTable';
@@ -10,6 +10,7 @@ import { parseCsv, validateCsvData } from '../../../utils/csvUtils';
 import { toast } from 'react-toastify';
 import { db } from '../../../core/db';
 import { writeBatch, doc, collection } from 'firebase/firestore';
+import { useApp } from '../../../core/state/AppContext';
 
 /**
  * ROW COMPONENT - Optimized with specific prop checking
@@ -79,11 +80,13 @@ const HighlightText = memo(({ text, highlight }: { text: string; highlight: stri
 
 export const ManagementPartsTab = ({ searchTerm, onShowStatus }: { searchTerm: string, onShowStatus: (text: string, type: 'info' | 'success' | 'error') => void }) => {
     const { parts, setParts, suppliers, taxRates } = useData();
+    const { setConfirmation } = useApp();
     const { updateItem, deleteItem } = useManagementTable(parts, 'brooks_parts', setParts);
 
     const [selectedPart, setSelectedPart] = useState<Part | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
+    const [isMergingDuplicates, setIsMergingDuplicates] = useState(false);
     
     // 1. useTransition allows clicks to interrupt the filtering process
     const [isPending, startTransition] = useTransition();
@@ -109,6 +112,96 @@ export const ManagementPartsTab = ({ searchTerm, onShowStatus }: { searchTerm: s
             searchWords.every(word => p._lowPart.includes(word) || p._lowDesc.includes(word))
         );
     }, [searchableParts, deferredSearch]);
+
+    const duplicateGroups = useMemo(() => {
+        const byNumber = new Map<string, Part[]>();
+        (parts || []).forEach(p => {
+            const key = String(p.partNumber || '').trim().toUpperCase();
+            if (!key) return;
+            const group = byNumber.get(key) || [];
+            group.push(p);
+            byNumber.set(key, group);
+        });
+        return Array.from(byNumber.values()).filter(g => g.length > 1);
+    }, [parts]);
+
+    const duplicateExtraCount = useMemo(
+        () => duplicateGroups.reduce((sum, g) => sum + (g.length - 1), 0),
+        [duplicateGroups]
+    );
+
+    const handleMergeDuplicates = () => {
+        if (duplicateGroups.length === 0 || isMergingDuplicates) return;
+        setConfirmation({
+            isOpen: true,
+            title: 'Merge Duplicate Part Numbers',
+            message: `Found ${duplicateGroups.length} duplicate part number(s) (${duplicateExtraCount} extra record(s)). Merge each group into one clean record (preserving supplier, pricing, and combined stock)?`,
+            type: 'warning',
+            onConfirm: async () => {
+                setConfirmation({ isOpen: false, title: '', message: '' });
+                setIsMergingDuplicates(true);
+                try {
+                    const mergedById = new Map<string, Part>();
+                    const deleteIds = new Set<string>();
+
+                    for (const group of duplicateGroups) {
+                        const sorted = [...group].sort((a, b) => {
+                            const score = (p: Part) =>
+                                (p.defaultSupplierId ? 4 : 0) +
+                                (p.costPrice > 0 ? 2 : 0) +
+                                (p.salePrice > 0 ? 2 : 0) +
+                                (p.description ? 1 : 0);
+                            return score(b) - score(a);
+                        });
+                        const primary = { ...sorted[0] };
+                        const extras = sorted.slice(1);
+                        let combinedStock = Number(primary.stockQuantity || 0);
+
+                        for (const dup of extras) {
+                            combinedStock += Number(dup.stockQuantity || 0);
+                            if (!primary.defaultSupplierId && dup.defaultSupplierId) primary.defaultSupplierId = dup.defaultSupplierId;
+                            if (!primary.description && dup.description) primary.description = dup.description;
+                            if (!primary.costPrice && dup.costPrice) primary.costPrice = dup.costPrice;
+                            if (!primary.salePrice && dup.salePrice) primary.salePrice = dup.salePrice;
+                            if (!primary.taxCodeId && dup.taxCodeId) primary.taxCodeId = dup.taxCodeId;
+                            deleteIds.add(dup.id);
+                        }
+                        primary.stockQuantity = combinedStock;
+                        primary.isStockItem = combinedStock > 0 ? primary.isStockItem : false;
+                        mergedById.set(primary.id, primary);
+                    }
+
+                    if (db) {
+                        const ops: Array<{ type: 'set' | 'delete'; part: Part }> = [
+                            ...Array.from(mergedById.values()).map(part => ({ type: 'set' as const, part })),
+                            ...parts.filter(p => deleteIds.has(p.id)).map(part => ({ type: 'delete' as const, part })),
+                        ];
+                        for (let i = 0; i < ops.length; i += 400) {
+                            const batch = writeBatch(db);
+                            ops.slice(i, i + 400).forEach(op => {
+                                const ref = doc(db, 'brooks_parts', op.part.id);
+                                if (op.type === 'set') batch.set(ref, op.part);
+                                else batch.delete(ref);
+                            });
+                            await batch.commit();
+                        }
+                    }
+
+                    setParts(prev =>
+                        prev
+                            .filter(p => !deleteIds.has(p.id))
+                            .map(p => mergedById.get(p.id) || p)
+                    );
+                    onShowStatus(`Merged ${duplicateGroups.length} duplicate part group(s) and removed ${deleteIds.size} duplicate record(s).`, 'success');
+                } catch (err) {
+                    console.error('Failed to merge duplicate parts:', err);
+                    onShowStatus('Failed to merge duplicate parts.', 'error');
+                } finally {
+                    setIsMergingDuplicates(false);
+                }
+            }
+        });
+    };
 
     const handleEdit = useCallback((p: Part) => {
         startTransition(() => {
@@ -177,6 +270,18 @@ export const ManagementPartsTab = ({ searchTerm, onShowStatus }: { searchTerm: s
                     {isPending && <RefreshCw size={12} className="animate-spin text-indigo-400" />}
                 </div>
                 <div className="flex gap-2">
+                    {duplicateExtraCount > 0 && (
+                        <button
+                            type="button"
+                            onClick={handleMergeDuplicates}
+                            disabled={isMergingDuplicates}
+                            className="bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 shadow-sm flex items-center gap-2 text-sm font-semibold disabled:opacity-50"
+                            title="Find and merge duplicate part numbers"
+                        >
+                            {isMergingDuplicates ? <RefreshCw size={16} className="animate-spin" /> : <Layers size={16} />}
+                            Merge Duplicates ({duplicateExtraCount})
+                        </button>
+                    )}
                     <label className={`flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 cursor-pointer shadow-sm text-sm font-semibold ${isImporting ? 'opacity-50 pointer-events-none' : ''}`}>
                         {isImporting ? <RefreshCw size={16} className="animate-spin" /> : <Upload size={16}/>}
                         Mass Load
