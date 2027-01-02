@@ -32,6 +32,8 @@ interface PurchaseOrderLineItemRowProps {
     isLockedByJob: boolean;
     onAddNewPart: (lineItemId: string, searchTerm: string) => void;
     onTransferLineItem?: (item: PurchaseOrderLineItem) => void;
+    isSelected?: boolean;
+    onToggleSelect?: (itemId: string) => void;
 }
 
 const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
@@ -46,6 +48,8 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
     isLockedByJob,
     onAddNewPart,
     onTransferLineItem,
+    isSelected,
+    onToggleSelect,
 }) => {
     const [descriptionSearch, setDescriptionSearch] = useState(item.description || '');
     const [partSearchTerm, setPartSearchTerm] = useState(item.description || item.partNumber || '');
@@ -85,7 +89,16 @@ const PurchaseOrderLineItemRow: React.FC<PurchaseOrderLineItemRowProps> = ({
 
     return (
         <div className={`grid grid-cols-12 gap-2 items-start p-2 border bg-white rounded-lg ${isFullyReceived && isOrderedOrLater ? 'bg-green-50/50' : ''} ${isPendingReturn ? 'bg-amber-50 border-amber-200' : ''} ${isCredit ? 'bg-red-50/30' : ''}`}>
-            <div className="col-span-4 relative">
+            <div className="col-span-4 relative flex items-center gap-1.5">
+                {!hasBeenReceived && !isCredit && onToggleSelect && (
+                    <input
+                        type="checkbox"
+                        checked={!!isSelected}
+                        onChange={() => onToggleSelect(item.id)}
+                        className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 shrink-0 cursor-pointer"
+                        title="Select item to split to another supplier PO"
+                    />
+                )}
                 <input
                     type="text"
                     placeholder="Search Description or Part No..."
@@ -262,7 +275,8 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     const [isPrinting, setIsPrinting] = useState(false);
     const [refAssignMode, setRefAssignMode] = useState<'car_job' | 'consumable' | 'individual'>('car_job');
     const [showRefHelper, setShowRefHelper] = useState(false);
-    const [transferItem, setTransferItem] = useState<PurchaseOrderLineItem | null>(null);
+    const [transferItems, setTransferItems] = useState<PurchaseOrderLineItem[]>([]);
+    const [selectedLineIds, setSelectedLineIds] = useState<Set<string>>(new Set());
     const [transferSupplierId, setTransferSupplierId] = useState<string>('');
     const [transferUnitPrice, setTransferUnitPrice] = useState<string>('');
     const [isTransferring, setIsTransferring] = useState(false);
@@ -515,20 +529,37 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     }, []);
 
     const openTransferModal = useCallback((item: PurchaseOrderLineItem) => {
-        setTransferItem(item);
+        setTransferItems([item]);
         setTransferSupplierId('');
         setTransferUnitPrice(String(item.unitPrice ?? 0));
     }, []);
 
+    const toggleSelectLine = useCallback((itemId: string) => {
+        setSelectedLineIds(prev => {
+            const next = new Set(prev);
+            if (next.has(itemId)) next.delete(itemId);
+            else next.add(itemId);
+            return next;
+        });
+    }, []);
+
+    const openBatchTransferModal = useCallback(() => {
+        const items = (formData.lineItems || []).filter(li => selectedLineIds.has(li.id) && (li.receivedQuantity || 0) === 0);
+        if (items.length === 0) return;
+        setTransferItems(items);
+        setTransferSupplierId('');
+        setTransferUnitPrice(items.length === 1 ? String(items[0].unitPrice ?? 0) : '');
+    }, [formData.lineItems, selectedLineIds]);
+
     const handleConfirmTransfer = async () => {
-        if (!transferItem || !transferSupplierId) {
+        if (transferItems.length === 0 || !transferSupplierId) {
             showError('Please select a target supplier.');
             return;
         }
         setIsTransferring(true);
         try {
-            const newUnitPrice = parseFloat(transferUnitPrice);
-            const effectiveUnitPrice = Number.isFinite(newUnitPrice) ? newUnitPrice : (transferItem.unitPrice || 0);
+            const isSingle = transferItems.length === 1;
+            const parsedSinglePrice = parseFloat(transferUnitPrice);
             const targetSupplier = suppliers.find(s => String(s.id) === String(transferSupplierId));
             const entity = businessEntities.find(e => e.id === (formData.entityId || selectedEntityId));
             const entityShortCode = entity?.shortCode || 'UNK';
@@ -543,20 +574,25 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                     po.entityId === (formData.entityId || entity?.id)
             );
 
-            const transferredLine: PurchaseOrderLineItem = {
-                ...transferItem,
-                id: crypto.randomUUID(),
-                supplierId: transferSupplierId,
-                unitPrice: effectiveUnitPrice,
-                receivedQuantity: 0,
-                returnStatus: 'None',
-            };
+            const idMap = new Map<string, string>();
+            const transferredLines: PurchaseOrderLineItem[] = transferItems.map(src => {
+                const newId = crypto.randomUUID();
+                idMap.set(src.id, newId);
+                return {
+                    ...src,
+                    id: newId,
+                    supplierId: transferSupplierId,
+                    unitPrice: isSingle && Number.isFinite(parsedSinglePrice) ? parsedSinglePrice : (src.unitPrice || 0),
+                    receivedQuantity: 0,
+                    returnStatus: 'None',
+                };
+            });
 
             let targetPo: PurchaseOrder;
             if (existingDraft) {
                 targetPo = {
                     ...existingDraft,
-                    lineItems: [...(existingDraft.lineItems || []), transferredLine],
+                    lineItems: [...(existingDraft.lineItems || []), ...transferredLines],
                 };
             } else {
                 const newPoId = generatePurchaseOrderId(allPurchaseOrders, entityShortCode);
@@ -569,32 +605,57 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                     orderDate: formatDate(new Date()),
                     status: 'Draft',
                     type: 'Standard',
-                    notes: formData.id ? `Transferred from PO #${formData.id}` : undefined,
-                    lineItems: [transferredLine],
+                    notes: formData.id ? `Split / transferred from PO #${formData.id}` : undefined,
+                    lineItems: transferredLines,
                 };
             }
 
             await dataContext.saveRecord('purchaseOrders', targetPo);
 
-            // Ensure linked Job includes the new PO ID
+            // Ensure linked Job includes the new PO ID and linked Estimate points to the new PO line item IDs
             if (formData.jobId) {
                 const linkedJob = jobs.find(j => j.id === formData.jobId);
-                if (linkedJob && !(linkedJob.purchaseOrderIds || []).includes(targetPo.id)) {
-                    const updatedJob: Job = {
-                        ...linkedJob,
-                        purchaseOrderIds: [...(linkedJob.purchaseOrderIds || []), targetPo.id],
-                    };
-                    await dataContext.saveRecord('jobs', updatedJob);
+                if (linkedJob) {
+                    if (!(linkedJob.purchaseOrderIds || []).includes(targetPo.id)) {
+                        const updatedJob: Job = {
+                            ...linkedJob,
+                            purchaseOrderIds: [...(linkedJob.purchaseOrderIds || []), targetPo.id],
+                        };
+                        await dataContext.saveRecord('jobs', updatedJob);
+                    }
+                    if (linkedJob.estimateId) {
+                        const linkedEst = (dataContext.estimates || []).find(e => e.id === linkedJob.estimateId);
+                        if (linkedEst) {
+                            let estChanged = false;
+                            const nextEstItems = (linkedEst.lineItems || []).map(eli => {
+                                if (eli.purchaseOrderLineItemId && idMap.has(eli.purchaseOrderLineItemId)) {
+                                    estChanged = true;
+                                    return { ...eli, purchaseOrderLineItemId: idMap.get(eli.purchaseOrderLineItemId)! };
+                                }
+                                const matchedTransfer = transferItems.find(t => t.jobLineItemId && t.jobLineItemId === eli.id);
+                                if (matchedTransfer && idMap.has(matchedTransfer.id)) {
+                                    estChanged = true;
+                                    return { ...eli, purchaseOrderLineItemId: idMap.get(matchedTransfer.id)! };
+                                }
+                                return eli;
+                            });
+                            if (estChanged) {
+                                await dataContext.saveRecord('estimates', { ...linkedEst, lineItems: nextEstItems });
+                            }
+                        }
+                    }
                 }
             }
 
-            // Remove the line from the current PO (or cancel if it was the only line on an existing PO)
-            const remainingLines = (formData.lineItems || []).filter(li => li.id !== transferItem.id);
+            // Remove transferred lines from the current PO (or cancel if none remain on an existing PO)
+            const transferredSourceIds = new Set(transferItems.map(i => i.id));
+            const remainingLines = (formData.lineItems || []).filter(li => !transferredSourceIds.has(li.id));
             const updatedCurrentStatus =
                 formData.id && remainingLines.length === 0 ? 'Cancelled' : formData.status;
+            const summaryLabel = isSingle ? `"${transferItems[0].description}"` : `${transferItems.length} item(s)`;
             const updatedCurrentNotes =
                 formData.id && remainingLines.length === 0
-                    ? `${formData.notes ? formData.notes + '\n' : ''}Item "${transferItem.description}" transferred to PO #${targetPo.id} (${targetSupplier?.name || transferSupplierId}).`
+                    ? `${formData.notes ? formData.notes + '\n' : ''}${summaryLabel} transferred to PO #${targetPo.id} (${targetSupplier?.name || transferSupplierId}).`
                     : formData.notes;
 
             setFormData(prev => ({
@@ -615,12 +676,13 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
             }
 
             showSuccess(
-                `Transferred "${transferItem.description}" to ${targetSupplier?.name || 'new supplier'} (PO #${targetPo.id}).`
+                `Split ${summaryLabel} to ${targetSupplier?.name || 'new supplier'} (PO #${targetPo.id}).`
             );
-            setTransferItem(null);
+            setTransferItems([]);
+            setSelectedLineIds(new Set());
         } catch (err: any) {
-            console.error('Failed to transfer PO line item:', err);
-            showError(err?.message || 'Failed to transfer line item.');
+            console.error('Failed to transfer PO line item(s):', err);
+            showError(err?.message || 'Failed to transfer line item(s).');
         } finally {
             setIsTransferring(false);
         }
@@ -1215,8 +1277,40 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                     </div>
 
                     <div className="mt-6 space-y-2">
-                        <div className="flex justify-between items-end">
-                            <h3 className="font-bold text-gray-800">Line Items</h3>
+                        <div className="flex flex-wrap justify-between items-center gap-2">
+                            <div className="flex items-center gap-3">
+                                <h3 className="font-bold text-gray-800">Line Items</h3>
+                                {!isOriginalStatusReceived && formData.type !== 'Credit' && (formData.lineItems || []).some(li => (li.receivedQuantity || 0) === 0) && (
+                                    <label className="inline-flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer select-none">
+                                        <input
+                                            type="checkbox"
+                                            checked={
+                                                (formData.lineItems || []).filter(li => (li.receivedQuantity || 0) === 0).length > 0 &&
+                                                (formData.lineItems || []).filter(li => (li.receivedQuantity || 0) === 0).every(li => selectedLineIds.has(li.id))
+                                            }
+                                            onChange={e => {
+                                                if (e.target.checked) {
+                                                    setSelectedLineIds(new Set((formData.lineItems || []).filter(li => (li.receivedQuantity || 0) === 0).map(li => li.id)));
+                                                } else {
+                                                    setSelectedLineIds(new Set());
+                                                }
+                                            }}
+                                            className="h-3.5 w-3.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                        />
+                                        Select All
+                                    </label>
+                                )}
+                                {selectedLineIds.size > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={openBatchTransferModal}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                                    >
+                                        <ArrowRightLeft size={13} />
+                                        Split Selected ({selectedLineIds.size}) to Supplier PO
+                                    </button>
+                                )}
+                            </div>
                             {isOrderedOrLater && !isReceivingDisabled && (
                                 <button onClick={handleFillBalance} className="text-xs text-blue-600 flex items-center gap-1 hover:text-blue-800 font-bold mb-1">
                                     <ArrowDownCircle size={14} /> Auto-fill "Rec'd" for all items
@@ -1248,6 +1342,8 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                     isLockedByJob={isLockedByJob}
                                     onAddNewPart={handleAddNewPartClick}
                                     onTransferLineItem={!isOriginalStatusReceived ? openTransferModal : undefined}
+                                    isSelected={selectedLineIds.has(item.id)}
+                                    onToggleSelect={!isOriginalStatusReceived ? toggleSelectLine : undefined}
                                 />
                             ))}
                             {['Draft', 'Ordered', 'Partially Received'].includes(formData.status || '') && formData.type !== 'Credit' && (
@@ -1394,25 +1490,31 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                     />
                 )}
 
-                {transferItem && (
+                {transferItems.length > 0 && (
                     <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-xs z-[90] flex items-center justify-center p-4">
                         <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 overflow-hidden">
                             <div className="bg-indigo-700 text-white px-5 py-3.5 flex items-center justify-between">
                                 <h3 className="font-bold text-sm flex items-center gap-2">
                                     <ArrowRightLeft size={16} />
-                                    Transfer / Reorder from Another Supplier
+                                    {transferItems.length === 1
+                                        ? 'Transfer / Reorder from Another Supplier'
+                                        : `Split ${transferItems.length} Items to Supplier PO`}
                                 </h3>
-                                <button type="button" onClick={() => setTransferItem(null)} className="p-1 hover:bg-white/20 rounded-full cursor-pointer">
+                                <button type="button" onClick={() => setTransferItems([])} className="p-1 hover:bg-white/20 rounded-full cursor-pointer">
                                     <X size={18} />
                                 </button>
                             </div>
                             <div className="p-5 space-y-4 text-sm">
-                                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
-                                    <div className="font-bold text-gray-900">{transferItem.description}</div>
-                                    <div className="text-xs text-gray-500 flex justify-between">
-                                        <span>Part No: {transferItem.partNumber || '—'}</span>
-                                        <span>Qty: {transferItem.quantity}</span>
-                                    </div>
+                                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 max-h-40 overflow-y-auto">
+                                    {transferItems.map(ti => (
+                                        <div key={ti.id} className="border-b last:border-b-0 border-slate-200 pb-1 last:pb-0">
+                                            <div className="font-bold text-gray-900 text-xs">{ti.description}</div>
+                                            <div className="text-[11px] text-gray-500 flex justify-between">
+                                                <span>Part No: {ti.partNumber || '—'}</span>
+                                                <span>Qty: {ti.quantity} • Cost: {formatCurrency(ti.unitPrice || 0)}</span>
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
 
                                 <div>
@@ -1433,27 +1535,29 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                     </select>
                                 </div>
 
-                                <div>
-                                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                                        Unit Cost (£)
-                                    </label>
-                                    <input
-                                        type="number"
-                                        step="0.01"
-                                        value={transferUnitPrice}
-                                        onChange={e => setTransferUnitPrice(e.target.value)}
-                                        className="w-full p-2 border border-gray-300 rounded-lg text-sm"
-                                    />
-                                </div>
+                                {transferItems.length === 1 && (
+                                    <div>
+                                        <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                                            Unit Cost (£)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            value={transferUnitPrice}
+                                            onChange={e => setTransferUnitPrice(e.target.value)}
+                                            className="w-full p-2 border border-gray-300 rounded-lg text-sm"
+                                        />
+                                    </div>
+                                )}
 
                                 <p className="text-xs text-gray-500 bg-indigo-50 border border-indigo-100 rounded-lg p-2.5">
-                                    This will remove the item from the current PO (cancelling it if it is the only item) and add it to an open Draft PO for the selected supplier{formData.jobId ? ` linked to Job #${formData.jobId}` : ''}.
+                                    This will remove the selected {transferItems.length === 1 ? 'item' : `${transferItems.length} items`} from the current PO (cancelling it if empty) and add {transferItems.length === 1 ? 'it' : 'them'} to a Draft PO for the selected supplier{formData.jobId ? ` linked to Job #${formData.jobId}` : ''}.
                                 </p>
 
                                 <div className="flex justify-end gap-2 pt-2">
                                     <button
                                         type="button"
-                                        onClick={() => setTransferItem(null)}
+                                        onClick={() => setTransferItems([])}
                                         className="px-4 py-2 text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg cursor-pointer"
                                     >
                                         Cancel
@@ -1464,7 +1568,11 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                         onClick={handleConfirmTransfer}
                                         className="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 rounded-lg shadow-sm cursor-pointer"
                                     >
-                                        {isTransferring ? 'Transferring...' : 'Transfer Item'}
+                                        {isTransferring
+                                            ? 'Splitting...'
+                                            : transferItems.length === 1
+                                                ? 'Transfer Item'
+                                                : `Split ${transferItems.length} Items`}
                                     </button>
                                 </div>
                             </div>
