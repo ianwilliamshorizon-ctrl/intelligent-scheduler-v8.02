@@ -14,6 +14,7 @@ import { HoverInfo } from './shared/HoverInfo';
 import PartFormModal from './PartFormModal';
 import { PurchaseOrderPrint } from './PurchaseOrderPrint';
 import EmailPurchaseOrderModal from './EmailPurchaseOrderModal';
+import { RfqPurchaseOrderModal } from './RfqPurchaseOrderModal';
 import { sendOutboundEmail } from '../core/services/emailService';
 import { useWorkshopActions } from '../core/hooks/useWorkshopActions';
 import { useApp } from '../core/state/AppContext';
@@ -278,8 +279,10 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     const [transferItems, setTransferItems] = useState<PurchaseOrderLineItem[]>([]);
     const [selectedLineIds, setSelectedLineIds] = useState<Set<string>>(new Set());
     const [transferSupplierId, setTransferSupplierId] = useState<string>('');
+    const [transferTargetPoId, setTransferTargetPoId] = useState<string>('NEW');
     const [transferUnitPrice, setTransferUnitPrice] = useState<string>('');
     const [isTransferring, setIsTransferring] = useState(false);
+    const [isRfqModalOpen, setIsRfqModalOpen] = useState(false);
 
     const saveAndLinkPo = useCallback((poToSave: PurchaseOrder, updatedParts?: Part[], updatedEstimate?: Estimate) => {
         onSave(poToSave, updatedParts, updatedEstimate);
@@ -531,6 +534,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
     const openTransferModal = useCallback((item: PurchaseOrderLineItem) => {
         setTransferItems([item]);
         setTransferSupplierId('');
+        setTransferTargetPoId('NEW');
         setTransferUnitPrice(String(item.unitPrice ?? 0));
     }, []);
 
@@ -548,8 +552,23 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
         if (items.length === 0) return;
         setTransferItems(items);
         setTransferSupplierId('');
+        setTransferTargetPoId('NEW');
         setTransferUnitPrice(items.length === 1 ? String(items[0].unitPrice ?? 0) : '');
     }, [formData.lineItems, selectedLineIds]);
+
+    const unsentDraftPos = useMemo(() => {
+        return allPurchaseOrders
+            .filter(po => po.id !== formData.id && po.status === 'Draft')
+            .sort((a, b) => {
+                const aSupMatch = transferSupplierId && String(a.supplierId) === String(transferSupplierId) ? 0 : 1;
+                const bSupMatch = transferSupplierId && String(b.supplierId) === String(transferSupplierId) ? 0 : 1;
+                if (aSupMatch !== bSupMatch) return aSupMatch - bSupMatch;
+                const aJobMatch = formData.jobId && a.jobId === formData.jobId ? 0 : 1;
+                const bJobMatch = formData.jobId && b.jobId === formData.jobId ? 0 : 1;
+                if (aJobMatch !== bJobMatch) return aJobMatch - bJobMatch;
+                return String(b.id).localeCompare(String(a.id));
+            });
+    }, [allPurchaseOrders, formData.id, formData.jobId, transferSupplierId]);
 
     const handleConfirmTransfer = async () => {
         if (transferItems.length === 0 || !transferSupplierId) {
@@ -564,15 +583,21 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
             const entity = businessEntities.find(e => e.id === (formData.entityId || selectedEntityId));
             const entityShortCode = entity?.shortCode || 'UNK';
 
-            // Look for an existing Draft PO for the target supplier + same job (if any)
-            const existingDraft = allPurchaseOrders.find(
-                po =>
-                    po.id !== formData.id &&
-                    po.status === 'Draft' &&
-                    String(po.supplierId) === String(transferSupplierId) &&
-                    (formData.jobId ? po.jobId === formData.jobId : !po.jobId) &&
-                    po.entityId === (formData.entityId || entity?.id)
-            );
+            let existingDraft: PurchaseOrder | undefined;
+            if (transferTargetPoId && transferTargetPoId !== 'NEW') {
+                existingDraft = allPurchaseOrders.find(
+                    po => po.id === transferTargetPoId && po.id !== formData.id && po.status === 'Draft'
+                );
+                if (!existingDraft) {
+                    showError(`PO #${transferTargetPoId} is no longer an unsent (Draft) PO.`);
+                    setIsTransferring(false);
+                    return;
+                }
+            }
+
+            const effectiveSupplierId = existingDraft?.supplierId
+                ? String(existingDraft.supplierId)
+                : transferSupplierId;
 
             const idMap = new Map<string, string>();
             const transferredLines: PurchaseOrderLineItem[] = transferItems.map(src => {
@@ -581,7 +606,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                 return {
                     ...src,
                     id: newId,
-                    supplierId: transferSupplierId,
+                    supplierId: effectiveSupplierId,
                     unitPrice: isSingle && Number.isFinite(parsedSinglePrice) ? parsedSinglePrice : (src.unitPrice || 0),
                     receivedQuantity: 0,
                     returnStatus: 'None',
@@ -1310,6 +1335,22 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                         Split Selected ({selectedLineIds.size}) to Supplier PO
                                     </button>
                                 )}
+                                {formData.type !== 'Credit' && (formData.lineItems || []).length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsRfqModalOpen(true)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                                        title="Send Request for Quotation (with Reg, Model & VIN) to multiple suppliers and compare quotes"
+                                    >
+                                        <Mail size={13} />
+                                        Send RFQ / Quotes
+                                        {(formData.rfqQuotes || []).length > 0 && (
+                                            <span className="px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[10px]">
+                                                {(formData.rfqQuotes || []).length}
+                                            </span>
+                                        )}
+                                    </button>
+                                )}
                             </div>
                             {isOrderedOrLater && !isReceivingDisabled && (
                                 <button onClick={handleFillBalance} className="text-xs text-blue-600 flex items-center gap-1 hover:text-blue-800 font-bold mb-1">
@@ -1519,11 +1560,20 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
 
                                 <div>
                                     <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
-                                        New Supplier *
+                                        Target Supplier *
                                     </label>
                                     <select
                                         value={transferSupplierId}
-                                        onChange={e => setTransferSupplierId(e.target.value)}
+                                        onChange={e => {
+                                            const nextSupId = e.target.value;
+                                            setTransferSupplierId(nextSupId);
+                                            if (transferTargetPoId !== 'NEW') {
+                                                const currentTarget = unsentDraftPos.find(p => p.id === transferTargetPoId);
+                                                if (currentTarget && String(currentTarget.supplierId) !== String(nextSupId)) {
+                                                    setTransferTargetPoId('NEW');
+                                                }
+                                            }
+                                        }}
                                         className="w-full p-2 border border-gray-300 rounded-lg bg-white text-sm"
                                     >
                                         <option value="">-- Select Target Supplier --</option>
@@ -1533,6 +1583,46 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                             </option>
                                         ))}
                                     </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                                        Destination PO
+                                    </label>
+                                    <select
+                                        value={transferTargetPoId}
+                                        onChange={e => {
+                                            const nextPoId = e.target.value;
+                                            setTransferTargetPoId(nextPoId);
+                                            if (nextPoId !== 'NEW') {
+                                                const chosenPo = unsentDraftPos.find(p => p.id === nextPoId);
+                                                if (chosenPo?.supplierId) {
+                                                    setTransferSupplierId(String(chosenPo.supplierId));
+                                                }
+                                            }
+                                        }}
+                                        className="w-full p-2 border border-gray-300 rounded-lg bg-white text-sm"
+                                    >
+                                        <option value="NEW">+ Create New Draft PO</option>
+                                        {unsentDraftPos.map(po => {
+                                            const supName = suppliers.find(s => String(s.id) === String(po.supplierId))?.name || 'No Supplier';
+                                            const isSameJob = formData.jobId && po.jobId === formData.jobId;
+                                            const tagParts = [
+                                                supName,
+                                                po.vehicleRegistrationRef || (po.jobId ? `Job ${po.jobId}` : 'General'),
+                                                `${(po.lineItems || []).length} item${(po.lineItems || []).length === 1 ? '' : 's'}`,
+                                                isSameJob ? 'Same Job' : '',
+                                            ].filter(Boolean);
+                                            return (
+                                                <option key={po.id} value={po.id}>
+                                                    PO #{po.id} — {tagParts.join(' • ')}
+                                                </option>
+                                            );
+                                        })}
+                                    </select>
+                                    <p className="text-[11px] text-gray-500 mt-1">
+                                        Choose a new PO or an existing unsent (Draft) PO number.
+                                    </p>
                                 </div>
 
                                 {transferItems.length === 1 && (
@@ -1551,7 +1641,7 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                                 )}
 
                                 <p className="text-xs text-gray-500 bg-indigo-50 border border-indigo-100 rounded-lg p-2.5">
-                                    This will remove the selected {transferItems.length === 1 ? 'item' : `${transferItems.length} items`} from the current PO (cancelling it if empty) and add {transferItems.length === 1 ? 'it' : 'them'} to a Draft PO for the selected supplier{formData.jobId ? ` linked to Job #${formData.jobId}` : ''}.
+                                    This will remove the selected {transferItems.length === 1 ? 'item' : `${transferItems.length} items`} from the current PO (cancelling it if empty) and {transferTargetPoId === 'NEW' ? `create a new Draft PO for the selected supplier${formData.jobId ? ` linked to Job #${formData.jobId}` : ''}` : `append ${transferItems.length === 1 ? 'it' : 'them'} to unsent PO #${transferTargetPoId}`}.
                                 </p>
 
                                 <div className="flex justify-end gap-2 pt-2">
@@ -1578,6 +1668,20 @@ const PurchaseOrderFormModal: React.FC<PurchaseOrderFormModalProps> = ({
                             </div>
                         </div>
                     </div>
+                )}
+
+                {isRfqModalOpen && (
+                    <RfqPurchaseOrderModal
+                        isOpen={isRfqModalOpen}
+                        onClose={() => setIsRfqModalOpen(false)}
+                        purchaseOrder={formData as PurchaseOrder}
+                        onApplyUpdate={async (updatedPo) => {
+                            setFormData(updatedPo);
+                            if (updatedPo.id) {
+                                await dataContext.saveRecord('purchaseOrders', updatedPo);
+                            }
+                        }}
+                    />
                 )}
             </div>
     );

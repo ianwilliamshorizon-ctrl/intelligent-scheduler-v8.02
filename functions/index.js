@@ -104,6 +104,69 @@ async function findInquiryBySubjectOrRef(db, subject, textBody) {
 }
 
 /**
+ * Routes tagged supplier RFQ replies ([RFQ-<PO_ID>]) directly to the Purchase Order's rfqQuotes
+ * so supplier quotes are kept separate from customer enquiries.
+ */
+async function routeInboundRfqReply(db, { subject, textBody, fromEmail, fromName, messageId, receivedAt }) {
+  const fullText = `${subject || ''}\n${textBody || ''}`;
+  const rfqMatch = fullText.match(/\[?RFQ[-:\s#]+([A-Za-z0-9_-]+)\]?/i);
+  if (!rfqMatch) return { handled: false };
+
+  const poId = rfqMatch[1].trim();
+  const poRef = db.collection("brooks_purchaseOrders").doc(poId);
+  const poSnap = await poRef.get();
+  if (!poSnap.exists) return { handled: false };
+
+  const poData = poSnap.data() || {};
+  const existingQuotes = Array.isArray(poData.rfqQuotes) ? [...poData.rfqQuotes] : [];
+  const cleanFrom = (fromEmail || '').toLowerCase().trim();
+
+  // Deduplicate by messageId
+  if (messageId && existingQuotes.some(q => q.replyMessageId === messageId)) {
+    return { handled: true, poId, duplicate: true };
+  }
+
+  let quoteIdx = existingQuotes.findIndex(q =>
+    cleanFrom && (
+      (q.supplierEmail || '').toLowerCase().trim() === cleanFrom ||
+      (q.replyFromEmail || '').toLowerCase().trim() === cleanFrom
+    )
+  );
+
+  const nowIso = receivedAt || new Date().toISOString();
+  const snippet = String(textBody || '').trim().slice(0, 4000);
+
+  if (quoteIdx >= 0) {
+    existingQuotes[quoteIdx] = {
+      ...existingQuotes[quoteIdx],
+      status: existingQuotes[quoteIdx].status === 'Awarded' ? 'Awarded' : 'Quoted',
+      respondedAt: nowIso,
+      replyFromEmail: fromEmail || existingQuotes[quoteIdx].replyFromEmail,
+      replyMessage: snippet,
+      replyMessageId: messageId || existingQuotes[quoteIdx].replyMessageId,
+    };
+  } else {
+    existingQuotes.push({
+      id: crypto.randomUUID(),
+      supplierId: '',
+      supplierName: fromName || fromEmail || 'Supplier Reply',
+      supplierEmail: fromEmail || '',
+      rfqRef: `RFQ-${poId}`,
+      status: 'Quoted',
+      sentAt: nowIso,
+      respondedAt: nowIso,
+      replyFromEmail: fromEmail || '',
+      replyMessage: snippet,
+      replyMessageId: messageId || undefined,
+    });
+  }
+
+  await poRef.update({ rfqQuotes: existingQuotes });
+  logger.info(`Routed inbound RFQ reply from ${fromEmail || fromName} to PO #${poId} (separate from inquiries).`);
+  return { handled: true, poId };
+}
+
+/**
  * Universal Proxy Function
  * Handles: Vehicle Details, MOT History, and Postcode Lookups
  */
@@ -733,6 +796,19 @@ exports.inboundEmailWebhook = onRequest({
     let matchedInquiryId = null;
     let existingInquiryData = null;
 
+    // 2.4 Route tagged [RFQ-<PO_ID>] supplier replies directly to the PO (split out from enquiries)
+    const rfqRouteResult = await routeInboundRfqReply(db, {
+      subject,
+      textBody,
+      fromEmail,
+      fromName,
+      messageId: fields.MessageID || fields.messageId || null,
+      receivedAt: new Date().toISOString(),
+    });
+    if (rfqRouteResult.handled) {
+      return res.status(200).json({ success: true, poId: rfqRouteResult.poId, rfqHandled: true });
+    }
+
     // 2.5 Look up inquiry number in subject line or body (INQ-XXXX or INQYY-XXXXX, unpadded, doc ID)
     const inqMatchResult = await findInquiryBySubjectOrRef(db, subject, textBody);
     if (inqMatchResult) {
@@ -1269,6 +1345,21 @@ async function performEmailSync(microsoftClientId, microsoftClientSecret, micros
 
       let matchedInquiryId = null;
       let existingInquiryData = null;
+
+      // 2.4 Route tagged [RFQ-<PO_ID>] supplier replies directly to the PO (skip internal outbound copies)
+      if (!isInternalCompanyEmail) {
+        const rfqRouteResult = await routeInboundRfqReply(db, {
+          subject,
+          textBody,
+          fromEmail,
+          fromName,
+          messageId,
+          receivedAt: message.receivedDateTime || new Date().toISOString(),
+        });
+        if (rfqRouteResult.handled) {
+          continue;
+        }
+      }
 
       // 2.5 Look up inquiry number in subject line or body (INQ-XXXX or INQYY-XXXXX, unpadded, doc ID)
       const inqMatchResult = await findInquiryBySubjectOrRef(db, subject, textBody);

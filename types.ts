@@ -589,6 +589,33 @@ export interface PurchaseOrderLineItem {
 
 export type PurchaseOrderStatus = 'Draft' | 'Ordered' | 'Partially Received' | 'Received' | 'Cancelled' | 'Awaiting Supplier Action' | 'Finalized';
 
+export interface PurchaseOrderRfqLineQuote {
+    poLineItemId: string;
+    partNumber?: string;
+    description?: string;
+    quantity: number;
+    quotedUnitPrice?: number;
+    available?: boolean;
+    leadTime?: string;
+}
+
+export interface PurchaseOrderRfqQuote {
+    id: string;
+    supplierId: string;
+    supplierName: string;
+    supplierEmail?: string;
+    rfqRef: string;
+    status: 'Sent' | 'Quoted' | 'Declined' | 'Awarded';
+    sentAt: string;
+    respondedAt?: string;
+    totalQuotedNet?: number;
+    leadTimeSummary?: string;
+    replyMessage?: string;
+    replyFromEmail?: string;
+    replyMessageId?: string;
+    lineQuotes?: PurchaseOrderRfqLineQuote[];
+}
+
 export interface PurchaseOrder { 
     id: string; 
     poNumber?: string;
@@ -609,6 +636,7 @@ export interface PurchaseOrder {
     pdfGeneratedAt?: string;
     createdByUserId?: string;
     expectedDeliveryDate?: string; // Optional expected delivery date (YYYY-MM-DD)
+    rfqQuotes?: PurchaseOrderRfqQuote[];
 }
 
 export interface ChargingEvent {
