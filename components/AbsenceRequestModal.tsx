@@ -44,9 +44,11 @@ const AbsenceRequestModal: React.FC<AbsenceRequestModalProps> = ({ isOpen, onClo
     const [reason, setReason] = useState('');
     const [autoApprove, setAutoApprove] = useState(false);
     const [notes, setNotes] = useState('');
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
 
     useEffect(() => {
         if (isOpen) {
+            setConfirmingDelete(false);
             if (requestToEdit) {
                 setUserId(requestToEdit.userId);
                 setType(requestToEdit.type);
@@ -268,12 +270,34 @@ const AbsenceRequestModal: React.FC<AbsenceRequestModalProps> = ({ isOpen, onClo
                     )}
                 </div>
                  <div className="flex justify-between items-center mt-6 pt-4 border-t">
-                    {!isNewRequest && canEdit && (isOwner || isAdminOrDispatcher) && (
-                         <button type="button" onClick={handleDelete} className="flex items-center py-2 px-4 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700">
-                            <Trash2 size={16} className="mr-2" /> Cancel Request
-                        </button>
-                    )}
-                    <div/>
+                    {!isNewRequest && canEdit ? (
+                        confirmingDelete ? (
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={handleDelete}
+                                    className="flex items-center py-2 px-3 bg-red-700 text-white text-sm font-semibold rounded-lg hover:bg-red-800"
+                                >
+                                    <Trash2 size={15} className="mr-1.5" /> Confirm Delete
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmingDelete(false)}
+                                    className="py-2 px-3 bg-gray-100 text-gray-700 text-sm font-semibold rounded-lg hover:bg-gray-200"
+                                >
+                                    Keep
+                                </button>
+                            </div>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => setConfirmingDelete(true)}
+                                className="flex items-center py-2 px-4 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700"
+                            >
+                                <Trash2 size={16} className="mr-2" /> Delete Absence
+                            </button>
+                        )
+                    ) : <div/>}
                     <div className="flex space-x-2">
                         <button type="button" onClick={onClose} className="py-2 px-4 bg-gray-200 rounded-lg font-semibold">Cancel</button>
                         {canEdit && (

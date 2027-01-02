@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { User, AbsenceRequest, AbsenceRequestStatus } from '../types';
-import { ChevronLeft, ChevronRight, PlusCircle, Check, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PlusCircle, Check, X, Trash2, AlertTriangle } from 'lucide-react';
 import { useApp } from '../core/state/AppContext';
 import { useData } from '../core/state/DataContext';
 import { toast } from 'react-toastify';
@@ -57,6 +57,8 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
     ); // 'all' or a user ID
     const [bankHolidays, setBankHolidays] = useState<Map<string, string>>(new Map());
     const [defaultDateForModal, setDefaultDateForModal] = useState<string | null>(null);
+    const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+    const [isCleaningDuplicates, setIsCleaningDuplicates] = useState(false);
     const { logEvent } = useAuditLogger();
 
     useEffect(() => {
@@ -144,6 +146,22 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
     }, [absenceRequests, currentUser.id]);
 
     const handleSaveRequest = async (request: AbsenceRequest) => {
+        const isExistingId = absenceRequests.some(r => r.id === request.id);
+        if (!isExistingId) {
+            const duplicateExists = absenceRequests.some(r =>
+                r.status !== 'Rejected' &&
+                r.userId === request.userId &&
+                r.type === request.type &&
+                r.startDate === request.startDate &&
+                r.endDate === request.endDate &&
+                Boolean(r.isHalfDayStart) === Boolean(request.isHalfDayStart) &&
+                Boolean(r.isHalfDayEnd) === Boolean(request.isHalfDayEnd)
+            );
+            if (duplicateExists) {
+                toast.warning('An identical absence booking already exists for this staff member and date range.');
+                return;
+            }
+        }
         try {
             await saveRecord('absenceRequests', request);
             setIsRequestModalOpen(false);
@@ -156,18 +174,17 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
     };
     
     const handleDeleteRequest = async (requestId: string) => {
-        if (window.confirm('Are you sure you want to cancel this absence request? This cannot be undone.')) {
-            setAbsenceRequests(prev => prev.filter(r => r.id !== requestId));
-            setIsRequestModalOpen(false);
-            setEditingRequest(null);
+        setAbsenceRequests(prev => prev.filter(r => r.id !== requestId));
+        setIsRequestModalOpen(false);
+        setEditingRequest(null);
+        setConfirmDeleteId(null);
 
-            try {
-                await deleteDocument('brooks_absenceRequests', requestId);
-                toast.success('Absence cancelled.');
-            } catch (error) {
-                console.error("Failed to delete absence request from Firestore:", error);
-                toast.error('Failed to delete absence from database.');
-            }
+        try {
+            await deleteDocument('brooks_absenceRequests', requestId);
+            toast.success('Absence deleted.');
+        } catch (error) {
+            console.error("Failed to delete absence request from Firestore:", error);
+            toast.error('Failed to delete absence from database.');
         }
     };
 
@@ -188,13 +205,57 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
     };
 
     const handleSaveBulkCompulsory = async (newRequests: AbsenceRequest[]) => {
+        const filteredNew = newRequests.filter(nr =>
+            !absenceRequests.some(existing =>
+                existing.status !== 'Rejected' &&
+                existing.userId === nr.userId &&
+                existing.type === nr.type &&
+                existing.startDate === nr.startDate &&
+                existing.endDate === nr.endDate
+            )
+        );
+        if (filteredNew.length === 0) {
+            toast.info('All selected staff already have this compulsory leave booked.');
+            return;
+        }
         try {
-            await Promise.all(newRequests.map(req => saveRecord('absenceRequests', req)));
-            logEvent('CREATE', 'AbsenceRequest', 'bulk', `Created bulk compulsory leave for ${newRequests.length} users.`);
-            toast.success(`Saved compulsory leave for ${newRequests.length} staff.`);
+            await Promise.all(filteredNew.map(req => saveRecord('absenceRequests', req)));
+            logEvent('CREATE', 'AbsenceRequest', 'bulk', `Created bulk compulsory leave for ${filteredNew.length} users.`);
+            toast.success(`Saved compulsory leave for ${filteredNew.length} staff.`);
         } catch (error) {
             console.error("Failed to save bulk compulsory leave to Firestore:", error);
             toast.error('Failed to save bulk compulsory leave.');
+        }
+    };
+
+    const duplicateRequests = useMemo(() => {
+        const seen = new Set<string>();
+        const dupes: AbsenceRequest[] = [];
+        for (const req of absenceRequests) {
+            if (req.status === 'Rejected') continue;
+            const key = `${req.userId}|${req.type}|${req.startDate}|${req.endDate}|${Boolean(req.isHalfDayStart)}|${Boolean(req.isHalfDayEnd)}`;
+            if (seen.has(key)) {
+                dupes.push(req);
+            } else {
+                seen.add(key);
+            }
+        }
+        return dupes;
+    }, [absenceRequests]);
+
+    const handleRemoveDuplicates = async () => {
+        if (duplicateRequests.length === 0) return;
+        setIsCleaningDuplicates(true);
+        const dupeIds = new Set(duplicateRequests.map(d => d.id));
+        try {
+            setAbsenceRequests(prev => prev.filter(r => !dupeIds.has(r.id)));
+            await Promise.all(duplicateRequests.map(d => deleteDocument('brooks_absenceRequests', d.id)));
+            toast.success(`Removed ${duplicateRequests.length} duplicate absence booking(s).`);
+        } catch (error) {
+            console.error('Failed to remove duplicate absence bookings:', error);
+            toast.error('Failed to remove some duplicate bookings.');
+        } finally {
+            setIsCleaningDuplicates(false);
         }
     };
 
@@ -316,6 +377,25 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
                 </div>
             </header>
 
+            {duplicateRequests.length > 0 && (isAdminOrSuperAdmin || baseRole === 'Dispatcher') && (
+                <div className="mb-4 p-3 bg-amber-50 border border-amber-300 rounded-lg flex items-center justify-between gap-3 flex-shrink-0">
+                    <div className="flex items-center gap-2 text-sm text-amber-900">
+                        <AlertTriangle size={18} className="text-amber-600 flex-shrink-0" />
+                        <span>
+                            Detected <strong>{duplicateRequests.length}</strong> duplicate absence booking{duplicateRequests.length === 1 ? '' : 's'} (same staff member &amp; dates).
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        disabled={isCleaningDuplicates}
+                        onClick={handleRemoveDuplicates}
+                        className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold rounded-lg shadow-sm whitespace-nowrap"
+                    >
+                        {isCleaningDuplicates ? 'Removing...' : `Remove ${duplicateRequests.length} Duplicate${duplicateRequests.length === 1 ? '' : 's'}`}
+                    </button>
+                </div>
+            )}
+
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 flex-grow min-h-0">
                 <main className="lg:col-span-3 flex flex-col h-full">
                      <div className="grid grid-cols-7 text-xs font-bold text-center text-gray-500 border-b pb-2 mb-2 flex-shrink-0">
@@ -356,6 +436,12 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
                                                 req.reason ? `Reason: ${req.reason}` : '',
                                                 req.notes ? `Notes: ${req.notes}` : '',
                                             ].filter(Boolean);
+                                            const canDeletePill =
+                                                isAdminOrSuperAdmin ||
+                                                baseRole === 'Dispatcher' ||
+                                                req.approverId === currentUser.id ||
+                                                (req.userId === currentUser.id && req.status === 'Pending');
+                                            const isConfirmingThis = confirmDeleteId === req.id;
                                             return (
                                                 <div 
                                                     key={req.id} 
@@ -365,11 +451,40 @@ const AbsenceView: React.FC<AbsenceViewProps> = ({ currentUser, users, absenceRe
                                                         setEditingRequest(req);
                                                         setIsRequestModalOpen(true);
                                                     }}
-                                                    className={`p-1 rounded text-xs cursor-pointer hover:opacity-80 transition-opacity border ${bgClass}`}
+                                                    className={`group/pill relative p-1 rounded text-xs cursor-pointer hover:opacity-90 transition-opacity border ${bgClass}`}
                                                 >
-                                                    <p className="font-semibold truncate">
-                                                        {`${usersById.get(req.userId)?.name} (${req.type}${req.withoutPriorNotice ? ' • Unplanned' : ''})`}
-                                                    </p>
+                                                    <div className="flex items-start justify-between gap-1">
+                                                        <p className="font-semibold truncate flex-1">
+                                                            {`${usersById.get(req.userId)?.name} (${req.type}${req.withoutPriorNotice ? ' • Unplanned' : ''})`}
+                                                        </p>
+                                                        {canDeletePill && (
+                                                            isConfirmingThis ? (
+                                                                <button
+                                                                    type="button"
+                                                                    title="Click again to confirm delete"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        handleDeleteRequest(req.id);
+                                                                    }}
+                                                                    className="px-1.5 py-0.5 bg-red-600 text-white rounded text-[10px] font-bold hover:bg-red-700 flex-shrink-0"
+                                                                >
+                                                                    Delete?
+                                                                </button>
+                                                            ) : (
+                                                                <button
+                                                                    type="button"
+                                                                    title="Delete absence"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setConfirmDeleteId(req.id);
+                                                                    }}
+                                                                    className="opacity-0 group-hover/pill:opacity-100 focus:opacity-100 p-0.5 rounded hover:bg-red-200/70 text-current hover:text-red-700 flex-shrink-0 transition-opacity"
+                                                                >
+                                                                    <Trash2 size={11} />
+                                                                </button>
+                                                            )
+                                                        )}
+                                                    </div>
                                                     {req.reason && (
                                                         <p className="text-[10px] opacity-85 truncate">{req.reason}</p>
                                                     )}
