@@ -28,13 +28,20 @@ const CalendarDatePicker: React.FC<CalendarDatePickerProps> = ({ selectedDate, o
 
     const jobsByDate = useMemo(() => {
         const map = new Map<string, number>(); // Map<dateString, totalHours>
-        jobs.forEach(job => {
-            (job.segments || []).forEach(segment => {
-                if (segment.date) {
-                    const currentHours = map.get(segment.date) || 0;
-                    map.set(segment.date, currentHours + segment.duration);
-                }
-            });
+        (jobs || []).forEach(job => {
+            if (!job || job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Paused') return;
+            const segments = Array.isArray(job.segments) ? job.segments : [];
+            if (segments.length > 0) {
+                segments.forEach(segment => {
+                    if (segment.date && segment.status !== 'Cancelled' && segment.status !== 'Paused') {
+                        const currentHours = map.get(segment.date) || 0;
+                        map.set(segment.date, currentHours + (Number(segment.duration) || 0));
+                    }
+                });
+            } else if (job.scheduledDate) {
+                const currentHours = map.get(job.scheduledDate) || 0;
+                map.set(job.scheduledDate, currentHours + (Number(job.estimatedHours) || 0));
+            }
         });
         return map;
     }, [jobs]);

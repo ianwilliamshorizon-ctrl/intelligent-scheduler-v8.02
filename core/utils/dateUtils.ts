@@ -310,6 +310,39 @@ export const getNetCapacityForDate = (date: string, baseCapacity: number, absenc
     return Math.max(0, baseCapacity - absenceReduction);
 };
 
+/**
+ * Calculates total booked workshop hours for a given date (YYYY-MM-DD),
+ * counting both allocated and unallocated work while excluding Cancelled, Archived, and Paused jobs/segments.
+ */
+export const getBookedHoursForDate = (
+    jobs: Job[],
+    dateStr: string,
+    entityId?: string
+): number => {
+    let total = 0;
+    for (const job of jobs || []) {
+        if (!job) continue;
+        if (entityId && entityId !== 'all' && job.entityId !== entityId) continue;
+        if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Paused') continue;
+
+        const segments = Array.isArray(job.segments) ? job.segments : [];
+        if (segments.length > 0) {
+            for (const segment of segments) {
+                if (
+                    segment.date === dateStr &&
+                    segment.status !== 'Cancelled' &&
+                    segment.status !== 'Paused'
+                ) {
+                    total += Number(segment.duration) || 0;
+                }
+            }
+        } else if (job.scheduledDate === dateStr) {
+            total += Number(job.estimatedHours) || 0;
+        }
+    }
+    return total;
+};
+
 /** Updated findNextAvailableDate with absence support and segments protection */
 export const findNextAvailableDate = (
     startDate: string, 
@@ -332,11 +365,7 @@ export const findNextAvailableDate = (
             ? getNetCapacityForDate(dateString, maxCapacity, absencesByDate)
             : maxCapacity;
 
-        const dailyHours = (jobs || [])
-            .filter(job => job.status !== 'Cancelled' && job.status !== 'Archived' && job.status !== 'Paused')
-            .flatMap(job => (Array.isArray(job.segments) ? job.segments : [])) // Protected from undefined segments
-            .filter(segment => segment.date === dateString && segment.status !== 'Cancelled' && segment.status !== 'Paused')
-            .reduce((sum, segment) => sum + (Number(segment.duration) || 0), 0);
+        const dailyHours = getBookedHoursForDate(jobs, dateString);
 
         const hoursToFitOnFirstDay = Math.min(jobHours, 8);
         if (dailyHours + hoursToFitOnFirstDay <= actualCapacity) {

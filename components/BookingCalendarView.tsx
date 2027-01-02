@@ -88,10 +88,10 @@ export const BookingCalendarView: React.FC<BookingCalendarViewProps> = ({ jobs, 
     const segmentsByDate = useMemo(() => {
         const map = new Map<string, { job: Job, segment: JobSegment }[]>();
         jobs.forEach(job => {
-            if (job.status === 'Cancelled' || job.status === 'Archived') return;
+            if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Paused') return;
             
-            job.segments.forEach(segment => {
-                if (segment.date) {
+            (job.segments || []).forEach(segment => {
+                if (segment.date && segment.status !== 'Paused' && segment.status !== 'Cancelled') {
                     if (!map.has(segment.date)) {
                         map.set(segment.date, []);
                     }

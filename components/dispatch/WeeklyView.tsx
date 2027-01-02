@@ -65,11 +65,16 @@ export const WeeklyView: React.FC<WeeklyViewProps> = (props) => {
             jobs.forEach(job => {
                 if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Paused') return;
                 if (selectedEntityId !== 'all' && job.entityId !== selectedEntityId) return;
-                (job.segments || []).forEach(segment => {
-                    if (segment.date === dateStr && segment.status !== 'Paused' && segment.status !== 'Cancelled') {
-                        totalHours += segment.duration || 0;
-                    }
-                });
+                const segments = Array.isArray(job.segments) ? job.segments : [];
+                if (segments.length > 0) {
+                    segments.forEach(segment => {
+                        if (segment.date === dateStr && segment.status !== 'Paused' && segment.status !== 'Cancelled') {
+                            totalHours += segment.duration || 0;
+                        }
+                    });
+                } else if (job.scheduledDate === dateStr) {
+                    totalHours += job.estimatedHours || 0;
+                }
             });
             map.set(dateStr, totalHours);
         });
@@ -84,11 +89,16 @@ export const WeeklyView: React.FC<WeeklyViewProps> = (props) => {
         });
 
         jobs.forEach(job => {
-            if (job.status === 'Cancelled' || job.status === 'Archived') return;
+            if (job.status === 'Cancelled' || job.status === 'Archived' || job.status === 'Paused') return;
             if (selectedEntityId !== 'all' && job.entityId !== selectedEntityId) return;
-            const uniqueDates = new Set((job.segments || []).map(s => s.date).filter(Boolean));
+            const activeSegments = (job.segments || []).filter(s => s.status !== 'Paused' && s.status !== 'Cancelled');
+            const uniqueDates = new Set(
+                activeSegments.length > 0
+                    ? activeSegments.map(s => s.date).filter(Boolean)
+                    : (job.scheduledDate ? [job.scheduledDate] : [])
+            );
             uniqueDates.forEach(date => {
-                if(date && typeof date === 'string' && map.has(date)) {
+                if (date && typeof date === 'string' && map.has(date)) {
                     map.get(date)!.push(job);
                 }
             });
