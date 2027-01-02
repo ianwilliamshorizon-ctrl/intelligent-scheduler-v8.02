@@ -1069,6 +1069,14 @@ const EditJobModal: React.FC<EditJobModalProps> = ({
         if (jobToSave.status === 'Invoiced' && jobToSave.vehicleStatus !== 'Collected') {
             jobToSave.vehicleStatus = 'Awaiting Collection';
         }
+        // Preserve any PO IDs linked during handleSaveEstimate / syncPurchaseOrdersFromEstimate
+        const latestJobFromState = (data.jobs || []).find(j => j.id === jobToSave.id);
+        if (latestJobFromState?.purchaseOrderIds?.length) {
+            jobToSave.purchaseOrderIds = Array.from(new Set([
+                ...(jobToSave.purchaseOrderIds || []),
+                ...latestJobFromState.purchaseOrderIds,
+            ]));
+        }
         await handleSaveItem(setJobs, jobToSave, 'brooks_jobs');
 
         if (shouldCreatePOs && savedEstimate) {

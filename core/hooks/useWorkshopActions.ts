@@ -2,7 +2,7 @@ import React, { useCallback } from 'react';
 import { useData } from '../state/DataContext';
 import { useApp } from '../state/AppContext';
 import * as T from '../../types';
-import { generateSequenceId, saveDocument, deleteDocument } from '../db';
+import { generateSequenceId, saveDocument, deleteDocument, getAll } from '../db';
 import { formatDate, splitJobIntoSegments } from '../utils/dateUtils';
 import { calculateJobStatus, calculateJobPartsStatus } from '../utils/jobUtils';
 import useToaster from '../../hooks/useToaster';
@@ -258,6 +258,17 @@ export const useWorkshopActions = (handleGenerateInvoice?: (jobId: string) => vo
         console.log(`🔄 Starting PO Sync for Job: ${estimate.jobId} (ForceNew: ${!!options?.forceNew})`);
 
         try {
+            let livePurchaseOrders = purchaseOrders || [];
+            try {
+                const fetchedPOs = await getAll<T.PurchaseOrder>('brooks_purchaseOrders');
+                if (Array.isArray(fetchedPOs)) {
+                    livePurchaseOrders = fetchedPOs;
+                    setPurchaseOrders(fetchedPOs);
+                }
+            } catch (fetchErr) {
+                console.warn('⚠️ syncPurchaseOrdersFromEstimate: Could not fetch live POs, using local state:', fetchErr);
+            }
+
             const job = jobs.find(j => j.id === estimate.jobId);
             const poIds = job?.purchaseOrderIds || [];
             
@@ -276,7 +287,7 @@ export const useWorkshopActions = (handleGenerateInvoice?: (jobId: string) => vo
 
                 // User requirement: Do not re-order if already linked to an active (Ordered/Received) PO
                 if (li.purchaseOrderLineItemId) {
-                    const linkedPO = purchaseOrders.find(po => po.lineItems?.some(poi => poi.id === li.purchaseOrderLineItemId));
+                    const linkedPO = livePurchaseOrders.find(po => po.lineItems?.some(poi => poi.id === li.purchaseOrderLineItemId));
                     if (linkedPO && linkedPO.status !== 'Draft' && linkedPO.status !== 'Cancelled') return false;
                 }
 
@@ -294,7 +305,7 @@ export const useWorkshopActions = (handleGenerateInvoice?: (jobId: string) => vo
 
             // 3. Get existing PO pool ONLY if not forcing new
             const existingLinkedPOs = !options?.forceNew 
-                ? purchaseOrders.filter(po => 
+                ? livePurchaseOrders.filter(po => 
                     (po.jobId === estimate.jobId || poIds.includes(po.id)) && 
                     po.status === 'Draft'
                 )
@@ -304,6 +315,12 @@ export const useWorkshopActions = (handleGenerateInvoice?: (jobId: string) => vo
             const entity = businessEntities.find(e => e.id === entityId);
             const entityShortCode = (entity?.shortCode || 'UNK').toUpperCase();
             const vehicle = vehicles.find(v => v.id === estimate.vehicleId);
+            const existingPoIds = new Set(livePurchaseOrders.map(po => po.id));
+            const livePoNumbers = livePurchaseOrders.map(po => {
+                const numPart = po.id.match(/\d+$/);
+                return numPart ? parseInt(numPart[0], 10) : 0;
+            });
+            let nextPoSeqNum = Math.max(1000, ...livePoNumbers);
 
             for (const li of activeItemsForPO) {
                 const resolvedSupplierId = resolveSupplierId(li);
@@ -364,15 +381,15 @@ export const useWorkshopActions = (handleGenerateInvoice?: (jobId: string) => vo
                         poChanged = true;
                     }
                 } else {
-                    // D. Create New PO for this supplier
-                    const nextNum = getMaxPONumber() + 1;
+                    // D. Create New PO for this supplier (guarantee unique ID against live Firestore POs)
                     const entityPrefix = entityShortCode || 'BRK';
-                    
-                    // Logic to handle the 944 sequence correctly
-                    // If nextNum already looks like 944XXXXXX (from existing data), use it as is.
-                    // Otherwise (e.g. starting fresh), prepend 944.
-                    const finalNumStr = nextNum >= 944000000 ? String(nextNum) : `944${String(nextNum).padStart(6, '0')}`;
-                    const newPOId = `${entityPrefix}${finalNumStr}`;
+                    let newPOId = '';
+                    do {
+                        nextPoSeqNum += 1;
+                        const finalNumStr = nextPoSeqNum >= 944000000 ? String(nextPoSeqNum) : `944${String(nextPoSeqNum).padStart(6, '0')}`;
+                        newPOId = `${entityPrefix}${finalNumStr}`;
+                    } while (existingPoIds.has(newPOId));
+                    existingPoIds.add(newPOId);
                     
                     const newPoiId = crypto.randomUUID();
                     const newPO: T.PurchaseOrder = { 
